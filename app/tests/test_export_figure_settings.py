@@ -36,11 +36,11 @@ def _fresh_cache():
     clear_data_analysis_recipe_cache()
 
 
-def _export(tmp_path, monkeypatch, *, rendered=(), on_render=None, **values):
+def _export(tmp_path, monkeypatch, *, rendered=(), on_render=None, notes=None, **values):
     """(zip, [the formats asked of Quarto]); `rendered`: the report formats that the stubbed Quarto "writes" (a small file of that name); `on_render`: called with the folder Quarto is run in."""
     world = World(tmp_path)
     view = world.orch.compute_data_analysis_recipe_keys("tiny")
-    function = _download_function(world, view, [], monkeypatch, extra_values={**BASE, **values})
+    function = _download_function(world, view, notes if notes is not None else [], monkeypatch, extra_values={**BASE, **values})
     asked: list[str] = []
 
     def quarto(args, *a, cwd=None, **k):
@@ -133,6 +133,40 @@ def test_the_png_made_for_the_report_has_the_size_and_quality_of_the_panel(tmp_p
     assert len(for_report) == 1
     picture = Image.open(io.BytesIO(for_report[0]))
     assert picture.size == (width * dpi, height * dpi) and tuple(round(v) for v in picture.info["dpi"]) == (dpi, dpi)
+
+
+def _no_rsvg(monkeypatch, present: bool):
+    which = __import__("shutil").which
+    monkeypatch.setattr("shutil.which", lambda name, *a, **k: ("/x/rsvg-convert" if present else None) if name == "rsvg-convert" else which(name, *a, **k))
+
+
+def _export_with_notes(tmp_path, monkeypatch, *, rsvg: bool, rendered=("pdf", "html"), **values):
+    """(README.txt, the notices shown, in order: each has the same id, so the last one is what stays on screen)."""
+    _no_rsvg(monkeypatch, rsvg)
+    notes: list = []
+    z, _ = _export(tmp_path, monkeypatch, rendered=rendered, notes=notes, **values)
+    readme = next(z.read(n).decode() for n in z.namelist() if n.endswith("/README.txt"))
+    return readme, [text for _, text in notes]
+
+
+@pytest.mark.parametrize("preset,dpi", [("web", 300), ("publication", 600)])
+def test_a_pdf_report_with_png_copies_is_said_in_the_readme_and_on_screen(tmp_path, monkeypatch, preset, dpi):
+    readme, notes = _export_with_notes(tmp_path, monkeypatch, rsvg=False, export_plot_format="svg", export_report_format="pdf", export_preset=preset)
+    line = next(x for x in readme.splitlines() if x.startswith("Report figures"))
+    assert f"PNG copies of the figures at {dpi} dpi" in line and "rsvg-convert" in line and "/" not in line, line
+    shown = notes[-1]      # the line that stays on screen at the end of the export
+    assert "PNG copies" in shown and f"at {dpi} dpi" in shown and "rsvg-convert" in shown and "A copy of this export" in shown, notes
+
+
+@pytest.mark.parametrize("rsvg,values,rendered", [
+    (True, {"export_plot_format": "svg", "export_report_format": "pdf"}, ("pdf",)),        # the tool is there: SVG goes in
+    (False, {"export_plot_format": "svg", "export_report_format": "html"}, ("html",)),     # no PDF
+    (False, {"export_plot_format": "png", "export_report_format": "pdf"}, ("pdf",)),       # the figures are PNG because she asked for PNG
+    (False, {"export_plot_format": "svg", "export_report_format": "pdf"}, ()),             # no report.pdf was made: nothing to say about it
+], ids=["tool present", "HTML report", "PNG plots", "report not rendered"])
+def test_nothing_is_said_when_no_png_copy_stands_in_a_pdf(tmp_path, monkeypatch, rsvg, values, rendered):
+    readme, notes = _export_with_notes(tmp_path, monkeypatch, rsvg=rsvg, rendered=rendered, **values)
+    assert "PNG copies" not in readme and not [n for n in notes if "PNG copies" in n], notes
 
 
 @pytest.mark.parametrize("label,expected", [("Ola Test", "Ola_Test"), ("second", "second"), ("", "user")])

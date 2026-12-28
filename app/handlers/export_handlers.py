@@ -2432,6 +2432,13 @@ def define_export_server(input, output, session, *,
                     f"{_NO_FIGURES_REMEDY[0].upper()}{_NO_FIGURES_REMEDY[1:]}.\n",
                 )
 
+            # EXPORT-PDF-REPORT-PNG-SILENT-1: without rsvg-convert a PDF report cannot hold SVG figures and takes PNG copies; said only when it happened (a report.pdf was made with figures). PROVISIONAL words.
+            _png_in_pdf = None
+            if rendered_report_bytes and report_fmt == "pdf" and plot_fmt == "svg" and qmd_plot_fmt == "png" and qmd_plot_bytes:
+                _png_in_pdf = (f"report.pdf shows PNG copies of the figures at {dpi} dpi, not the SVG files of the plots folders: the tool rsvg-convert, "
+                               "which puts SVG figures into a PDF, is not installed where the app runs")
+                _later("⚠️ " + notice(_png_in_pdf, "for sharp figures use the SVG files of the plots folders, or have rsvg-convert installed where the app runs and export again"))
+
             # ── README.txt ────────────────────────────────────────────────
             rendered_note = (
                 f"  report.{out_ext} — rendered report ({out_ext.upper()})"
@@ -2509,6 +2516,7 @@ def define_export_server(input, output, session, *,
                 f"App features     : {prov['app_features']}",
                 f"Preset           : {prov['preset']} (DPI={prov['dpi']}, {prov['plot_width']}×{prov['plot_height']} in)",
                 f"Plot format      : {plot_fmt}",
+                *([f"Report figures   : {_png_in_pdf}."] if _png_in_pdf else []),
                 f"Session part     : {_session_part_record['folder']}/ ("
                 + ("built at export: no session was saved for these audit steps" if _session_part_record["built_at_export"] else "the saved session, copied as it is") + ")",
                 f"Plots            : {prov['plot_count']} (all plots of the recipe are exported)",
@@ -2633,35 +2641,37 @@ def define_export_server(input, output, session, *,
 
         _keep_checked_texts(*_texts_checked_at_export)      # the texts in this bundle are now the checked ones (item 649)
 
-        # The bundle is handed over: now the notices of its build are shown (D-0050).
-        with reactive.isolate():
-            for _text, _type, _duration in _deferred:
-                _notify(_text, type=_type, duration=_duration)
-
-        if _unwritten:
-            _listed = "; ".join(f"{_what} ({_why})" for _what, _why, _ in _unwritten)
-            # what happened, with the reason only; then one Suggestion: per remedy (the libraries' own remedies first)
-            _remedies = list(dict.fromkeys(_fix for _, _, _fix in _unwritten if _fix)) + [
-                "open the *_ERROR.txt files of the bundle for the reason of each, fix the cause and export again; do not "
-                "publish this bundle as complete"]
+        # one action, one line: what the end of the export says (the notices of its build, its size, the copy on the computer) is shown together, so no line takes the place of another
+        with _notify.action():
+            # The bundle is handed over: now the notices of its build are shown (D-0050).
             with reactive.isolate():
-                _notify("⚠️ " + notice(
-                    f"{len(_unwritten)} part(s) of this export could not be written and are missing or incomplete in the bundle "
-                    f"(README.txt lists them): {_listed}", _remedies), type="error", duration=None)
+                for _text, _type, _duration in _deferred:
+                    _notify(_text, type=_type, duration=_duration)
 
-        # S4: the bundle is handed over: the event `export` in the register of the session the view is on (what was made, on which recipe and data); the content of the bundle is
-        # slice S10. A record that cannot be written is told, and the bundle is still given.
-        _record_audit_export_made(_audit_export_args, _audit_last_hash)
-        _record_export(bundle_dir, export_keys)
-        from app.modules.session_manager import export_size_warning
-        _size_line = export_size_warning(buf.getbuffer().nbytes, bootloader.get_session_import_limits())
-        if _size_line:
-            with reactive.isolate():
-                _notify("⚠️ " + _size_line, type="warning", duration=None)
-        buf.seek(0)
-        _bytes = buf.read()
-        _reader.close()           # the audit's own tables were scratch of this export
-        _write_server_copy(f"{ts}_{safe_name}_results.zip", _bytes)
+            if _unwritten:
+                _listed = "; ".join(f"{_what} ({_why})" for _what, _why, _ in _unwritten)
+                # what happened, with the reason only; then one Suggestion: per remedy (the libraries' own remedies first)
+                _remedies = list(dict.fromkeys(_fix for _, _, _fix in _unwritten if _fix)) + [
+                    "open the *_ERROR.txt files of the bundle for the reason of each, fix the cause and export again; do not "
+                    "publish this bundle as complete"]
+                with reactive.isolate():
+                    _notify("⚠️ " + notice(
+                        f"{len(_unwritten)} part(s) of this export could not be written and are missing or incomplete in the bundle "
+                        f"(README.txt lists them): {_listed}", _remedies), type="error", duration=None)
+
+            # S4: the bundle is handed over: the event `export` in the register of the session the view is on (what was made, on which recipe and data); the content of the bundle is
+            # slice S10. A record that cannot be written is told, and the bundle is still given.
+            _record_audit_export_made(_audit_export_args, _audit_last_hash)
+            _record_export(bundle_dir, export_keys)
+            from app.modules.session_manager import export_size_warning
+            _size_line = export_size_warning(buf.getbuffer().nbytes, bootloader.get_session_import_limits())
+            if _size_line:
+                with reactive.isolate():
+                    _notify("⚠️ " + _size_line, type="warning", duration=None)
+            buf.seek(0)
+            _bytes = buf.read()
+            _reader.close()           # the audit's own tables were scratch of this export
+            _write_server_copy(f"{ts}_{safe_name}_results.zip", _bytes)
         yield _bytes
 
     def _write_server_copy(name: str, data: bytes) -> None:
