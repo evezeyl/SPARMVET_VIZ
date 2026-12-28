@@ -276,13 +276,14 @@ def legacy_session_problem(raw: dict, where: str) -> str | None:
 # `random_seed` is the seed pin the export adds to its audit record; it is known, and it is not a data step.
 KNOWN_AUDIT_STEP_TYPES = ("filter_row", "exclusion_row", "drop_column", "random_seed")
 REMOVED_AUDIT_STEP_TYPES = {
-    "developer_raw_yaml": "it held a raw fragment of a recipe, and no screen created it any more",
-    "aesthetic_override": "it changed the colours or the theme of a plot, which only the recipe decides now",
+    "developer_raw_yaml": "a raw piece of recipe text, which no screen created any more",
+    "aesthetic_override": "a change of the colours or the theme of a plot, which only the recipe decides now",
 }
+_STEP_NOUNS = {"filter_row": "a row filter", "exclusion_row": "a row exclusion", "drop_column": "a column removal"}      # the kinds in words: no message shows a name of the file
 _STEP_NEEDS = {"filter_row": ("column", "op", "value"), "exclusion_row": ("column", "op", "value"), "drop_column": ("column",)}
 _NEEDS_WORDS = {"column": "the column", "op": "the operator", "value": "the value"}
 
-# What the user can do in the app (first); a maintainer's pointer to the file comes after it.
+# What the user can do in the app.
 FIX_IN_APP = f"start a new session from the template and add the filter or the column removal again with {TRY_LABEL} and {ADD_LABEL}"
 
 
@@ -297,24 +298,32 @@ def audit_step_defect(step, type_key: str = "node_type", flat: bool = False, pla
         return "it is not a step (a mapping with a type and parameters)"
     kind = step.get(type_key)
     if kind in REMOVED_AUDIT_STEP_TYPES:
-        return f"it has the type '{kind}', which was removed: {REMOVED_AUDIT_STEP_TYPES[kind]}"
+        return f"it is a kind of step that was removed from the app ({REMOVED_AUDIT_STEP_TYPES[kind]}), so it cannot be applied"
     if kind not in KNOWN_AUDIT_STEP_TYPES:
-        return f"it has the type {kind!r}, which this app does not know, so it cannot be applied"
+        return "it is a kind of step this app does not know, so it cannot be applied"
     if place_required and not str(step.get("place") or "").partition(":")[2]:
-        return "it does not say where it is written (write T1:<table>, T2:<named T2>, T3:<named T3> or PS:<steps for this plot>), so it cannot be applied"
+        return "it does not say at which table or plot it is written, so it cannot be applied"
     params = step if flat else (step.get("params") or {})
     needs = [k for k in _STEP_NEEDS.get(kind, ()) if not (k == "value" and params.get("op") == HAS_VALUE)]      # `has a value` takes no value
     missing = [k for k in needs if params.get(k) is None or params.get(k) == ""]
     if missing:
-        return f"a {kind} step needs {' and '.join(_NEEDS_WORDS[k] for k in missing)} and it has none, so it cannot be applied"
+        return f"{_STEP_NOUNS[kind]} needs {' and '.join(_NEEDS_WORDS[k] for k in missing)} and it has none, so it cannot be applied"
     return None
 
 
-def refused_audit_step_problem(steps: list, where: str, type_key: str = "node_type", flat: bool = False, place_required: bool = False, list_name: str = "audit_pipeline") -> str | None:
-    """A message naming the first audit step of the list `steps` that the app cannot apply, else None.
+def _way_out(origin: str) -> str:
+    """What the user does when a file is refused, by where the file is: a session the app stores, a session zip, or an export bundle (words PROVISIONAL)."""
+    if origin == "stored":
+        return f"Delete this session with Delete Session in the Session panel, then {FIX_IN_APP}."
+    if origin == "zip":
+        return f"Nothing was imported. To go on, {FIX_IN_APP}."
+    if origin == "bundle":
+        return f"Nothing was imported. The steps of this export are listed in its file audit_steps.yaml: {FIX_IN_APP}."
+    raise ValueError(f"origin must be 'stored', 'zip' or 'bundle', not {origin!r}")
 
-    The user's action in the app comes first; the pointer for a maintainer (where the step is in the file) after it. `list_name` is the key that holds the list in the file.
-    """
+
+def refused_audit_step_problem(steps: list, where: str, type_key: str = "node_type", flat: bool = False, place_required: bool = False, origin: str = "stored") -> str | None:
+    """A message naming the first audit step of the list `steps` that the app cannot apply, else None. `origin` (`_way_out`) says where the file is."""
     number = 0
     for step in steps or []:
         if isinstance(step, dict) and step.get(type_key) == "random_seed":
@@ -325,13 +334,11 @@ def refused_audit_step_problem(steps: list, where: str, type_key: str = "node_ty
             reason = f', reason: "{step["reason"]}"' if isinstance(step, dict) and step.get("reason") else ""
             ident = f"id {step.get('id', '?')}" if isinstance(step, dict) and step.get("id") else "no id"
             return (f"{where} cannot be read: audit step {number} ({ident}{reason}) is refused, {defect}. "
-                    f"The file is refused as a whole, nothing of it is used. Fix: {FIX_IN_APP}. For a maintainer: the step is "
-                    f"entry {number} of the list `{list_name}` (the step list of the file); "
-                    f"taking that entry out makes the file readable again.")
+                    f"The file is refused as a whole, nothing of it is used. {_way_out(origin)}")
     return None
 
 
-def refused_audit_step_in_ghost(raw: dict, where: str) -> str | None:
+def refused_audit_step_in_ghost(raw: dict, where: str, origin: str = "stored") -> str | None:
     """`refused_audit_step_problem` for a stored session file: its one flat list `audit_pipeline`, every step with its place."""
     steps = raw.get("audit_pipeline")
-    return refused_audit_step_problem(steps, where, place_required=True) if isinstance(steps, list) else None
+    return refused_audit_step_problem(steps, where, place_required=True, origin=origin) if isinstance(steps, list) else None

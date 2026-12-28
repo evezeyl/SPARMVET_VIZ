@@ -394,7 +394,7 @@ def import_zip(manager: SessionManager, zip_bytes: bytes, *, limits: SessionImpo
             from app.modules.session_register import session_format_problem
             problem = (session_format_problem(data, f"Imported session file {name}")
                        or legacy_session_problem(data, f"Imported session file {name}")
-                       or refused_audit_step_in_ghost(data, f"Imported session file {name}"))
+                       or refused_audit_step_in_ghost(data, f"Imported session file {name}", origin="bundle" if layout.kind == "bundle" else "zip"))
             if problem:
                 if layout.kind == "bundle" and "older version" in problem:
                     raise LegacySessionError(old_bundle_refusal("this export was saved by an older version of the app and cannot be opened.", _bundle_commit(zf, layout.top)))

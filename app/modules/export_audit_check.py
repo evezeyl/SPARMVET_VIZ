@@ -18,6 +18,7 @@ from utils.recipe_fault import recipe_fault_words
 from app.shared.failure_kind import MACHINE, RECIPE, failure_kind
 from utils.audit_copy import AuditCopyError, all_audit_steps
 from utils.recipe_graph import RecipeGraph
+from utils.step_words import step_words
 from utils.t3_translator import UntranslatableNode
 
 # The errors that the audit's own machinery raises about its steps: a fault of the steps, whatever the type list of `failure_kind` says.
@@ -44,13 +45,6 @@ def is_step_fault(error: BaseException) -> bool:
     if failure_kind(error) == MACHINE:
         return False
     return isinstance(error, AUDIT_FAULTS) or failure_kind(error) == RECIPE
-
-
-def step_words(step: dict) -> str:
-    """The audit step as the recipe holds it, in one line: the action and its parameters (PROVISIONAL words)."""
-    action = step.get("action") or step.get("name") or "step"
-    params = {k: v for k, v in step.items() if k not in ("id", "comment", "action", "name")}
-    return action + (" " + ", ".join(f"{k}: {v}" for k, v in params.items()) if params else "")
 
 
 def plots_of_place(graph: RecipeGraph, place: Optional[str], plot_ids: Iterable[str]) -> List[str]:

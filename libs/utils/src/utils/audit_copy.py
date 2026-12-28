@@ -119,7 +119,7 @@ def parse_place(place: Any) -> Tuple[str, str]:
     """(`tier1`, `tier2` or `tier3`, the table or place id) of a place such as `T2:J_per_country`; raises `AuditCopyError` for any other text."""
     kind, _, name = place.partition(":") if isinstance(place, str) else ("", "", "")
     if kind not in _TIER_OF_KIND or not name:
-        raise AuditCopyError(f"{place!r} is not a place of the recipe: write T1:<table>, T2:<named T2>, T3:<named T3> or PS:<steps for this plot> (for example T1:my_join).")
+        raise AuditCopyError(f"The audit step names the place {place!r}, which is not a place of the recipe: an audit step is written at a table, at a named table of tier 2 or 3, or among the steps for one plot.")
     return _TIER_OF_KIND[kind], name
 
 
