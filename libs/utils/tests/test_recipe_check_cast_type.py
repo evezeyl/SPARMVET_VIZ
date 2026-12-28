@@ -11,6 +11,7 @@ from test_recipe_check import valid
 from test_recipe_check_loose_cast import CAST_CATALOGS as CATALOGS
 from transformer.data_wrangler import DataWrangler
 from utils.errors import TransformationError
+from transformer.actions.base import ACTION_SCHEMAS
 from utils.polars_types import text_dtype_names
 from utils.recipe_check import check_recipe
 
@@ -38,7 +39,7 @@ def test_a_word_that_is_no_type_is_refused_by_the_check_and_by_the_action(name):
     assert refused_by_the_action(name)
 
 
-@pytest.mark.parametrize("name", sorted(set(text_dtype_names()) - {"Decimal"}) + ["Utf8", "Duration"])
+@pytest.mark.parametrize("name", sorted(set(text_dtype_names()) - {"Decimal", "Enum"}) + ["Utf8", "Duration"])
 def test_a_polars_type_name_is_accepted_by_both(name):
     assert problems(name) == []
     assert not refused_by_the_action(name)
@@ -71,4 +72,38 @@ def test_no_type_at_all_is_left_to_the_required_parameter_rule():
 def test_the_action_says_the_same_replacement_as_the_check():
     with pytest.raises(TransformationError) as error:
         DataWrangler().run(pl.LazyFrame({"a": [1]}), [{"action": "polars_cast", "columns": ["a"], "dtype": "int"}])
-    assert "write Int64" in str(error.value)
+    assert "write Int64" in error.value.tip
+
+
+@pytest.mark.parametrize("name", ["Enum", "Array", "Struct", "Object", "Null"])
+def test_a_type_the_action_cannot_give_is_refused_by_the_check_and_by_the_action(name):
+    problem, = problems(name)
+    assert f"polars_cast cannot give {name!r}" in problem.message
+    with pytest.raises(TransformationError) as error:
+        DataWrangler().run(pl.LazyFrame({"a": ["low"]}), [{"action": "polars_cast", "columns": ["a"], "dtype": name}]).collect()
+    assert f"polars_cast cannot give {name!r}" in str(error.value)
+
+
+def test_the_refusal_of_enum_gives_a_way_that_works():
+    problem, = problems("Enum")
+    assert "`categories:`" in problem.fix and "input_fields" in problem.fix
+    formula = "pl.col('a').cast(pl.Enum(['low', 'high']))"
+    assert formula in problem.fix
+    out = DataWrangler().run(pl.LazyFrame({"a": ["high", "low"]}), [{"action": "polars_with_columns", "named_exprs": {"a": formula}}]).collect()
+    assert out.schema["a"] == pl.Enum(["low", "high"])
+
+
+def test_the_types_blueprint_offers_are_the_types_the_action_takes():
+    offered = ACTION_SCHEMAS["polars_cast"]["params"]["dtype"]["options"]
+    assert offered and not {"Enum", "Decimal", "Array", "Struct", "Object", "Null"} & set(offered)
+    for name in offered:
+        assert problems(name) == []
+        columns = [pl.Series(["1"]), pl.Series([1]), pl.Series([True])]
+        results = []
+        for column in columns:
+            try:
+                DataWrangler().run(pl.LazyFrame({"a": column}), [{"action": "polars_cast", "columns": ["a"], "dtype": name}]).collect()
+                results.append(True)
+            except Exception:  # this column cannot be turned into this type
+                results.append(False)
+        assert any(results) or name in ("Date", "Datetime", "Time", "Duration"), name

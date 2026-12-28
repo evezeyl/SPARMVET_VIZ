@@ -33,7 +33,7 @@ from utils.errors import TransformationError
 from utils.fix_text import split_fix
 from utils.formula_check import LOOSE_CHANGE_FIX, LOOSE_CHANGE_WHAT, YEAR_NOT_WRITTEN, FormulaError, evaluate_formula, four_digit_year_readers, text_cast_message
 from utils.polars_types import FORMAT_EXAMPLES, columns_named, decimal_cast_refusal
-from utils.polars_types import is_dtype_name, text_dtype_names
+from utils.polars_types import is_cast_type, text_dtype_names
 from utils.recipe_check import cast_type_refusal
 from utils.signature_params import call_arguments, read_parameters, widget_for_default
 from utils.step_values import column_value_problems, formula_text_problems
@@ -108,7 +108,7 @@ HINTS: Dict[str, dict] = {
     "validate": {"widget": "enum", "options": ["m:m", "1:m", "m:1", "1:1"]},
     "aggregate_function": {"widget": "enum", "options": ["min", "max", "first", "last", "sum", "mean", "median", "len"]},
     "column_naming": {"widget": "enum", "options": ["auto", "combine"]},
-    "dtype": {"widget": "dtype_picker", "label": "Polars dtype", "options": [name for name in text_dtype_names() if name != "Decimal"]},   # ST19
+    "dtype": {"widget": "dtype_picker", "label": "Polars dtype", "options": [name for name in text_dtype_names() if is_cast_type(name)]},   # the types the step can give (ST28; Decimal: ST19)
 }
 # maintain_order of join is an enum of strings (Polars), of every other call a bool
 JOIN_ORDER = {"widget": "enum", "options": ["none", "left", "right", "left_right", "right_left"]}
@@ -205,9 +205,9 @@ def _kwargs(spec: dict, target, action: str) -> dict:
 
 
 def _dtype(name: str):
-    if not is_dtype_name(name):
+    if name != "Decimal" and not is_cast_type(name):     # Decimal has its own refusal (ST19), said by the step
         what, fix = cast_type_refusal(name)
-        raise TransformationError(f"{what}: {fix}", tip=fix)   # the run of the steps keeps the words, not the tip
+        raise TransformationError(what, tip=fix)
     return getattr(pl, name)
 
 

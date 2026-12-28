@@ -59,7 +59,7 @@ from utils.formula_check import LOOSE_CHANGE_FIX, LOOSE_CHANGE_WHAT, cast_proble
 from utils.plot_text_check import facet_variable_problems, layer_text_problems
 from utils import audit_place_id, id_completion, join_keys, key_drop, portable_names
 from utils.action_names import AUDIT_ACTIONS
-from utils.polars_types import FORMAT_EXAMPLES, PARAMETER_KEYS, columns_named, decimal_cast_refusal, decimal_problem, dtype_with_parameters, format_problem, is_dtype_name, text_dtype_names
+from utils.polars_types import FORMAT_EXAMPLES, PARAMETER_KEYS, columns_named, decimal_cast_refusal, decimal_problem, dtype_with_parameters, format_problem, is_cast_type, is_dtype_name, text_dtype_names
 from utils.step_values import column_value_problems, filter_formula_text, formula_text_problems
 from utils.recipe_uses import RecipeUses
 from utils.step_texts import COLUMN_TEXTS, FIELD_TEXT, STEP_WORD_KEYS, TEXT_KEYS
@@ -122,13 +122,19 @@ def old_type_word_fix(word: Any) -> Optional[str]:
 
 
 def cast_type_refusal(dtype: Any) -> Tuple[str, str]:
-    """(what is wrong, what to write) for the type of a polars_cast step that is no Polars dtype (ST28 and the run)."""
+    """(what is wrong, what to write) for a type of a polars_cast step that the step cannot give (ST28 and the run; `utils.polars_types.is_cast_type`)."""
+    declare = ("declare the column as Enum with `categories:` in input_fields, or write a polars_with_columns step such as "
+               "pl.col('a').cast(pl.Enum(['low', 'high'])).")
+    if dtype == "Enum":
+        return "polars_cast cannot give 'Enum': the step has no place for its categories", declare
+    write = "write one of " + ", ".join(name for name in text_dtype_names() if is_cast_type(name))
+    if is_dtype_name(dtype):
+        return f"polars_cast cannot give {dtype!r}: the step holds the name of a type only", write
     fix = old_type_word_fix(dtype)
     if fix is None:
-        fix = "write one of " + ", ".join(name for name in text_dtype_names() if name != "Decimal")
+        fix = write
     elif "Enum" in fix:
-        fix += (" polars_cast has no place for `categories:`: declare them on the column in input_fields, or write a polars_with_columns step such as "
-                "pl.col('x').cast(pl.Enum(['low', 'high'])).")
+        fix += " polars_cast has no place for `categories:`: " + declare
     return f"{dtype!r} is not a Polars dtype", fix
 
 
@@ -1409,8 +1415,8 @@ class _Check:
             self.formulas(step, schema, where)
 
     def cast_type(self, dtype: Any, where: str) -> None:
-        """ST28: a type word that polars_cast refuses. No type is ST04 and a list or a mapping is ST10."""
-        if dtype is None or isinstance(dtype, (list, dict)) or is_dtype_name(dtype):
+        """ST28: a type polars_cast cannot give. No type is ST04, a list or a mapping is ST10 and Decimal is ST19."""
+        if dtype is None or isinstance(dtype, (list, dict)) or dtype == "Decimal" or is_cast_type(dtype):
             return
         what, fix = cast_type_refusal(dtype)
         self.add("ST28", f"{where}.dtype", what, fix)
