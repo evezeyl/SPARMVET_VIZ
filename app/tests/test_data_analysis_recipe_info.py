@@ -9,8 +9,8 @@ def test_flat_keys_are_shown_as_label_and_value():
 
 
 def test_any_key_the_author_adds_is_shown():
-    lines = info_lines({"contact": "eve@example.org", "funder": "NFR"})
-    assert (0, "contact", "eve@example.org") in lines and (0, "funder", "NFR") in lines
+    lines = info_lines({"contact": "jane.doe@example.org", "funder": "NFR"})
+    assert (0, "contact", "jane.doe@example.org") in lines and (0, "funder", "NFR") in lines
 
 
 def test_nested_mapping_keeps_its_structure():

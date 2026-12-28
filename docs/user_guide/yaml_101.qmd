@@ -29,7 +29,7 @@ A dictionary maps a name to a value, separated by a colon `:`.
 
 <!-- example: not a recipe -->
 ```yaml
-author: Eve
+author: Jane Doe
 year: 2026
 ```
 

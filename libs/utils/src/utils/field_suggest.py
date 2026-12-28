@@ -58,7 +58,8 @@ class TypeSuggestion:
 @dataclass(frozen=True)
 class ColumnSuggestion:
     """One column of a data file as the suggestion sees it: the exact header, the key of its input field, the proposed type with its reason, the number of
-    values that vote and of values that are missing, and whether every row has a different value (a candidate key)."""
+    values that vote and of values that are missing, and whether every row has a different value (a candidate key). A row with no value cannot be told by a key, so a
+    column with a missing value is never `all_different`; `different_where_present` says that the values that are there are all different and only a missing one stops it."""
     header: str
     key: str
     type: str
@@ -67,6 +68,7 @@ class ColumnSuggestion:
     missing: int
     all_different: bool
     format: str = ""
+    different_where_present: bool = False
 
     def field(self) -> Dict[str, Any]:
         """The input field this column gets: type and the exact file header."""
@@ -146,13 +148,17 @@ def suggest_columns(df: pl.DataFrame, *, null_values: Iterable[str] = (), strip:
         column = df[header]
         picked = suggest_type(column, words, strip)
         voting = _voting(column, words, strip)
-        out.append(ColumnSuggestion(header, key, picked.type, picked.reason, voting.len(), column.len() - voting.len(), column.n_unique() == df.height, picked.format))
+        filled = voting.filter(voting.str.strip_chars() != "")      # a cell of only spaces holds nothing, also in a table that does not strip (as HOME counts an id)
+        missing = column.len() - filled.len()
+        different = filled.n_unique() == filled.len()      # after the table's strip and missing-value words, as the recipe will read them
+        out.append(ColumnSuggestion(header, key, picked.type, picked.reason, filled.len(), missing, different and not missing, picked.format,
+                                    different and bool(missing) and filled.len() > 0))
     return out
 
 
 def infer_fields(df: pl.DataFrame, *, null_values: Iterable[str] = (), strip: bool = False) -> Tuple[Dict[str, Dict[str, Any]], List[str]]:
     """`(input_fields, candidate keys)` for a table read as text: one field per column in the order of the file (type, label, exact file header), and the keys of
-    the columns whose values are all different. No field is marked as an id: that is the recipe maker's choice."""
+    the columns where every row has a value and all values are different. No field is marked as an id: that is the recipe maker's choice."""
     columns = suggest_columns(df, null_values=null_values, strip=strip)
     return {c.key: c.field() for c in columns}, [c.key for c in columns if c.all_different]
 
