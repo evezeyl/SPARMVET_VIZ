@@ -62,7 +62,7 @@ _RecipeDumper.add_representer(Include, lambda dumper, data: dumper.represent_sca
 # -- the dictionary
 
 def minimal_schema(columns: Mapping[str, Union[str, Mapping[str, Any]]], *, label: Optional[str] = None,
-                   entity_key: Optional[str] = None, null_values: Iterable[str] = (), strip: bool = False,
+                   entity_key: Optional[str] = None, null_values: Iterable[str] = ("",), strip: bool = False,
                    tier1: Iterable[dict] = (), tier2: Optional[Mapping[str, Mapping[str, Any]]] = None,
                    tier3: Optional[Mapping[str, Mapping[str, Any]]] = None,
                    source_type: str = "local_tsv", table_id: Optional[str] = None, completion: Optional[Mapping[str, str]] = None) -> dict:
@@ -70,7 +70,7 @@ def minimal_schema(columns: Mapping[str, Union[str, Mapping[str, Any]]], *, labe
     source holds only the type; the file is named in the example-data file of the recipe (`write_recipe(..., data=...)`, D-1022).
 
     `label` is `table_id` (else "table") unless given. `null_values` and `strip` are written as given: by
-    default no text means "missing" and no whitespace is stripped (the file is read as it is).
+    default only an empty cell means "missing" (`[""]`, D-1855: a recipe says it, the reader does not decide it) and no whitespace is stripped.
 
     `tier2` and `tier3` are the NAMED places of the table, written inside it (D-1452): {place id: the place as `minimal_named_place` makes it}. A list of
     steps is the old form and is refused (D-1450, F02); a named T3 on a table with no named T2 is refused by the check (D-1470).

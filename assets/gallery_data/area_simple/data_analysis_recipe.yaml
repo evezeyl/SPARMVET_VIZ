@@ -16,7 +16,7 @@ data_schemas:
     description: >-
       The data of this example: 7 rows and 2 columns (year, cumulative_resistant).
     source: {type: local_tsv}
-    null_values: []
+    null_values: [""]
     strip: true
     input_fields:
       year: {type: Int64}

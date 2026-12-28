@@ -11,19 +11,10 @@ F1 (a missing phenotype counted as a class; corrected in 2026-11-16, the formula
 specific to recipe 2 (an inner join that dropped rows silently; the shipped joins start from the data table and join the metadata with a left join, which keeps every row of the data table: join rule J16, D-0586, D-0633; bars that counted hits; a Year cast that refused 2023.5) are no longer true of the shipped tables and are not repeated;
 the old text is in the git history of this file.
 
-Result in one line (2026-11-29): on the clean data and on the two dirty scenarios all 78 comparisons are equal; the dirty recipe with the recipe's own `null_values: []` still
-gives 5 differences (F2).
+Result in one line: on the clean data and on the three dirty scenarios all comparisons are equal.
 
-## Differences (engine and hand-written side give different results)
-
-### F2. `null_values: []` does not make an empty cell a text; the engine reads it as missing
-- **Recipe says** (spec 7.3, DEC28): `null_values` lists the texts that mean missing, `[]` is allowed and then no text is missing; ingestion "reads text, applies them, then casts" and
-  "the reader fails strictly and names the value". The shipped recipe states `null_values: []`.
-- **Engine gives** (shipped recipe's rule, dirty data staged as `..._dirty_no_null_text`): the tables are built. An empty `Year`, `%Identity`, `%Overlap` cell becomes a missing number.
-- **Hand side gives:** the reading is refused for the three data files (`conversion from str to f64 failed ... [""]`), and for a text column an empty cell would stay `""`.
-- **Cases:** `dirty_no_null_text-refused-` metadata_schema, ResFinder, PlasmidFinder, ResFinder_with_metadata, PlasmidFinder_with_metadata (`open_findings.py`).
-- **Reading:** either the engine does not apply `null_values` as specified (the reader's own "empty field is null" survives), or the spec means "an empty field is always missing" and the spec text
-  is ambiguous. On the shipped data no cell is empty, so the shipped recipe never meets it. A scientist who writes `[]` believes nothing is missing.
+F2 (`null_values: []` and an empty cell) is resolved by D-1855: an empty cell is "no value" only where `null_values` holds `""`. With `[]` the
+reading of an empty number cell is refused and an empty text cell is kept as empty text, on both sides.
 
 ## Not differences, but a scientist would be misled (engine and hand side agree)
 
@@ -40,6 +31,6 @@ gives 5 differences (F2).
 
 ## Choices made on the hand-written side where the recipe is silent
 
-A missing phenotype is not a category; an empty cell is a text, not a missing value, unless `null_values` says so (F2); ascending sort, missing first; where the app puts the lines it adds (after the
+A missing phenotype is not a category; an empty cell is a text, not a missing value, unless `null_values` says so (D-1855); ascending sort, missing first; where the app puts the lines it adds (after the
 table's own lines, ascending by id); the first line of a sample with a repeated metadata key decides its group in the figures; Polars rounds half away from zero (the figures' labels). A reading of Eve's that
 differs turns a finding into an agreement or the other way round.

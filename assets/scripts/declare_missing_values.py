@@ -12,13 +12,13 @@ What this script does, for every data schema of the recipes given:
      file, D-0967) as text (after `strip`, if the schema strips) and finds, for every declared field,
      which of the schema's `null_values` texts really occur in its column;
   2. writes the field's own `null_values: [..]` (the override of one field, spec 7.4) with exactly those texts;
-  3. sets the schema's `null_values` to `[]`.
+  3. sets the schema's `null_values` to `[]`, or to `[""]` when it named the empty cell (D-1855); `""` is then in the list of each such field too.
 The result is identical: a text that never occurs in a field cannot change it. It edits the text, so every comment stays.
 A fragment of fields that several tables or recipes include gets the union of the texts of all of them (all the recipes
 given in one run are surveyed before anything is written), so no table loses a text it had.
 
 Without --apply nothing is written: the script lists what it would change. Safe to run twice (a schema whose
-`null_values` is already `[]` is left as it is; a field that already has its own `null_values` is left as it is).
+`null_values` is already `[]` or `[""]` is left as it is; a field that already has its own `null_values` is left as it is).
 
 Examples:
   .venv/bin/python assets/scripts/declare_missing_values.py testing/recipes/1_test_data_ST22_dummy.yaml
@@ -85,6 +85,9 @@ def survey(files: List[Path], root_dir: Path, report: List[str]):
             nv = _find(schema, "null_values")
             entry = listed.get(recipe_id.value if sid == "(recipe)" and recipe_id is not None else sid)
             tokens = [n.value for n in nv[1].value] if nv and isinstance(nv[1], yaml.SequenceNode) else []
+            # WHY: "" (an empty cell, D-1855) is not a text that "occurs" in a column: it stays in the list of the table and is repeated in each list of a field
+            empty = [""] if "" in tokens else []
+            tokens = [t for t in tokens if t]
             if not tokens or entry is None:
                 continue  # already declared per field, or the example-data file names no file for the table
             if not entry.usable:
@@ -100,7 +103,7 @@ def survey(files: List[Path], root_dir: Path, report: List[str]):
             if isinstance(fields, yaml.ScalarNode) and fields.tag == "!include":
                 holder = path.parent / fields.value
                 fields = yaml.compose(holder.read_text(encoding="utf-8"), Loader=yaml.SafeLoader)
-            main_edits.setdefault(path, []).append((nv[1].start_mark.index, nv[1].end_mark.index, "[]"))
+            main_edits.setdefault(path, []).append((nv[1].start_mark.index, nv[1].end_mark.index, json.dumps(empty)))
             for slug_node, definition in _pairs(fields):
                 if not isinstance(definition, yaml.MappingNode) or definition.flow_style or _find(definition, "null_values"):
                     continue
@@ -113,7 +116,7 @@ def survey(files: List[Path], root_dir: Path, report: List[str]):
                 if hits:
                     key = (holder, slug_node.value)
                     merged = sorted(set(needs.get(key, [])) | set(hits), key=lambda t: (tokens + [t]).index(t))
-                    needs[key] = merged
+                    needs[key] = empty + [t for t in merged if t]
                     report.append(f"{where}.{slug_node.value}: null_values {hits}")
     return main_edits, needs
 

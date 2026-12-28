@@ -108,7 +108,7 @@ class TableChoice:
     file: Union[str, Path]
     id_column: Optional[str]
     table_id: Optional[str] = None
-    null_values: Tuple[str, ...] = ()
+    null_values: Tuple[str, ...] = ("",)      # an empty cell means "no value"; written in the recipe, where the person sees it and can take it away (D-1855)
     strip: bool = False
     types: Mapping[str, str] = field(default_factory=dict)
     kind: str = KIND_DATA      # what kind of table the file is (D-1404): used by `scaffold_tables`; `scaffold` (the older way, with joins) reads every table as it always did

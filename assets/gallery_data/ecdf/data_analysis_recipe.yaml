@@ -16,7 +16,7 @@ data_schemas:
     description: >-
       The data of this example: 30 rows and 2 columns (species, mic_value).
     source: {type: local_tsv}
-    null_values: []
+    null_values: [""]
     strip: true
     input_fields:
       species: {type: String}

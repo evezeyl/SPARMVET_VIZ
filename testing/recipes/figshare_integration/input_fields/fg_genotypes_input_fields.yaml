@@ -14,12 +14,12 @@ gene_type:
 gene_identifier:
   original_name: gene_identifier
   type: String
-  null_values: ["NA"]
+  null_values: ["", "NA"]
 gene_name_family:
   original_name: gene_name_family
   type: String
-  null_values: ["NA"]
+  null_values: ["", "NA"]
 resistance_class:
   original_name: resistance_class
   type: String
-  null_values: ["NA"]
+  null_values: ["", "NA"]

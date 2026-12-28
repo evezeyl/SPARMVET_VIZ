@@ -5,35 +5,35 @@ sample_id:
 scheme:
   original_name: "Scheme"
   type: String
-  null_values: ["N/A"]
+  null_values: ["", "N/A"]
   description: "MLST Scheme"
 sequence_type:
   original_name: "Sequence Type"
   type: String
-  null_values: ["-"]
+  null_values: ["", "-"]
   description: "MLST Sequence Type"
 locus_1:
   original_name: "Locus 1"
   type: String
-  null_values: ["-"]
+  null_values: ["", "-"]
 locus_2:
   original_name: "Locus 2"
   type: String
-  null_values: ["N/A"]
+  null_values: ["", "N/A"]
 locus_3:
   original_name: "Locus 3"
   type: String
 locus_4:
   original_name: "Locus 4"
   type: String
-  null_values: ["N/A"]
+  null_values: ["", "N/A"]
 locus_5:
   original_name: "Locus 5"
   type: String
 locus_6:
   original_name: "Locus 6"
   type: String
-  null_values: ["-"]
+  null_values: ["", "-"]
 locus_7:
   original_name: "Locus 7"
   type: String
