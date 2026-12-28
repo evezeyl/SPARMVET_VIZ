@@ -512,3 +512,37 @@ def test_a_carried_t3_shows_the_only_named_t3_of_the_picked_table(world, monkeyp
     with reactive.isolate():
         shown = home.outputs["home_data_preview"]().data
     assert ids(shown) == ["s3", "s4"] and "site" not in shown.columns
+
+
+# -- the heading of the Filters panel names the table it acts on (ADR-099) ------------------------------------------
+
+def heading(home: Home) -> str:
+    with reactive.isolate():
+        return home.outputs["filters_target_text"]()
+
+
+def test_the_filters_heading_names_the_place_and_the_table_of_the_data_choice(world, monkeypatch):
+    home = Home(world, monkeypatch, flags=("interactivity_enabled",), subtab="subtab_p_join", view="T1")
+    assert heading(home) == ": T1 of J"
+    home.set(view=T2_VIEW)
+    assert heading(home) == ": T2: J second tier of J", "the words of the data choice, the label and not the id"
+    home.set(view="SRC", source="M")
+    assert heading(home) == ": Source of M", "the table of the Source choice is the source table picked, not the plot's"
+    home.set(view="T1", subtab="subtab_p_table")
+    assert heading(home) == ": T1 of T"
+
+
+def test_the_filters_heading_names_a_table_by_its_ui_label_never_its_id(world, monkeypatch):
+    recipe = world.data_analysis_recipes_dir / "tiny.yaml"
+    recipe.write_text(recipe.read_text().replace("  T:\n    source", "  T:\n    ui_label: Isolate scores\n    source"))
+    clear_data_analysis_recipe_cache()
+    home = Home(world, monkeypatch, flags=("interactivity_enabled",), subtab="subtab_p_table", view="T1")
+    assert heading(home) == ": T1 of Isolate scores"
+
+
+def test_the_filters_heading_follows_the_item_shown_in_audit_mode_and_is_empty_without_interactivity(world, monkeypatch):
+    home = Home(world, monkeypatch, flags=AUDIT, mode="audit", subtab="subtab_p_join", view="SRC")
+    assert heading(home) == ": T2: J second tier of J", "the data choice is not read in Audit mode: the figure of the open plot draws this place"
+    home.show("T1:J")
+    assert heading(home) == ": T1 of J"
+    assert heading(Home(world, monkeypatch, flags=(), subtab="subtab_p_join", view="T1")) == ""

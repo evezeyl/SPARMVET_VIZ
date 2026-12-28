@@ -1,6 +1,6 @@
 """
 @deps
-provides: function:row_count_note, function:hidden_columns_note, const:PREVIEW_ROW_LIMIT, function:view_badge, function:plot_badge, class:ViewBadge
+provides: function:row_count_note, function:hidden_columns_note, function:filters_target, const:PREVIEW_ROW_LIMIT, function:view_badge, function:plot_badge, class:ViewBadge
 consumes: app/modules/place_path.py (Choice.equals: the words of an equality)
 consumed_by: app/handlers/home_theater.py, app/tests/test_view_badge.py
 doc: https://github.com/evezeyl/SPARMVET_VIZ/issues/17, .claude/knowledge/architecture_decisions.md#adr-086
@@ -47,6 +47,12 @@ def row_count_note(total_rows: Optional[int], all_rows: bool) -> Optional[str]:
     if not all_rows and total_rows > PREVIEW_ROW_LIMIT:
         return f"Showing {PREVIEW_ROW_LIMIT} of {total_rows} rows"
     return f"{total_rows} row" + ("" if total_rows == 1 else "s")
+
+
+def filters_target(tier_words: str, table_label: str) -> str:
+    """What follows the word "Filters" in the heading of the left panel: the place and the table the filters act on (ADR-099: "the Filters panel header names what it acts on"). "" when no
+    table is shown. `tier_words` are the words of the data choice "Table to view" (Source, T1, "T2: <ui_label>" ...), `table_label` the shown name of the table, never its id. PROVISIONAL words."""
+    return f": {tier_words} of {table_label}" if tier_words and table_label else ""
 
 
 def hidden_columns_note(hidden: int, audit_t3: bool) -> Optional[str]:
