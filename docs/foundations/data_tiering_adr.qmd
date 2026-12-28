@@ -1,41 +1,45 @@
+---
+title: "Data tiers: T1, T2, T3"
+---
+
 ::: {.lightbox}
-![SEQ-OPEN: data analysis recipe to Raw stage, Result stage, plot — the real current mechanism,
-with the fingerprint checks that decide whether anything is recomputed at all, and where the
-heavy work (Polars, not the UI) actually happens. Redrawn 2026-11-08 in plain language, for
-readers rather than developers — the underlying code (module/function names, cache-key
-computation) is unchanged; see `libs`/`app` for that detail. Source: `docs/UML/app.mdj`,
-package `HOME` (ADR-096 — StarUML trial mode watermarks this image; a clean re-export follows
-once licensed).](../UML/diagrams/SEQ-OPEN_From_data_analysis_recipe_to_plot.png)
+![From the data analysis recipe to the plot: the stored tables, the key checks that decide whether anything is
+computed again, and where the work happens. Source: `docs/UML/app.mdj`, package `HOME` (StarUML trial mode watermarks
+this image).](../UML/diagrams/SEQ-OPEN_From_data_analysis_recipe_to_plot.png)
 :::
-## How it Works: The "Prepped Chef" Analogy
-To understand why SPARMVET_VIZ is so fast, imagine a professional kitchen preparing a complex dish:
 
-1.  **Tier 1 (The Base Stock)**: Instead of boiling bones for 12 hours every time a customer orders, the chef makes a massive batch of **Base Stock** once a day. This is the **Relational Anchor**—all the raw data joined and cleaned.
-2.  **Tier 2 (The Reduced Sauce)**: When a group of customers orders steak, the chef takes some base stock and reduces it into a specialized **Sauce**. This is the **Branching Summary**—data filtered and aggregated for a specific set of plots.
-3.  **Tier 3 (The Garnish)**: Steps added after the sauce for one plot or a few plots. This is a **named place** of tier 3 in the recipe, written by the recipe maker (or by the audit, with a reason). Filters you try in the dashboard (Exploration) are not part of it.
+## Why there are tiers
 
-**The "Reverse Short-Circuit" Rule**: Before the chef starts boiling water, they **check the fridge**. If the reduced sauce (Tier 2) is already there, they use it. If not, they check for the base stock (Tier 1). Only if both are missing do they start from scratch with raw ingredients.
-The "Anchor" is the heavy, 100% computed outcome of the Wrangling and Multi-Join Pipeline. Logic applied here corresponds to a common data source (identified by ID or Path) and is shared by ALL plots dependent on that source. 
+The tiers are a convention, not three kinds of data. They exist so that the same steps are not written twice and not
+computed twice: what several results share goes as low as possible, and the steps after it are the ones that differ.
+The joins of several files are the heavy part; they are done once and stored (ADR-024).
 
-- **Implementation**: The **`Anchor (persistence/anchor.py)`** component executes the materialization via `pl.sink_parquet()`.
-- **The Execution State:** It runs in `LazyFrame` mode, meaning nothing actually enters RAM until `.sink_parquet()` is called. 
-- **The Process**: Polars streams the dataset directly to disk at `tmp/session_anchor.parquet`. It handles massive GB-scale data effortlessly.
-- **Trigger**: Evaluated ONLY during initial system launch or when the underlying dataset/YAML configuration is modified. This acts as a physical circuit breaker against repetitive execution.
-- **Path Authority**: Physical persistence paths are resolved via the **Connector** layer (the deployment file in `config/deployment/`). Hardcoding paths like `tmp/session_anchor.parquet` is forbidden in production; the system uses dynamically resolved system endpoints to ensure modularity.
-- **Short-Circuit**: `DataOrchestrator.materialize_tier1()` (`app/modules/orchestrator.py`) compares the stored Tier 1 Parquet's `tier1_key` against the current one and reuses the file when they match, skipping Tier 1 processing entirely.
-- **Automated Freshness Check (ADR-024 Refinement)**: To prevent stale data issues, the system implements a **Decision Metadata Hashing** mechanism. Each stored table has its own key, a series of labelled parts (ADR-089, ADR-101: the engine and cache version, the definition of the table and of what it reads, the content of the data files it reads, then the tier-2 steps for Tier 2), and it is compared against the key embedded in the Parquet file's metadata (`sparmvet_tier1_key`, `sparmvet_tier2_key`). If a key doesn't match the current logic, the stored file is recomputed, ensuring the pipeline always reflects the latest data analysis recipe changes without manual cache clearing. A named T2 is stored as `<recipe id>@<table>__T2_<id>.parquet` and a named T3 as `<recipe id>@<table>__T3_<id>.parquet` next to the Tier 1 file; a table with no named place stores nothing. The export is refused when the keys of the open view differ from the keys now.
+## The three tiers
 
-## Tier 2 (The Branch): Named Summary (`DataOrchestrator.materialize_tier2()`)
-The "Branch" is a micro-dataset or pre-aggregated summary explicitly requested by a functional group of plots — a named place under `tier2` of the table the plots read (a join, or a table that a plot reads directly), which the plots name in `from:` (shared filters, `pl.group_by().agg()`, reshaping) that reduce row counts before the VizFactory hand-off.
+| Tier | What it is | How the recipe writes it |
+|---|---|---|
+| T1, the trunk | cleaning, renaming and joining; one table for each data table and each joined table. Only T1 joins | `tier1:` with its `steps` |
+| T2, a branch | a named place: the T1 table after further steps | `tier2: {<name>: {ui_label, from, steps}}` |
+| T3, a leaf | a named place: a named T2 after further steps, usually the form a plot needs | `tier3: {<name>: {ui_label, from, steps}}` |
 
-- **Logic**: The `steps` of a named T2 (written in `tier2` of its table, a join block or a schema; the Bifurcation Point Rule, `rules_data_engine.md` §1) — logic shared by a functional group of plots lives here; logic shared by every plot of a data source belongs in Tier 1 instead.
-- **Execution**: `DataOrchestrator.materialize_tier2()` (`app/modules/orchestrator.py`) runs `pl.scan_parquet()` against the Tier 1 anchor of the table and applies the steps of that named T2.
-- **Persistence**: Stored next to its Tier 1 file as `<recipe id>@<table>__T2_<id>.parquet`, one file per named T2 — only when the place holds steps. A table with no named T2 stores nothing: Tier 2 equals Tier 1.
-- **Short-circuit**: Each stored Tier 1/Tier 2 Parquet file carries a cache key in its metadata (`tier1_key`/`tier2_key`, one key per table and one per named place, ADR-089 and ADR-101). `materialize_tier2()` reuses the stored file when its key matches (the table's definition, the data it reads and the engine version), and recomputes only that named T2 when just its steps changed. Full mechanism: [Reproducibility Hash Schema](reproducibility_hash_schema.qmd).
+A table may have several named places at T2 and at T3, so the lineage can branch at every tier. A level with no place
+equals the level before it. A plot only draws: it holds no steps and names the one table it reads with `from:` (a
+table, a named T2 or a named T3).
 
-## Tier 3 (The Leaf): Named Place of Tier 3 (read by the plots)
-The "Leaf" is the final state of the data as it enters the plotting engine. 
+To write steps in the right tier: [Good practice for recipe authors](../user_guide/good_practice_recipes.qmd).
 
-- **Instruction**: The steps of a named T3 (written in `tier3` of the table, reading a named T2): logic that is unique to a single plot or a small set of plots, which name the place in `from:`. A plot itself holds no steps.
-- **Audit trail inheritance**: Tier 3 in Audit mode (the audited table) starts pre-populated with a copy of Tier 2's audit trail (Violet nodes); new user decisions are added as Yellow nodes (row filters, row exclusions, column drops), each gated on a mandatory `reason` field (`.claude/design/spaces/HOME.md` sections 2 to 14, 8, 11, 13: the old contract §1 and §12); only the recipe decides colours, palette and theme. A per-node disable toggle (a "Power" icon that would strike the node through without deleting it) is designed but **not wired up yet** — no control in the running app ever sets a node inactive; tracked as task `STM-NODE`.
-- **Performance**: Enforced via Polars' lazy evaluation, ensuring the smallest possible footprint enters the Plotnine/Matplotlib rendering pipeline.
+## What is stored and computed again
+
+A place with steps is stored as a Parquet file in the tables folder of the app:
+`<recipe id>@<table>.parquet`, `<recipe id>@<table>__T2_<place>.parquet` and
+`<recipe id>@<table>__T3_<place>.parquet`. Each file carries a key made from what it was built from; the file is read
+again only while the key matches. The key: [Reproducibility hash schema](reproducibility_hash_schema.qmd).
+
+In the code: `DataOrchestrator.materialize_tier1`, `materialize_tier2` and `materialize_tier3`
+(`app/modules/orchestrator.py`) build and read these tables. A plot, its data and the export read through
+`materialize_plot_table`, so a plot shows the table it reads.
+
+## What is not a tier
+
+A filter you try in Exploration changes only the table you look at, never a plot or an export. A step of Audit mode is
+added with a reason at a place you choose: [Audit pipeline](../user_guide/audit_pipeline.qmd).
