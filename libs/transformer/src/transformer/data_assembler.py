@@ -332,7 +332,7 @@ class DataAssembler:
             except pl.exceptions.ColumnNotFoundError as exc:
                 pe = PipelineError(
                     component="DataAssembler",
-                    problem=f"Column not found during '{action_name}': {exc}",
+                    problem=failed_step_words(i + 1, action_name, exc),
                     location=f"assembly step {i + 1}: action='{action_name}'",
                     fix=(
                         "Verify the column exists at this point in the step list. "
@@ -349,7 +349,7 @@ class DataAssembler:
             except pl.exceptions.SchemaError as exc:
                 pe = PipelineError(
                     component="DataAssembler",
-                    problem=f"Schema mismatch during '{action_name}': {exc}",
+                    problem=failed_step_words(i + 1, action_name, exc),
                     location=f"assembly step {i + 1}: action='{action_name}'",
                     fix=(
                         "Join keys on both sides must share the same dtype. "

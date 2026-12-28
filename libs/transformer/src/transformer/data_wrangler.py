@@ -25,6 +25,10 @@ def failed_step_words(step_number: int, action_name: str, exc: BaseException) ->
         said = str(exc)
         own = f"step {action_name}: "                      # the actions begin their sentence with this; the step is already named here
         return f"step {step_number} ('{action_name}') failed: {said[len(own):] if said.startswith(own) else said}"
+    # the two failures of Polars that are the recipe's or the data's own are named in words, not by the class of the error
+    for kind, words in ((pl.exceptions.ColumnNotFoundError, "column not found"), (pl.exceptions.SchemaError, "the types do not fit")):
+        if isinstance(exc, kind):
+            return f"step {step_number} ('{action_name}') failed: {words}: {exc}"
     return f"step {step_number} ('{action_name}') failed with an unexpected error ({type(exc).__name__}): {exc}"
 
 
@@ -152,7 +156,7 @@ class DataWrangler:
             except pl.exceptions.ColumnNotFoundError as exc:
                 pe = PipelineError(
                     component="DataWrangler",
-                    problem=f"Column not found during '{action_name}': {exc}",
+                    problem=failed_step_words(step_idx, action_name, exc),
                     location=f"wrangling step {step_idx}: action='{action_name}'",
                     fix="Verify the column name in the action spec matches the data schema exactly.",
                     who="data_analysis_recipe_author",
