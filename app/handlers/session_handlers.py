@@ -104,6 +104,8 @@ DELETED_VIEW_TEXT = "The session was deleted; its audit steps are gone from the 
 PARTLY_DELETED_VIEW_TEXT = "The session is only partly deleted, so this view has left it; its audit steps are gone from the view."      # PROVISIONAL words
 
 
+# The input a card's Restore button sends before its own click, so that the Export panel knows a session is about to change (export_handlers, EXPORT_SESSION_CHANGE_INPUTS).
+CARD_RESTORE_INPUT = "session_card_restore"
 _NOT_READ = object()   # a box of the screen that could not be read (does not exist yet, or failed)
 
 
@@ -402,6 +404,7 @@ def define_session_server(input, output, session, *,
                                 "Restore",
                                 class_="btn-primary btn-sm",
                                 style="font-size:0.72em; padding:1px 6px;",
+                                onclick=f"Shiny.setInputValue('{CARD_RESTORE_INPUT}', Date.now(), {{priority: 'event'}});",
                             ),
                             ui.input_action_button(
                                 f"session_delete_{safe_sk}",
