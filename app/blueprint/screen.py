@@ -37,7 +37,7 @@ from app.shared import dialogs
 from app.shared.drawing_note import announce_drawing
 from app.shared.file_check import size_refusal
 from app.blueprint.map_panel import BRANCH_LABELS, map_server, map_ui
-from app.blueprint.new_recipe_flow import CardChoice, Created, UploadedFiles, card_key, create_session, id_clashes, preview_of
+from app.blueprint.new_recipe_flow import CardChoice, Created, UploadedFiles, card_key, create_session, empty_id_warning, id_clashes, preview_of
 from app.blueprint.scaffold import KIND_ADDITIONAL, KIND_DATA, KIND_METADATA, ScaffoldRefused, TableChoice, TableInfo, column_note
 from app.shared import column_note_view
 from app.shared.plot_rows_line import show_rows_words
@@ -682,6 +682,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
                 ui.input_text(f"tid_{k}", "Table id", value=was.table_id, width="220px"),
                 ui.output_ui(f"clash_{k}"),
                 ui.input_select(f"idcol_{k}", "Column that holds the id of each row", choices=idcols, selected=was.id_column if was.id_column in idcols else "", width="320px"),
+                ui.output_ui(f"noid_{k}"),
                 ui.input_select(f"kind_{k}", "What kind of table is it?", choices={"": words.KIND_NOT_CHOSEN} | words.KIND_CHOICES,
                                 selected=was.kind if was.kind in words.KIND_CHOICES else "", width="320px"),
                 ui.input_action_button(f"preview_{k}", words.PREVIEW_BUTTON, class_="spv-bp-btn"),
@@ -708,6 +709,17 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             text = card_clashes().get(name, "")
             return ui.div(text, class_="spv-bp-note spv-bp-bad", role="alert") if text else ui.div()
 
+    def _no_id_output(k: str) -> None:
+        """The warning under the id column of one card: an output of its own, as the note under the table id is."""
+        @output(id=f"noid_{k}")
+        @render.ui
+        def _no_id():
+            upload_rev.get()
+            chosen = str(val(f"idcol_{k}", ""))
+            info = next((i for i in read_infos() if not isinstance(i, str) and key_of_file(i.file.name) == k), None)
+            text = empty_id_warning(info, chosen) if info is not None else ""
+            return ui.div(text, class_="spv-bp-note spv-bp-bad", role="alert") if text else ui.div()
+
     @reactive.effect
     def _clash_outputs():
         for info in [i for i in read_infos() if not isinstance(i, str)]:
@@ -715,6 +727,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             if k not in clash_outputs:
                 clash_outputs.add(k)
                 _clash_output(k)
+                _no_id_output(k)
 
     previews_seen: Dict[str, int] = {}
 

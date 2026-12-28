@@ -32,7 +32,7 @@ Consumed by: `app/shared/build.py` (`read_table`, `id_report`: the read of a sou
 If deleted: the ids of the tables are never made equal.
 
 # @deps
-# provides: function:lookalike_lines, function:marker_line, function:default_marker, function:added_line_words, function:starting_meaning, function:participants, function:completion_problems, function:resolve_markers, function:read_ids, function:complete_table, function:union_of, function:build_report, function:duplicate_ids, function:duplicate_ids_refusal, class:DuplicateId, class:Participant, class:TableIds, class:IdReport, class:TableReport
+# provides: function:count_without_id, function:lookalike_lines, function:marker_line, function:default_marker, function:added_line_words, function:starting_meaning, function:participants, function:completion_problems, function:resolve_markers, function:read_ids, function:complete_table, function:union_of, function:build_report, function:duplicate_ids, function:duplicate_ids_refusal, class:DuplicateId, class:Participant, class:TableIds, class:IdReport, class:TableReport
 # consumes: libs/utils/src/utils/recipe_spec.yaml (completion), libs/utils/src/utils/errors.py, libs/utils/src/utils/value_variants.py (lookalike_groups)
 # consumed_by: app/modules/orchestrator.py, libs/utils/src/utils/recipe_check.py, libs/utils/src/utils/id_log.py, libs/utils/src/utils/table_keys.py
 # doc: .claude/design/recipe_format_spec.md (7.3, E04 to E07), .claude/design/studies/whole_picture_2026-11/CAUSE_AND_SOLUTIONS_ZEROS.md
@@ -315,6 +315,11 @@ class TableIds:
 def _usable(columns: Sequence[str]) -> pl.Expr:
     """True where every one of `columns` (read as text) holds a value: not missing, not empty and not only spaces."""
     return pl.all_horizontal([pl.col(c).is_not_null() & (pl.col(c).str.strip_chars() != "") for c in columns])
+
+
+def count_without_id(lf: pl.LazyFrame, column: str) -> int:
+    """The number of lines of a table that hold no usable id in `column`, judged as `read_ids` judges an id."""
+    return lf.select(pl.col(column).cast(pl.String).alias("id")).filter(~_usable(["id"])).select(pl.len()).collect().item()
 
 
 def key_values(lf: pl.LazyFrame, columns: Sequence[str]) -> Set[Tuple[str, ...]]:
