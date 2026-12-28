@@ -103,9 +103,9 @@ CACHE_VERSION_META = "sparmvet_cache_version"
 
 # The one sentence for the user when stored tables of another cache version were removed at the start of the app.
 # PROVISIONAL: the wording is the review session's proposal (ledger D-0240), NOT approved by Eve.
-STORED_TABLES_REBUILT_NOTICE = ("The tables of your recipes are rebuilt once because the app changed how it reads empty cells. "
+STORED_TABLES_REBUILT_NOTICE = ("The tables of your recipes are rebuilt once because the app changed how it reads data files. "
                                 "A result can differ from before, and a file that was read before can be refused.")
-STORED_TABLES_REBUILT_NOTICE_VERSION = "9"   # the cache version the sentence above was written for
+STORED_TABLES_REBUILT_NOTICE_VERSION = "10"   # the cache version the sentence above was written for
 
 
 def hash_text(text: str) -> str:

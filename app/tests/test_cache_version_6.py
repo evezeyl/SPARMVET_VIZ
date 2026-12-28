@@ -32,7 +32,7 @@ from transformer.anchor import remove_tables_of_other_version, write_anchor
 from utils.errors import IngestionError
 from utils.hashing import get_parquet_metadata_hash
 
-NOTICE = ("The tables of your recipes are rebuilt once because the app changed how it reads empty cells. "
+NOTICE = ("The tables of your recipes are rebuilt once because the app changed how it reads data files. "
           "A result can differ from before, and a file that was read before can be refused.")
 
 

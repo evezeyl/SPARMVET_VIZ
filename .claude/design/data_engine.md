@@ -245,7 +245,7 @@ Rules of the series key:
 - The loaded recipe is revalidated by a content digest of its files, not by size and modification time (`files_signature`, ADR-089 point 5).
 - Where the key is stored: the Parquet footer keys `sparmvet_tier1_key`, `sparmvet_tier2_key` (a named T2), `sparmvet_tier3_key` (a named T3 and the place "steps for this plot") and `sparmvet_cache_version`; the key names are `TIER1_KEY_META`, `TIER2_KEY_META`, `TIER3_KEY_META` and `CACHE_VERSION_META` (`app/shared/build.py`, `table_keys.py`).
 
-The cache version changes when the meaning of a key or the form of a stored table changes: 2 deterministic row order; 3 `final_contract` key order; 4 recipe format 1; 5 the engine as an argument, the plot engine in no key; 6 one key per table; 7 the `from:` form, a key per named place (`ENGINE_CACHE_VERSION` in `table_keys.py`).
+The cache version changes when the meaning of a key or the form of a stored table changes: 2 deterministic row order; 3 `final_contract` key order; 4 recipe format 1; 5 the engine as an argument, the plot engine in no key; 6 one key per table; 7 the `from:` form, a key per named place; 8 a stricter read; 9 an empty cell is "no value" only when the recipe names it; 10 a Parquet column with a type is converted only when no value changes (`ENGINE_CACHE_VERSION` in `table_keys.py`).
 
 Properties of the series (D-0025, the hash model of 2026-11-12):
 
