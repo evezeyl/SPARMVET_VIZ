@@ -7,16 +7,21 @@ The folder of the sessions is `SPARMVET_TEST_BLUEPRINT_FOLDER`.
 Words that the fake answers to: `head` a valid step (polars_head, 5 rows) in tier 1 of the table; `bad` an edit that the check dislikes; `empty` an explanation and no edit;
 `missing` an edit at a path that does not exist; `fail` the backend fails; `contact` the same step and an edit of the contact; `with a reason` the same step and the reason of the table (a text with its own tick); `data` a request for the first 3 rows of the table (a valid `head` proposal after the person's Yes).
 
+The system keyring is FAKE too: a stand-in of the `keyring` package is put in place before the panel is made, so that no test reads or writes the keyring of the account that runs it. What it
+holds is in `keyring.json` of the session folder, so that a test can read it.
+
 Run by `app/tests/test_blueprint_helper_browser.py`.
 
 # @deps
 # consumes: app/blueprint/screen.py, app/blueprint/helper_tab.py, app/blueprint/helper_access.py, app/blueprint/helper_proposal.py
-# consumed_by: app/tests/test_blueprint_helper_browser.py, app/tests/test_blueprint_helper_ticks_browser.py
+# consumed_by: app/tests/test_blueprint_helper_browser.py, app/tests/test_blueprint_helper_ticks_browser.py, app/tests/test_blueprint_unclicked_buttons_browser.py
 # @end_deps
 """
 import json
 import os
+import sys
 from pathlib import Path
+from types import ModuleType
 
 from shiny import App, ui
 
@@ -61,6 +66,38 @@ class FakeAdapter:
         if "with a reason" in message:
             return parse_proposal({"explanation": "Keep the first five rows and say why the table is there.", "edits": [HEAD, REASON]})
         return parse_proposal({"explanation": "Keep the first five rows.", "edits": [HEAD]})
+
+
+class PasswordDeleteError(Exception):
+    """As `keyring.errors.PasswordDeleteError`: there was nothing to delete (the app knows it by its name)."""
+
+
+def _kept() -> dict:
+    file = FOLDER / "keyring.json"
+    return json.loads(file.read_text(encoding="utf-8")) if file.exists() else {}
+
+
+def _keep(kept: dict) -> None:
+    FOLDER.mkdir(parents=True, exist_ok=True)
+    (FOLDER / "keyring.json").write_text(json.dumps(kept), encoding="utf-8")
+
+
+def _set_password(service: str, account: str, secret: str) -> None:
+    _keep({**_kept(), f"{service}/{account}": secret})
+
+
+def _delete_password(service: str, account: str) -> None:
+    kept = _kept()
+    if kept.pop(f"{service}/{account}", None) is None:
+        raise PasswordDeleteError()
+    _keep(kept)
+
+
+_keyring = ModuleType("keyring")
+_keyring.get_password = lambda service, account: _kept().get(f"{service}/{account}")
+_keyring.set_password = _set_password
+_keyring.delete_password = _delete_password
+sys.modules["keyring"] = _keyring
 
 
 def _factory(deployment, preferences, holder, **options):
