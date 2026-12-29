@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 from app.tests.fresh_user_data import with_fresh_user_data
+from app.tests.page_quiet import wait_quiet
 from app.tests.subprocess_env import app_command, app_env
 from playwright.sync_api import Page, expect
 
@@ -104,7 +105,7 @@ def test_asking_for_the_broken_examples_preview_shows_nothing(page: Page, broken
     # "Select an example" is also the text before the request, so give the server time to answer first;
     # without this wait the check passes at once and cannot fail.
     page.wait_for_timeout(3_000)
-    page.wait_for_function("!document.documentElement.classList.contains('shiny-busy')")
+    wait_quiet(page, 30_000)
     expect(page.locator("#gallery_preview_img")).to_contain_text("Select an example")
     assert page.locator("#gallery_preview_img img").count() == 0
     # a good example still opens, so the empty answer above is not a page that never answers

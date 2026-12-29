@@ -20,6 +20,7 @@ from shiny.run import ShinyAppProc
 
 from app.testlab import words
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
+from app.tests.page_quiet import wait_quiet
 
 pytestmark = pytest.mark.skipif(os.environ.get("SPARMVET_APP_FEATURES", "developer") not in ("developer", "qa"),
                                 reason="Test Lab is only enabled for developer and qa app features")
@@ -71,7 +72,7 @@ class _Held:
 
 
 def _idle(page: Page):
-    page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=WAIT)
+    wait_quiet(page, WAIT)
 
 
 def _open(page: Page, app: ShinyAppProc, tool: str, box: str):

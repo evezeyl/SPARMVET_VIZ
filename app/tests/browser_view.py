@@ -16,13 +16,15 @@ from pathlib import Path
 from playwright.sync_api import Error as PageError
 from playwright.sync_api import Page, expect
 
+from app.tests.page_quiet import wait_quiet
+
 # Shiny's progress line (the default "notification" style): the box that is on the page while a `ui.Progress` is open, and its line of text.
 PROGRESS = ".shiny-progress-notification"
 PROGRESS_LINES = f"{PROGRESS} .progress-message"
 
 
 def wait_shiny(page: Page, timeout: int = 10_000) -> None:
-    page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=timeout)
+    wait_quiet(page, timeout)
 
 
 def open_left_panel(page: Page, title: str, probe: str | None = None, timeout: int = 120_000) -> None:

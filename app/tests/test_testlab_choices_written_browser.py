@@ -18,6 +18,7 @@ from playwright.sync_api import Page, expect
 from shiny.pytest import create_app_fixture
 
 from app.testlab import words
+from app.tests.page_quiet import wait_quiet
 
 FOLDER = Path(__file__).resolve().parents[2] / "tmpAI" / "browser_state" / "testlab_choices_written"
 os.environ["SPARMVET_TEST_TESTLAB_FOLDER"] = str(FOLDER)
@@ -29,7 +30,7 @@ NBSP = "\u00a0"
 
 def _wait(page: Page) -> None:
     page.wait_for_timeout(300)
-    page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=30000)
+    wait_quiet(page, 30000)
     page.wait_for_timeout(300)
 
 

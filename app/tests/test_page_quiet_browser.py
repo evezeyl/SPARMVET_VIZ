@@ -1,0 +1,112 @@
+"""The wait of the browser tests (page_quiet.py): it does not return before the page shows the answer.
+
+What it protects: a red test means a fault, and a green test looked at the right page. Each case is one way the answer is late.
+"""
+from __future__ import annotations
+
+import time
+
+import pytest
+from playwright.sync_api import Page
+from shiny.run import run_shiny_app
+
+from app.tests import page_quiet
+from app.tests.page_quiet import wait_quiet
+
+APP = """from shiny import App, reactive, render, ui
+
+app_ui = ui.page_fluid(ui.input_action_button("go", "Go"), ui.input_text("word", "Word"), ui.output_text("count"), ui.output_text("said"))
+
+
+def server(input, output, session):
+    @render.text
+    def count():
+        return f"clicks {input.go()}"
+
+    @render.text
+    def said():
+        return f"said {input.word()}"
+
+
+app = App(app_ui, server)
+"""
+
+# The page of a server that answers late: every message of the page leaves DELAY ms after the app's code sent it.
+HOLD_THE_ANSWER = """(delay) => {
+  const socket = Shiny.shinyapp.$socket;
+  const send = socket.send.bind(socket);
+  socket.send = data => setTimeout(() => send(data), delay);
+}"""
+
+LATE_PAGE = """<div id="out">before</div><button id="go">Go</button>
+<script>
+document.getElementById('go').onclick = () => {
+  const root = document.documentElement, out = document.getElementById('out');
+  setTimeout(() => root.classList.add('shiny-busy'), 40);
+  setTimeout(() => { out.textContent = 'after'; root.classList.remove('shiny-busy'); }, 1500);
+};
+</script>"""
+
+
+@pytest.fixture(scope="module")
+def late_app(tmp_path_factory):
+    path = tmp_path_factory.mktemp("page_quiet") / "app.py"
+    path.write_text(APP)
+    proc = run_shiny_app(path, wait_for_start=True)
+    try:
+        yield proc.url
+    finally:
+        proc.close()
+
+
+def test_a_busy_mark_that_comes_late_is_waited_for(page: Page):
+    page.set_content(LATE_PAGE)
+    page.locator("#go").click()
+    wait_quiet(page)
+    assert page.locator("#out").inner_text() == "after"
+
+
+def test_an_output_still_marked_as_being_worked_out_is_waited_for(page: Page):
+    page.set_content('<div id="out" class="recalculating">before</div>')
+    page.evaluate("() => setTimeout(() => { const o = document.getElementById('out'); o.textContent = 'after'; o.className = ''; }, 1500)")
+    wait_quiet(page)
+    assert page.locator("#out").inner_text() == "after"
+
+
+def test_an_answer_that_is_slow_to_come_is_waited_for(page: Page, late_app: str):
+    page.goto(late_app)
+    page.wait_for_function("() => document.querySelector('#count').textContent === 'clicks 0'")
+    page.evaluate(HOLD_THE_ANSWER, 700)          # longer than the quiet time: only the count of the messages can tell
+    wait_quiet(page)
+    page.locator("#go").click()
+    wait_quiet(page)
+    assert page.locator("#count").inner_text() == "clicks 1"
+
+
+def test_a_text_that_was_typed_is_waited_for(page: Page, late_app: str):
+    page.goto(late_app)
+    page.wait_for_function("() => document.querySelector('#said').textContent.trim() === 'said'")
+    wait_quiet(page)
+    page.locator("#word").press_sequentially("Jane")
+    wait_quiet(page)
+    assert page.locator("#said").inner_text() == "said Jane"
+
+
+def test_every_message_of_the_page_is_answered_and_a_quiet_page_costs_little(page: Page, late_app: str):
+    page.goto(late_app)
+    wait_quiet(page)
+    for n in (1, 2, 3):
+        page.locator("#go").click()
+        wait_quiet(page)
+        assert page.locator("#count").inner_text() == f"clicks {n}"
+    assert page.evaluate("() => [window.__spvQuiet.pending, window.__spvQuiet.unanswered]") == [0, 0]
+    started = time.monotonic()
+    wait_quiet(page)
+    assert time.monotonic() - started < page_quiet.QUIET_MS / 1000 + 0.5
+
+
+def test_a_lost_connection_is_said_at_once(page: Page):
+    page.set_content('<div id="shiny-disconnected-overlay">x</div>')
+    page.evaluate("() => document.documentElement.classList.add('shiny-busy')")
+    with pytest.raises(AssertionError, match="lost its connection"):
+        wait_quiet(page, 5_000)

@@ -27,6 +27,7 @@ from shiny.run import ShinyAppProc
 
 from app.tests.browser_view import give_a_value, open_left_panel, open_plot, panel_title, preview_rows, set_mode, set_view, show_the_plots_table, wait_preview_rows, wait_preview_rows_below
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
+from app.tests.page_quiet import wait_quiet
 
 _LAUNCH_APP_FEATURES = os.environ.get("SPARMVET_APP_FEATURES", "developer")
 OPENING_WAIT_MS = 120_000   # the opening of a recipe builds every table and draws every plot once (D-0326)
@@ -53,16 +54,8 @@ PLOT_READS = re.compile(r"^Plot reads T[123]")      # the badge names the place 
 
 
 def _wait_shiny(page: Page, timeout: int = 10_000) -> None:
-    """Wait for Shiny to finish all reactive computations (busy indicator clears).
-
-    A page that lost its connection keeps the busy class for ever: that is said at once, as what it is, and not after the
-    whole wait as if the app were slow."""
-    state = page.wait_for_function(
-        "() => !document.documentElement.classList.contains('shiny-busy') ? 'idle'"
-        " : (document.querySelector('#shiny-disconnected-overlay') ? 'lost' : false)",
-        timeout=timeout
-    ).json_value()
-    assert state == "idle", "the page lost its connection to the app while it was busy: it can never become idle"
+    """The one wait for "the app has answered" (page_quiet.py), under the name the tests import from here."""
+    wait_quiet(page, timeout)
 
 
 def _open_app(page: Page, base_url: str) -> None:

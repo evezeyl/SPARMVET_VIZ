@@ -22,6 +22,7 @@ from shiny.run import ShinyAppProc
 from app.tests.browser_view import RECORD_NOTICES, set_mode, set_view
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
 
+from app.tests.page_quiet import wait_quiet
 from app.tests.test_shiny_smoke import (_INTERACTIVE_APP_FEATURES, _wait_session_groups_open, _open_app, _choose_recipe, _navigate_to_mlst_plot,
                                         _open_filters_panel, _wait_for_fb_col_option, _choose_fb_op, _wait_shiny)
 
@@ -120,7 +121,7 @@ def _free(page: Page, step: str, seconds: int = 20) -> None:
     """The busy flag is clear (a loop keeps the page busy for ever). Called after the notice came, so that a flag that is not yet
     set (the click has not reached the server) is not taken for a free page."""
     try:
-        page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=seconds * 1000)
+        wait_quiet(page, seconds * 1000)
     except Exception as exc:  # noqa: BLE001
         raise AssertionError(f"[{step}] the page stayed busy for {seconds} s: the click is repeated without end") from exc
 

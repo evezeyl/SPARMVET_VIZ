@@ -17,6 +17,7 @@ from shiny.run import ShinyAppProc
 
 from app.testlab import words
 from app.tests.conftest import shiny_app  # noqa: F401 -- re-exports fixture
+from app.tests.page_quiet import wait_quiet
 
 _LAUNCH_APP_FEATURES = os.environ.get("SPARMVET_APP_FEATURES", "developer")
 
@@ -47,7 +48,7 @@ def _meta_text() -> str:
 
 
 def _wait_shiny(page: Page, timeout: int = 60_000) -> None:
-    page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=timeout)
+    wait_quiet(page, timeout)
 
 
 def _open_tool(page: Page, app: ShinyAppProc, tool: str, ready: str) -> None:

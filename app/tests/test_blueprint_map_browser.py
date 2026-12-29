@@ -17,6 +17,7 @@ import shutil
 from pathlib import Path
 
 from app.tests.conftest import own_run_folder
+from app.tests.page_quiet import wait_quiet
 import pytest
 from playwright.sync_api import Page, expect
 from shiny.pytest import create_app_fixture
@@ -32,7 +33,7 @@ map_app = create_app_fixture(str(HERE / "blueprint_map_app.py"), scope="module")
 
 
 def _wait(page: Page) -> None:
-    page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=60000)
+    wait_quiet(page, 60000)
     page.wait_for_timeout(300)
 
 
