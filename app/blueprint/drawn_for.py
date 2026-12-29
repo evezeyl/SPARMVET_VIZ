@@ -68,7 +68,7 @@ def script(typed_text_id: str, drawn_id: str, typed_in_id: str, file_id: str, bo
     A form is drawn again after the server changed something, sometimes long after the click. What the person typed meanwhile is put back into the box of the new drawing
     when that is the same form (the value up to the last colon of `data-drawn`) and the box was drawn with the same value as before, or with what was sent from it and not
     drawn yet. When the value in the recipe changed for another reason (Undo, Redo, another form, another writer), the box shows it and the typed text is kept below: an
-    old text never stands over it. A value that was sent is forgotten when a drawing shows it, and everything remembered of a box when a drawing shows another value.
+    old text never stands over it; this holds also when another button's click sent it without writing it. A value that was sent is forgotten when a drawing shows it, and everything remembered of a box when a drawing shows another value.
     Only what a person typed is listed, and no longer once its own Save wrote it."""
     names = json.dumps({"text": typed_text_id, "drawn": drawn_id, "typed": typed_in_id, "file": file_id, "boxes": boxes_id, "lost": lost_id})
     return ui.tags.script(f"""(function () {{
@@ -121,6 +121,10 @@ def script(typed_text_id: str, drawn_id: str, typed_in_id: str, file_id: str, bo
       if (sent[key][i].writes && contentOf(box) !== sent[key][i].content) delete typed[key];   // saved by its own click
       sent[key].splice(0, i + 1);
     }} else if (key in shown && now !== shown[key]) {{                   // the value changed for another reason
+      // typed, then sent by a click that does not write this box: nobody else lists it, so it is kept below here
+      var mine = typed[key], ways = (sent[key] || []).filter(function (one) {{ return one.value === mine; }});
+      if (mine && mine !== now && mine !== shown[key] && ways.length && !ways.some(function (one) {{ return one.writes; }}))
+        send(ids.lost, [[labelOf(box), mine]], 'event');
       delete sent[key];
       if (typed[key] !== now) delete typed[key];
     }}
