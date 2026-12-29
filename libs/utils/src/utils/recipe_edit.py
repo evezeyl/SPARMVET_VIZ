@@ -44,9 +44,9 @@ indexes from 0. The checker prints its paths as text with indexes from 1 (`Probl
 the caller's (BLUEPRINT's check service).
 
 # @deps
-# provides: function:apply_in_memory, class:Compound, function:prefill_input_fields, function:set_field_type, function:set_field_format, function:set_field_scale, function:delete_field, function:set_value, function:add_key, function:remove_key, function:rename_key, function:insert_item, function:remove_item, function:move_item, function:read_text, function:same_recipe, function:include_places, function:change_for, class:TextEdit, class:EditRefused, class:SharedFragment, class:Change, class:FileChange, class:Journal, class:SetValue, class:AddKey, class:RemoveKey, class:RenameKey, class:InsertItem, class:RemoveItem, class:MoveItem, class:ReplaceFile, class:AddFile, class:SplitInclude
+# provides: function:apply_in_memory, class:Compound, function:prefill_input_fields, function:set_field_type, function:set_field_format, function:set_field_scale, function:delete_field, function:set_value, function:add_key, function:remove_key, function:rename_key, function:insert_item, function:remove_item, function:move_item, function:read_text, function:same_recipe, function:include_places, function:value_lines, class:ValueLines, function:change_for, class:TextEdit, class:EditRefused, class:SharedFragment, class:Change, class:FileChange, class:Journal, class:SetValue, class:AddKey, class:RemoveKey, class:RenameKey, class:InsertItem, class:RemoveItem, class:MoveItem, class:ReplaceFile, class:AddFile, class:SplitInclude
 # consumes: libs/utils/src/utils/recipe_factory.py (recipe_text, inline_text, Include), libs/utils/src/utils/durable_io.py, libs/utils/src/utils/field_suggest.py, libs/utils/src/utils/polars_types.py
-# consumed_by: libs/blueprint_arch/src/blueprint_arch/draft_session.py, libs/utils/src/utils/recipe_branch.py, libs/utils/tests/test_recipe_edit.py, libs/utils/tests/test_recipe_edit_property.py
+# consumed_by: libs/blueprint_arch/src/blueprint_arch/draft_session.py, libs/utils/src/utils/recipe_branch.py, libs/utils/tests/test_recipe_edit.py, libs/utils/tests/test_recipe_edit_property.py, app/blueprint/field_mark.py, libs/utils/tests/test_recipe_value_lines.py
 # doc: .claude/design/studies/blueprint_2026-12/round2/design.md (sections 1.3, 1.4), .claude/design/recipe_format_spec.md (6.2)
 # @end_deps
 """
@@ -981,6 +981,68 @@ def _locate(recipe_file: Path, path: RecipePath, texts: Mapping[Path, str], foll
         file, doc = enter(node)
         inner = ()
     return file, inner
+
+
+@dataclass(frozen=True)
+class ValueLines:
+    """Where the value at a path is written: the file that holds it, its first and last line (from 1), and how many leading parts of the path are written
+    (`found` < len(path): the value is not written, and the lines are those of the deepest part that is)."""
+    file: Path
+    first: int
+    last: int
+    found: int
+
+
+def value_lines(recipe_file: Union[str, Path], path: RecipePath, texts: Optional[Mapping[Path, str]] = None) -> ValueLines:
+    """The lines of the value at `path` of the resolved recipe, in the file that holds it (an `!include` is followed, also when the value itself is one). The key
+    of the value and the dash of a list item belong to its lines. Reading only: a file with anchors and aliases is read too."""
+    recipe_file = Path(os.path.normpath(Path(recipe_file).absolute()))
+    texts = {Path(os.path.normpath(Path(p).absolute())): t for p, t in (texts or {}).items()}
+    text = _read_file(recipe_file, texts)
+    if text is None:
+        raise EditRefused(f"the recipe file {recipe_file.name} cannot be read")
+    file, doc = recipe_file, _doc(text)
+    node, key, holder, found = doc.root, None, None, 0
+    seen = {recipe_file}
+
+    def follow() -> None:
+        nonlocal file, doc, node, key, holder
+        while isinstance(node, yaml.ScalarNode) and node.tag == "!include":
+            target = _include_target(recipe_file, node.value)
+            target_text = None if target in seen else _read_file(target, texts)
+            if target_text is None:
+                return
+            seen.add(target)
+            file, doc = target, _doc(target_text)
+            node, key, holder = doc.root, None, None
+
+    for part in path:
+        follow()
+        if isinstance(node, yaml.MappingNode):
+            hits = [(k, v) for k, v in node.value if same_recipe(doc.key_value(k), part)]
+            if len(hits) != 1:
+                break
+            holder, (key, node) = node, hits[0]
+        elif isinstance(node, yaml.SequenceNode) and isinstance(part, int) and not isinstance(part, bool) and 0 <= part < len(node.value):
+            holder, key, node = node, None, node.value[part]
+        else:
+            break
+        found += 1
+    if found == len(path):
+        follow()
+    if node is None:
+        return ValueLines(file, 1, 1, found)
+    if key is not None:
+        start = key.start_mark.index
+    elif isinstance(holder, yaml.SequenceNode) and not holder.flow_style:
+        start = doc.dash_of(node)
+    else:
+        start = node.start_mark.index
+    empty = isinstance(node, yaml.ScalarNode) and node.start_mark.index == node.end_mark.index      # `key:` with nothing: its mark lies on a later line
+    end = start + 1 if empty else max(doc.content_end(node), start + 1)
+    from utils.recipe_flat_text import as_yaml_lines      # here: that module imports this one
+    lines = as_yaml_lines(doc.text)
+    return ValueLines(file, lines.count("\n", 0, start) + 1, lines.count("\n", 0, end - 1) + 1, found)
 
 
 def _chain_from(doc: _Doc, node: yaml.Node, part: PathPart, where: RecipePath) -> yaml.Node:
