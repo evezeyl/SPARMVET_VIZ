@@ -25,6 +25,7 @@ from shiny.pytest import create_app_fixture
 from app.blueprint import words
 from app.blueprint.open_forms import CHANGED_MEANWHILE
 from app.tests.conftest import own_run_folder
+from app.tests.page_quiet import wait_quiet
 
 HERE = Path(__file__).parent
 REPO = HERE.parents[1]
@@ -60,9 +61,8 @@ class Line:
 
 
 def _wait(page: Page) -> None:
-    page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=60000)
+    wait_quiet(page, 60000)
     page.wait_for_timeout(700)
-    page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=60000)
 
 
 @pytest.fixture(scope="module")
@@ -104,7 +104,7 @@ def _draft(name: str, folder: str = BLUEPRINT_FOLDER) -> Path:
 
 
 def _open_plot(page: Page, plot: str, folder: str = BLUEPRINT_FOLDER) -> None:
-    """Choose a plot and wait until ITS form is on the page (`_wait` alone can return before the server says it is busy): the box of the name holds the name in its file."""
+    """Choose a plot and wait until ITS form is on the page: the box of the name holds the name in its file."""
     _choose(page, f"plot:{plot}")
     label = yaml.safe_load(_draft(f"{plot}.yaml", folder).read_text(encoding="utf-8"))["ui_label"]
     expect(page.locator("#bp-ef_ui_label")).to_have_value(label, timeout=30000)
@@ -229,7 +229,7 @@ def test_a_type_chosen_in_the_fields_of_one_table_does_not_change_the_table_chos
 def test_a_data_file_given_in_the_box_of_one_table_is_not_listed_for_the_table_chosen_since(opened, tmp_path):
     page, line = opened
     _choose(page, "fields:MLST")
-    # the form on the page must be MLST's before the line is held: `_wait` can return before the server says it is busy, and the file then went into the box of the table still shown
+    # the form on the page must be MLST's before the line is held: otherwise the file goes into the box of the table still shown
     expect(page.locator(".spv-bp-screen h5", has_text="MLST")).to_be_visible(timeout=30000)
     expect(page.locator("select[aria-label='Type of sample_id']")).to_be_visible(timeout=30000)
     data = tmp_path / "given.tsv"
