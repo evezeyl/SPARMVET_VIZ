@@ -23,6 +23,8 @@ digits of the largest value of their column (a difference of two large numbers t
 
 A NEUTRAL SENTENCE, one for a figure and a fact (`sentence`, `dropped_line`); it blocks nothing and asks nothing, and it names no entity by its id. A value that differs only once an
 entity removed at one table is taken out of the others as well may be right (the user may mean its lines of that table only): the sentence says both.
+Its number counts only entities the steps on the id column removed, never those another step took out. With one such entity the difference can only be hers or his, and the line says "an entity";
+with several the app does not measure which of them the values still count, and the line gives no number.
 
 Pure: no Shiny, no file. The tables are handed in by the caller.
 
@@ -57,6 +59,7 @@ FOLLOWED = "followed"          # measured: the figure's table is what the remova
 NOT_FOLLOWED = "not_followed"  # measured: it is not
 CANNOT_TELL = "cannot_tell"    # not measured: `why` says it in a few words
 NOTHING = ""                   # nothing to say: no step on the way can work a value out over rows
+SEVERAL = -1                   # `Verdict.one_table`: several entities were removed by their id, how many the values still count is not measured
 
 # why it cannot be told (PROVISIONAL words; they end the sentence of `sentence`)
 NO_ORIGIN = "the removed lines cannot be traced back to the data files"
@@ -91,7 +94,7 @@ class Verdict:
     columns: Tuple[str, ...] = ()
     why: str = ""
     after: bool = False
-    one_table: int = 0      # NOT_FOLLOWED only once entities removed at one table are taken out of the others as well: how many
+    one_table: int = 0      # NOT_FOLLOWED only once entities removed at one table are taken out of the others as well: 1 (exactly one entity) or SEVERAL; else 0
 
 
 @dataclass
@@ -103,7 +106,7 @@ class SourceRemoval:
     entities: bool = False
     columns: Set[str] = field(default_factory=set)
     lines: Set[str] = field(default_factory=set)                                # the columns of the conditions that take lines, not whole entities
-    named: List[Tuple[str, List[dict]]] = field(default_factory=list)           # (id column, conditions) of the steps that name entities by their id
+    named: List[Tuple[Tuple[str, ...], Set[str]]] = field(default_factory=list)  # for each step on an id column: (the source tables it is done on at the start, the ids it removed at its place)
 
 
 def _schemas(raw: Mapping[str, Any]) -> Dict[str, Mapping[str, Any]]:
@@ -215,6 +218,10 @@ def _keep_all_but(column: str, ids: Sequence[str]) -> dict:
     return {"action": A.FILTER, "column": column, "op": "not_in", "value": sorted(ids), "na": "keep"}
 
 
+def _ids(table: Any, column: str) -> Set[str]:
+    return set(table.select(pl.col(column).cast(pl.String)).drop_nulls().unique().collect()[column].to_list())
+
+
 def source_removal(raw: Mapping[str, Any], graph: RecipeGraph, removals: Sequence[Tuple[dict, str]], table_at: Callable[[str], Tuple[Any, Any]]) -> SourceRemoval:
     """The row steps `removals` ((audit node, place it is written at)) as filters on the source tables. `table_at(node)`: the table of a node without and with the audit steps."""
     schemas = _schemas(raw)
@@ -244,7 +251,12 @@ def source_removal(raw: Mapping[str, Any], graph: RecipeGraph, removals: Sequenc
         ids_here = {t: _id_column(schemas[t]) for t in tables}
         holders = _holders(raw, graph, place, column)
         if column in ids_here.values():
-            out.named.append((column, conditions))
+            before = table_at(place)[0].lazy()
+            if column not in before.collect_schema().names():
+                return SourceRemoval(why=NO_ORIGIN)
+            holder = next(t for t, c in ids_here.items() if c == column)
+            engine = data_entry(raw, schemas[holder], "tier1", where=place_name(raw, f"T1:{holder}"))
+            out.named.append((tuple(t for t, c in ids_here.items() if c), _ids(before, column) - _ids(apply_conditions(before, conditions, engine), column)))
             for table, id_column in ids_here.items():
                 if id_column:
                     add(table, [{**c, **({"column": id_column} if "column" in c else {}), **({"subset": [id_column]} if "subset" in c else {})} for c in conditions])
@@ -279,19 +291,18 @@ def source_removal(raw: Mapping[str, Any], graph: RecipeGraph, removals: Sequenc
 
 
 def removed_elsewhere(raw: Mapping[str, Any], graph: RecipeGraph, removal: SourceRemoval, node: str) -> Optional[Dict[str, List[dict]]]:
-    """For the steps that name entities by their id: `removal.prepend` with those entities taken out of EVERY table the figure `node` is built from, also the tables the place of the step is
-    not built from. None when that takes out nothing more. A count over such a table still holds an entity the user removed, and the figure may show it no longer."""
+    """For the steps that name entities by their id: `removal.prepend` with the entities they removed taken out of EVERY table the figure `node` is built from, also the tables the place of the step
+    is not built from. Only those entities: a line with no id stays, and so does an entity that was not at the place of the step. None when that takes out nothing more. A count over such a table
+    still holds an entity the user removed, and the figure may show it no longer."""
     schemas = _schemas(raw)
     prepend = {table: list(steps) for table, steps in removal.prepend.items()}
     more = False
     for table in _source_tables(raw, graph, node):
         id_column = _id_column(schemas[table])
-        for column, conditions in removal.named if id_column else ():
-            for condition in conditions:
-                step = {**condition, **({"column": id_column} if "column" in condition else {}), **({"subset": [id_column]} if "subset" in condition else {})}
-                if step not in prepend.get(table, []):
-                    prepend.setdefault(table, []).append(step)
-                    more = True
+        ids = set().union(*(removed for done_on, removed in removal.named if table not in done_on))
+        if id_column and ids:
+            prepend.setdefault(table, []).append(_keep_all_but(id_column, ids))
+            more = True
     return prepend if more else None
 
 
@@ -565,10 +576,10 @@ def sentence(verdict: Verdict, words: EntityWords = EntityWords()) -> Optional[s
     """The ONE line of a figure about the values the recipe works out (every surface says this one; words PROVISIONAL), or None."""
     if verdict.state == NOT_FOLLOWED and verdict.one_table:
         # true whether the user meant the entity or only its lines of that table
-        number = verdict.one_table
-        who = f"{'an' if words.noun[:1].lower() in 'aeiou' else 'a'} {words.noun}" if number == 1 else words.counted(number)
+        one = verdict.one_table == 1
+        who = f"{'an' if words.noun[:1].lower() in 'aeiou' else 'a'} {words.noun}" if one else f"at least one of the {words.plural}"
         return (f"Calculated values in this figure still count {who} you removed at one table ({', '.join(verdict.columns)}). "
-                f"If you removed only {'its' if number == 1 else 'their'} lines of that table, this can be right.")
+                f"If you removed only {'its' if one else 'their'} lines of that table, this can be right.")
     if verdict.state == NOT_FOLLOWED:
         return f"Calculated values in this figure did not follow your audit steps ({', '.join(verdict.columns)}): they still count what was removed."
     if verdict.state == CANNOT_TELL:
