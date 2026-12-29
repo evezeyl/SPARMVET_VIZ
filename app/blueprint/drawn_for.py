@@ -5,8 +5,8 @@ while the file or the part they stand for changes, and the server can have drawn
 
 - the box of the tab "Recipe text" carries the number of its drawing (`TextBoxes`): what is typed and "Apply this text" come back with that number, and the server
   knows the draft, the file and the file's text of that drawing;
-- every other form carries a `data-drawn` value (`stamp`) on its wrapper: a click or a change inside it sends that value first, and the server writes only when it is
-  still the value of the form it would draw now.
+- every other form carries a `data-drawn` value (`stamp`, then the content of its part) on its wrapper: a click or a change inside it sends that value first, and the
+  server writes only when the form is still the one it would draw now and its part was changed by nobody else since (writes made from the screen itself are no change).
 
 # @deps
 # provides: class:TextBoxes, function:stamp, function:kind_of, function:script
@@ -60,16 +60,69 @@ class TextBoxes:
         return self._drawn.get(number)
 
 
-def script(typed_text_id: str, drawn_id: str, typed_in_id: str, file_id: str) -> Any:
+def script(typed_text_id: str, drawn_id: str, typed_in_id: str, file_id: str, boxes_id: str, lost_id: str) -> Any:
     """The script of the screen. The ids are those of the inputs that receive: what is typed in the text box (with its number), the `data-drawn` value of the form
-    clicked or changed, that of the form typed in, and that of the form whose file box took a file."""
-    names = json.dumps({"text": typed_text_id, "drawn": drawn_id, "typed": typed_in_id, "file": file_id})
+    clicked or changed, that of the form typed in, that of the form whose file box took a file, what is typed in the boxes of the form clicked (`[[label, text]]`), and
+    what was typed in a box that was drawn again with a value somebody else wrote.
+
+    A form is drawn again after the server changed something, sometimes long after the click. What the person typed meanwhile is put back into the box of the new drawing
+    when that is the same form (the value up to the last colon of `data-drawn`) and the box was drawn with the same value as before, or with what was sent from it."""
+    names = json.dumps({"text": typed_text_id, "drawn": drawn_id, "typed": typed_in_id, "file": file_id, "boxes": boxes_id, "lost": lost_id})
     return ui.tags.script(f"""(function () {{
   var ids = {names};
   function send(id, value, priority) {{ if (window.Shiny && Shiny.setInputValue) Shiny.setInputValue(id, value, priority ? {{priority: priority}} : undefined); }}
   function drawnOf(node) {{ var form = node && node.closest ? node.closest('[data-drawn]') : null; return form ? form.getAttribute('data-drawn') : null; }}
+  var BOXES = 'input[type=text], input[type=number], textarea:not([data-box])';
+  var sent = {{}}, touched = {{}}, waiting = {{}};
+  function nameOf(box) {{ return box.id && !/-selectized$/.test(box.id) ? box.id : box.getAttribute('aria-label'); }}
+  function keyOf(box) {{
+    var stampOf = drawnOf(box), name = nameOf(box);
+    return stampOf === null || !name ? null : stampOf.slice(0, stampOf.lastIndexOf(':')) + '|' + name;
+  }}
+  function labelOf(box) {{
+    var label = box.id ? document.querySelector('label[for="' + CSS.escape(box.id) + '"]') : null;
+    return box.getAttribute('aria-label') || (label ? label.textContent.trim() : box.id);
+  }}
+  function boxesOf(root) {{ return Array.prototype.filter.call(root.querySelectorAll(BOXES), function (box) {{ return keyOf(box) !== null; }}); }}
+  function clicked(target) {{
+    var form = target && target.closest ? target.closest('[data-drawn]') : null;
+    var boxes = form ? boxesOf(form) : [], typed = [];
+    boxes.forEach(function (box) {{
+      var key = keyOf(box);
+      if (box.value !== '' && (box.value !== box.defaultValue || touched[key])) typed.push([labelOf(box), box.value]);
+      sent[key] = box.value;
+    }});
+    send(ids.boxes, typed);
+  }}
+  $(document).on('shiny:value', function (event) {{
+    boxesOf(event.target).forEach(function (box) {{
+      var key = keyOf(box);
+      if (box.value === box.defaultValue || box.value === sent[key]) return;
+      waiting[key] = {{node: box, label: labelOf(box), value: box.value, base: box.defaultValue, sent: sent[key], focus: document.activeElement === box,
+                      start: box.selectionStart, end: box.selectionEnd}};
+    }});
+  }});
+  function putBack() {{
+    if (!Object.keys(waiting).length) return;
+    boxesOf(document).forEach(function (box) {{
+      var key = keyOf(box), held = waiting[key];
+      if (!held || held.node === box) return;
+      delete waiting[key];
+      if (box.value === held.value) return;
+      if (box.defaultValue !== held.base && box.defaultValue !== held.sent) {{ send(ids.lost, [[held.label, held.value]], 'event'); return; }}
+      box.value = held.value;
+      $(box).trigger('input');
+      if (held.focus) {{ box.focus(); if (held.start !== null) box.setSelectionRange(held.start, held.end); }}
+    }});
+  }}
+  new MutationObserver(putBack).observe(document.documentElement, {{childList: true, subtree: true}});
   function note(event) {{
     var type = event.type, target = event.target;
+    var isBox = target.matches && target.matches(BOXES);
+    if (type === 'input' && isBox && keyOf(target) !== null) touched[keyOf(target)] = true;
+    if (type === 'click') waiting = {{}};
+    // a box that sends its own change (format, scale) is a click on it
+    if (type === 'click' && !isBox || type === 'change' && (!isBox || target.getAttribute('onchange'))) clicked(target);
     if (type === 'input' && target.matches && target.matches('textarea[data-box]')) {{
       send(ids.text, {{box: Number(target.getAttribute('data-box')), text: target.value}}, 'event');
       return;

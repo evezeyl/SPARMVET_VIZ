@@ -214,6 +214,9 @@ def test_a_type_chosen_in_the_fields_of_one_table_does_not_change_the_table_chos
 def test_a_data_file_given_in_the_box_of_one_table_is_not_listed_for_the_table_chosen_since(opened, tmp_path):
     page, line = opened
     _choose(page, "fields:MLST")
+    # the form on the page must be MLST's before the line is held: `_wait` can return before the server says it is busy, and the file then went into the box of the table still shown
+    expect(page.locator(".spv-bp-screen h5", has_text="MLST")).to_be_visible(timeout=30000)
+    expect(page.locator("select[aria-label='Type of sample_id']")).to_be_visible(timeout=30000)
     data = tmp_path / "given.tsv"
     data.write_text("sample_id\tx\nS1\t1\n")
     before = _files()

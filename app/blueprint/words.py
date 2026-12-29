@@ -141,3 +141,8 @@ TEXT_NOT_SHOWN = "Nothing was changed: the text you applied was in the box of {n
 TEXT_STILL_KEPT = "What you typed is kept for {name}: choose it to see it."
 TEXT_LATE = "What you typed in the box of {name} while another box was being drawn is kept for that file: choose it to see it."
 TEXT_UNKNOWN_BOX = "What you typed was in a box the app does not know any more. It was not saved."
+
+# what was typed in a form and not written (PROVISIONAL)
+KEPT_BELOW = "What you had typed is kept below."
+KEPT_TITLE = "Typed in a form and not written. Copy what you need."
+KEPT_CLOSE = "Close"

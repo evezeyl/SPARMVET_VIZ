@@ -14,7 +14,7 @@ Imports only libraries and `app/shared` and `app/blueprint` (test_import_boundar
 
 # @deps
 # provides: function:blueprint_ui, function:blueprint_server (the input alert_pick: a click on a BLUEPRINT line of the Alerts panel picks its place, D-1407)
-# consumes: app/blueprint/words.py, app/blueprint/screen_model.py, app/blueprint/settings.py (BlueprintSettings.helper, ScreenHooks: the Claude helper's tab is given by the composition root and only mounted here, BP-S20), app/blueprint/map_panel.py, app/blueprint/form_panels.py, app/blueprint/new_recipe_flow.py, app/blueprint/used_lists.py, app/blueprint/used_panel.py, app/blueprint/guide_tab.py, app/blueprint/scaffold.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py
+# consumes: app/blueprint/words.py, app/blueprint/screen_model.py, app/blueprint/settings.py (BlueprintSettings.helper, ScreenHooks: the Claude helper's tab is given by the composition root and only mounted here, BP-S20), app/blueprint/map_panel.py, app/blueprint/form_panels.py, app/blueprint/new_recipe_flow.py, app/blueprint/used_lists.py, app/blueprint/used_panel.py, app/blueprint/guide_tab.py, app/blueprint/scaffold.py, app/blueprint/drawn_for.py, app/blueprint/open_forms.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py
 # consumed_by: app/tests/test_blueprint_new_recipe_steps_browser.py, app/tests/test_blueprint_new_recipe_refused_then_right_browser.py, app/tests/test_blueprint_add_table_browser.py, app/tests/blueprint_screen_app.py, app/tests/blueprint_map_app.py, app/tests/test_blueprint_screen_browser.py, app/tests/test_blueprint_map_browser.py, app/tests/blueprint_helper_app.py, app/tests/test_blueprint_helper_tab.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 8.1, 8.2, 14.2), config/ui/theme.css (sections 37, 41); the tree shows TreeNode.problems with "!" and TreeNode.infos with "i" (D-1405)
 # @end_deps
@@ -51,7 +51,7 @@ from app.shared.recipe_text_view import TEXT_CLASS, recipe_text_ui
 from app.blueprint.settings import BlueprintSettings, ScreenHooks
 from app.blueprint.typed_values import RefusedCells, TextDrafts, TypedValues, resend_after_redraw
 from app.blueprint.drawn_for import TextBoxes, kind_of, script as drawn_script, stamp
-from app.blueprint.open_forms import CHANGED_MEANWHILE, Held, mark
+from app.blueprint.open_forms import CHANGED_MEANWHILE, Held, content_mark, mark, value_at
 from app.blueprint.preview_service import Drawn, NotDrawn, Preview, PreviewFailed
 from blueprint_arch.draft_session import DraftStore, OutsideIncludes, SessionRefused
 from utils import join_keys
@@ -185,9 +185,10 @@ def blueprint_ui(helper=None):
 
     return ui.div(
         resend_after_redraw("spv-bp-right"),                    # the boxes of the right panel (see typed_values.py)
-        drawn_script(*(resolve_id(name) for name in ("text_typed", "drawn_from", "typed_from", "file_from"))),     # what a box or a form was drawn for (drawn_for.py)
+        drawn_script(*(resolve_id(name) for name in ("text_typed", "drawn_from", "typed_from", "file_from", "typed_boxes", "lost_boxes"))),     # what a box or a form was drawn for (drawn_for.py)
         ui.output_ui("top_bar"),
         ui.output_ui("message_line"),
+        ui.output_ui("kept_view"),
         ui.output_ui("next_step"),
         ui.output_ui("export_panel"),
         ui.div(ui.output_text("stage_name"), ui.output_text("add_table_state"), style="display:none"),
@@ -266,7 +267,20 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         make = ui.input_selectize if multiple else ui.input_select
         return make(box_id, label, choices=choices, selected=typed.shown(box_id, first, group), width="100%", **extra)
 
+    kept: reactive.Value[tuple] = reactive.Value(())      # (label, text) typed in a form and not written by a refused click: shown until the person closes it
+
+    def keep_text(boxes: Any) -> None:
+        with reactive.isolate():
+            held = kept.get()
+        kept.set(held + tuple(one for one in ((str(label), str(value)) for label, value in boxes or ()) if one not in held))
+
     def say(text: str) -> None:
+        if text == CHANGED_MEANWHILE:          # a refusal never takes what was typed away with it
+            with reactive.isolate():
+                boxes = val("typed_boxes")
+            if boxes:
+                keep_text(boxes)
+                text = f"{text} {words.KEPT_BELOW}"
         message.set(text)
 
     def changed() -> None:
@@ -284,6 +298,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             pending.set(None)
             say(result.what + (" " + " ".join(result.notes) if result.notes else ""))
             changed()
+            own_write()
             return True
         if isinstance(result, Shared):
             pending.set({"shared": result, "retry": retry, "kind": kind, "done": done})
@@ -300,14 +315,27 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     drawn_as: Dict[str, Any] = {}      # what a control that writes showed when it was drawn (plain memory, set by renders); compared at the write
 
     # ------------------------------------------------------------------ what a form was drawn for (drawn_for.py): a write is made only for the form the click came from
+    own: Dict[tuple, str] = {}           # (model, part, its content before a write of this screen) -> its content after it: an own write is no change made by others
+    writing: Dict[str, Any] = {}         # the accepted click whose write is under way
+    last_write: Dict[str, Any] = {}      # the form and the typed text of the last click that wrote: its repeat (a double click) writes nothing and says nothing
+
+    def part_content(m: ScreenModel, key: str) -> str:
+        """A short text for what the part `key` holds: what is written in the recipe there and, for the fields of a table, the data file listed for it."""
+        sel = m.selection(key) if key else None
+        if sel is None:
+            return ""
+        listed = m.listed_data(sel.ident) if sel.kind == "fields" else None
+        return content_mark((value_at(m.raw(), sel.path), listed))
+
     def stands_for(kind: str) -> str:
-        """The `data-drawn` value of a form of kind `kind` as it would be drawn now: the draft, the part chosen, the state of the recipe the page was drawn from, and
-        what else that kind of form stands for."""
+        """The `data-drawn` value of a form of kind `kind` as it would be drawn now: the draft, the part or the step it stands for (by its identity), and the content of
+        that part. A change elsewhere in the recipe does not alter it."""
         with reactive.isolate():
             m = current()
             if m is None:
                 return ""
             what: List[Any] = [str(m.session.folder), id(m)]
+            content = ""
             if kind == "add":          # the form of "Add a table" stands beside the parts: its file and kind, not the part chosen
                 return stamp(kind, *what, add_rev.get(), add_kind())
             what.append(selected.get())
@@ -315,30 +343,85 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
                 # A step form stands for its step, not for the place of the step: the same step moved up or down keeps its form (and the save checks the place itself).
                 step = editing.get()
                 what += [None if step is None else (step.mark, step.rank), adding.get()]
-            else:
-                held = drawn_as.get("history")
-                what.append(held[1] if held and held[0] is m else None)
-            if kind == "params":
-                what.append(chosen_action.get())
+                if kind == "params":
+                    what.append(chosen_action.get())
             elif kind == "branch":
                 what.append(branch_action.get())
             elif kind == "place":
                 what.append(place_op.get())
+                sel = sel_of(m)
+                if place_op.get() == "delete" and sel is not None:
+                    content = content_mark(m.delete_drawn(sel))      # the question shown, with who reads the place
             elif kind == "shared":
                 asked = pending.get()
                 what.append(asked["shared"].text if asked else None)
-        return stamp(kind, *what)
+            elif kind == "check":
+                held = drawn_as.get("history")          # "I checked it" is about the whole recipe
+                what.append(held[1] if held and held[0] is m else None)
+            elif kind == "panel":
+                content = part_content(m, selected.get())
+        return f"{stamp(kind, *what)}:{content}"
 
     def form_div(kind: str, *content: Any, **extra: Any):
         return ui.div(*content, **{"data-drawn": stands_for(kind)}, **extra)
 
-    def from_another_form(kind: str, sent: str = "drawn_from") -> bool:
-        """True when the click (or the file) did not come from the form that stands for what would be written now: the server has drawn another form than the browser
-        showed. It is then said, and nothing is written."""
-        if val(sent, "") == stands_for(kind):
+    def drawn_now(sent: str, kind: str) -> bool:
+        """True when `sent` stands for the form of kind `kind` as it is now: the same form, or the same form before writes made from this screen."""
+        now = stands_for(kind)
+        if sent == now:
+            return True
+        form, _, seen_content = sent.rpartition(":")
+        now_form, _, now_content = now.rpartition(":")
+        m = current()
+        if form != now_form or m is None:
             return False
-        typed.drop()                    # says when something typed was not saved; the boxes are drawn again with the saved values
-        refused_cells.clear()
+        with reactive.isolate():
+            key = selected.get()
+        passed = set()
+        while seen_content not in passed:
+            passed.add(seen_content)
+            seen_content = own.get((id(m), key, seen_content))
+            if seen_content is None:
+                return False
+            if seen_content == now_content:
+                return True
+        return False
+
+    def boxes_sent() -> tuple:
+        with reactive.isolate():
+            return tuple(tuple(one) for one in val("typed_boxes") or ())
+
+    def start_writing(m: ScreenModel, sent: str) -> None:
+        with reactive.isolate():
+            key = selected.get()
+        writing.update(m=m, key=key, before=part_content(m, key), sent=sent, boxes=boxes_sent())
+
+    def own_write() -> None:
+        if not writing:
+            return
+        held = dict(writing)
+        writing.clear()
+        m = current()
+        if m is not held["m"]:
+            return
+        after = part_content(m, held["key"])
+        if after and after != held["before"]:
+            own[(id(m), held["key"], held["before"])] = after
+        last_write.update(sent=held["sent"], boxes=held["boxes"])
+
+    def from_another_form(kind: str, sent: str = "drawn_from") -> bool:
+        """True when nothing is to be written for this click (or file): the form it came from is not the one that stands for what would be written now, or its part was
+        changed by somebody else since it was drawn. It is then said, and what was typed is kept (`say`)."""
+        writing.clear()
+        m = current()
+        value = val(sent, "")
+        if m is not None:
+            m.session.reread()                  # another window of the app may have written the draft
+            if drawn_now(value, kind):
+                start_writing(m, value)
+                return False
+        if kind in ("shared", "branch", "place") and (value, boxes_sent()) == (last_write.get("sent"), last_write.get("boxes")):
+            return True                         # the click that made the change, sent twice
         say(CHANGED_MEANWHILE)
         changed()
         return True
@@ -347,8 +430,29 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     @reactive.event(input.typed_from)
     def _typed_in_a_replaced_form():
         value = str(input.typed_from())
-        if value != stands_for(kind_of(value)):
+        if not drawn_now(value, kind_of(value)):
             typed.say_not_saved()
+
+    @reactive.effect
+    @reactive.event(input.lost_boxes)
+    def _lost_while_drawn():
+        """Text typed while its box was drawn again with a value somebody else had written: the browser cannot put it back, so it is kept here."""
+        keep_text(input.lost_boxes())
+        typed.say_not_saved()
+
+    @render.ui
+    def kept_view():
+        held = kept.get()
+        if not held:
+            return ui.div()
+        return ui.div(ui.div(words.KEPT_TITLE, class_="spv-bp-h"),
+                      *[ui.div(ui.strong(f"{label}: "), ui.div(value, class_="spv-bp-pre"), class_="spv-bp-nodenote") for label, value in held],
+                      ui.input_action_button("kept_close", words.KEPT_CLOSE, class_="spv-bp-btn"), class_="spv-bp-note", id=ns("kept_text"), role="status")
+
+    @reactive.effect
+    @reactive.event(input.kept_close)
+    def _kept_close():
+        kept.set(())
 
     def close_step_form() -> None:
         adding.set(False)
@@ -361,6 +465,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
 
     def open_session(sess, notes=()) -> None:
         m = ScreenModel(sess, settings)
+        kept.set(())
         typed.drop()
         refused_cells.clear()
         panels.layer.set(None)                      # a form of the draft left does not belong to this one
@@ -1114,6 +1219,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     @reactive.effect
     @reactive.event(input.undo)
     def _undo():
+        writing.clear()
         m = current()
         if m is not None:
             held = drawn_as.get("history")
@@ -1122,6 +1228,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     @reactive.effect
     @reactive.event(input.redo)
     def _redo():
+        writing.clear()
         m = current()
         if m is not None:
             held = drawn_as.get("history")
@@ -1358,6 +1465,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     text_drafts = TextDrafts()                  # typed and not applied, per file of a draft
     text_boxes = TextBoxes()                    # the drawings of the box: which draft, file and text each one shows
     text_reasons: Dict[Any, str] = {}           # why "Apply this text" was refused, while what was typed is held
+    text_applied: Dict[int, tuple] = {}         # number of a drawn box -> (the text applied from it, the file's text after)
 
     def _text_key(m: ScreenModel, name: str) -> tuple:
         return (str(m.session.folder), name)
@@ -1377,6 +1485,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             say(words.TEXT_UNKNOWN_BOX)
             return
         m, name, base = box
+        base = text_applied.get(got["box"], (None, base))[1]      # typed in a box whose text was applied since: the file it stands on is the one that Apply wrote
         key = _text_key(m, name)
         before = text_drafts.holds(key)
         text_drafts.typed(key, base, got["text"])
@@ -1399,6 +1508,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     @reactive.event(input.text_apply)
     def _text_apply():
         """Apply the text the button stood beside, to the file of its box only, and only while that file is the one chosen."""
+        writing.clear()
         got = input.text_apply()
         box, m = text_boxes.get(got["box"]), current()
         if box is None or m is None:
@@ -1407,6 +1517,11 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         owner, name, base = box
         typed_text = got["text"]
         key = _text_key(owner, name)
+        if got["box"] in text_applied:
+            sent, written = text_applied[got["box"]]
+            base = written
+            if owner is m and sent == typed_text and dict(m.files()).get(name) == written:
+                return                  # "Apply this text" sent twice: the change is made, and its line stays
         if owner is not m or name != val("text_file", ""):
             text_drafts.typed(key, base, typed_text)
             kept = " " + words.TEXT_STILL_KEPT.format(name=name) if text_drafts.holds(key) else ""
@@ -1421,6 +1536,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             return
         text_drafts.forget(key)
         text_reasons.pop(key, None)
+        text_applied[got["box"]] = (typed_text, dict(m.files()).get(name, ""))
         finish(result)
 
     @render.ui
@@ -1748,7 +1864,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     def _action_changed():
         action = str(input.step_action() or "")
         sent = val("drawn_from", "")
-        if kind_of(sent) == "step" and sent != stands_for("step"):
+        if kind_of(sent) == "step" and not drawn_now(sent, "step"):
             return                                              # chosen in the form of another step than the one open now
         if action != chosen_action.get():                       # the box drawn again tells the same action again: no change
             typed.drop("step")                                   # the parameters of another action; the comment stays
@@ -1759,7 +1875,12 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     def _step_save():
         m = current()
         sel = sel_of(m) if m else None
-        if m is None or sel is None or from_another_form("params"):
+        if m is None or sel is None:
+            return
+        if step_saved.get("m") is m and step_saved.get("sent") == val("drawn_from", "") and step_saved.get("key") == sel.key:
+            _save_again(m, sel)
+            return
+        if from_another_form("params"):
             return
         action = chosen_action.get()
         if not action:
@@ -1785,6 +1906,46 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             if isinstance(result, Done):
                 typed.forget("step", "comment")          # saved
                 close_step_form()
+                steps = m.steps(sel)
+                place = len(steps) - 1 if index is None else index
+                step_saved.update(m=m, sent=sent, key=sel.key, action=action, step=Held.of(sel.key, steps, place), got=got)
+            return result
+        sent = val("drawn_from", "")
+        finish(save(False), save)
+
+    step_saved: Dict[str, Any] = {}      # the step form that was closed by its own Save: the step it wrote, and what it sent
+
+    @reactive.effect
+    def _a_step_form_is_opened():
+        if adding.get() or editing.get() is not None:
+            step_saved.clear()               # a form opened now can have the stamp of the closed one (two new steps of one action): it is a form of its own
+
+    def _save_again(m: ScreenModel, sel: Selection) -> None:
+        """Save pressed again in a step form that its own first Save closed (the browser still showed it): the new values go into the step that Save wrote. The same
+        values again (a double click) do nothing."""
+        action, held = step_saved["action"], step_saved["step"]
+        m.session.reread()
+        index = held.found(m.steps(sel)) if held is not None else None
+        if index is None:
+            say(CHANGED_MEANWHILE)
+            changed()
+            return
+        keys = m.step_controls(sel, action, index)[2]
+        got = {key: val(f"sp_{key}", MISSING) for key in keys}
+        got = {k: v for k, v in got.items() if v is not MISSING}
+        if all(step_saved["got"].get(k, v) == v for k, v in got.items()):
+            return
+        step = m.step_from_form(sel, action, index, got)
+        writing.clear()
+        start_writing(m, step_saved["sent"])
+
+        def save(both: bool) -> Any:
+            m.session.reread()
+            if held.found(m.steps(sel)) != index:
+                return Refused(CHANGED_MEANWHILE)
+            result = m.replace_step(sel, index, step, change_shared=both)
+            if isinstance(result, Done):
+                step_saved.update(step=Held.of(sel.key, m.steps(sel), index), got=got)
             return result
         finish(save(False), save)
 

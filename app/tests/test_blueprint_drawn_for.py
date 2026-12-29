@@ -5,6 +5,7 @@
 # @end_deps
 """
 from app.blueprint.drawn_for import KEPT_BOXES, TextBoxes, kind_of, script, stamp
+from app.blueprint.open_forms import content_mark
 
 
 def test_each_drawing_of_the_box_keeps_its_own_file_and_text():
@@ -48,7 +49,14 @@ def test_a_stamp_differs_with_what_the_form_stands_for():
     assert kind_of("") == ""
 
 
-def test_the_script_sends_to_the_four_inputs():
-    text = str(script("bp-text_typed", "bp-drawn_from", "bp-typed_from", "bp-file_from"))
-    for name in ("bp-text_typed", "bp-drawn_from", "bp-typed_from", "bp-file_from", "data-box", "data-drawn"):
+def test_the_script_sends_to_the_inputs_of_the_screen():
+    names = ("bp-text_typed", "bp-drawn_from", "bp-typed_from", "bp-file_from", "bp-typed_boxes", "bp-lost_boxes")
+    text = str(script(*names))
+    for name in names + ("data-box", "data-drawn"):
         assert name in text
+
+
+def test_the_content_mark_takes_any_keys_and_tells_contents_apart():
+    assert content_mark({True: "a", "x": 1}) == content_mark({True: "a", "x": 1})      # an unquoted `on` is a key that cannot be sorted with the others
+    assert content_mark({True: "a"}) != content_mark({True: "b"})
+    assert content_mark([True, {"a": 1}]) != content_mark([False])
