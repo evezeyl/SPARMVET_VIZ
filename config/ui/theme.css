@@ -1361,11 +1361,10 @@ body:has(#home_opening_cover) #id_warning_ui { visibility: hidden; }
    so the state is told in words and in the shape of the frame, not by colour alone; the panel is a white card with the grey border of the other cards; the line of the count is the amber tint of the notices. */
 .spv-view-badge-trial { background-color: #ffc107; color: #000000; outline: 2px dashed #1a1a1a; outline-offset: 1px; }
 .spv-shown-band-trial { background: #fff3cd; color: #1a1a1a; border-left-color: #1a1a1a; outline: 2px dashed #1a1a1a; outline-offset: -2px; }
-.spv-try-counting { display: none; margin: 4px 0; padding: 4px 8px; font-size: 0.75rem; font-weight: 700; color: #0b6358; background: #fff3cd; border-left: 3px solid #0b6358; border-radius: 4px; }
-html.spv-try-counting-on .spv-try-counting { display: block; }
-/* from the click on "Confirm and add" until the app has answered (app/src/www/adding_step.js); PROVISIONAL */
-.spv-step-adding { display: none; margin: 4px 0; padding: 4px 8px; font-size: 0.75rem; font-weight: 700; color: #0b6358; background: #fff3cd; border-left: 3px solid #0b6358; border-radius: 4px; }
-html.spv-step-adding-on .spv-step-adding { display: block; }
+.spv-try-counting { margin: 4px 0; padding: 4px 8px; font-size: 0.75rem; font-weight: 700; color: #0b6358; background: #fff3cd; border-left: 3px solid #0b6358; border-radius: 4px; }
+/* the two lines of work: empty and without size until the page puts the words in (trial_counting.js at "Try", adding_step.js at "Confirm and add"), so that a screen reader hears them; PROVISIONAL */
+.spv-step-adding { margin: 4px 0; padding: 4px 8px; font-size: 0.75rem; font-weight: 700; color: #0b6358; background: #fff3cd; border-left: 3px solid #0b6358; border-radius: 4px; }
+.spv-step-adding:empty, .spv-try-counting:empty { margin: 0; padding: 0; border: 0; }
 .spv-trial-panel { margin: 6px 4px 4px 4px; padding: 6px 8px; font-size: 0.8rem; background: #ffffff; border: 1px solid #e9ecef; border-left: 3px dashed #1a1a1a; border-radius: 6px; }
 .spv-trial-heading { font-size: 0.75rem; font-weight: 700; color: #1a1a1a; background: #ffc107; border-radius: 3px; padding: 2px 6px; margin-bottom: 4px; }
 .spv-trial-condition { font-size: 0.8rem; font-weight: 600; margin-bottom: 4px; overflow-wrap: anywhere; }
