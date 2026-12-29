@@ -1,11 +1,12 @@
 """PROOF that what an add of an audit step reuses changes nothing: after every change of a series, everything the user reads (every audited table and figure table by value and order, the
-counts on the cards, the note "incomplete removal", what the log line records, the export's counts, the columns the app knows at every place) is compared between
+counts on the cards, the note "incomplete removal", what the log line records, the counts of the cards and the export (one question), the columns the app knows at every place) is compared between
 
 - "anew": a new orchestrator, empty folders and `computing_everything_anew()`, so nothing is reused from before, and
 - "kept": one orchestrator and one audit folder that live through the whole series, as in HOME.
 
 Run on the demo, figshare and cgmlst_hamming (a join; no Gallery example has one), on copies of the recipes and the data so that they can be changed. The series: conditions and a column
-drop at one and two places, an Undo in the middle, a metadata update, a data file changed with the same name, size and time, a changed recipe text, a removed audit folder, a step that
+drop at one and two places, an Undo in the middle, a metadata update, a data file changed with the same name, size and time, a changed recipe text, a column added in tier 1 by a recipe edit and a step on it, a column of a data file
+renamed (both change the plan of the recipe), a removed audit folder, a step that
 cannot be applied, every step removed.
 
 The demo recipe has ten tables and takes about twelve minutes: it runs only with SPARMVET_FULL_REUSE_PROOF=1 (before a merge that changes what an add of a step reuses).
@@ -43,6 +44,20 @@ RECIPE_EDITS = {
     "1_test_data_ST22_dummy": ("1_test_data_ST22_dummy/wrangling/MLST_Metadata_wrangling_tier2.yaml", "value: [2023, 2025]", "value: [2024, 2025]"),
     "figshare_integration": ("figshare_integration/wrangling/results_per_antibiotic_tier2.yaml", "value: clsi", "value: eucast"),
     "cgmlst_hamming": ("cgmlst_hamming.yaml", "Pairs with a missing name are left out", "Pairs with no name are left out"),
+}
+# a recipe edit that adds the column `proof_added` in a tier 1, as a copy of a column: (file, text before, text after (None: the end of the file), place, copied column)
+ADDED = "proof_added"
+COLUMN_ADDITIONS = {
+    "1_test_data_ST22_dummy": ("1_test_data_ST22_dummy/wrangling/FastP_Metadata_wrangling.yaml", None, None, "T1:FastP_with_metadata", "sample_id"),
+    "figshare_integration": ("figshare_integration/wrangling/tests_by_sample_steps.yaml", None, None, "T1:tests_by_sample", "sample_id"),
+    "cgmlst_hamming": ("cgmlst_hamming.yaml", "species, schema, schema_origin]\n    tier2:", "species, schema, schema_origin]\n{step}    tier2:",
+                       "T1:pairs_with_information", "isolate1"),
+}
+# a data edit that renames a column the recipe reads, without a change of size: (table, old name, new name)
+RENAMES = {
+    "1_test_data_ST22_dummy": ("FastP", "total_reads", "total_readz"),
+    "figshare_integration": ("fg_phenotypes", "mic_id", "mic_iq"),
+    "cgmlst_hamming": ("hamming", "compared_alleles_pair", "compared_alleles_paiq"),
 }
 
 
@@ -95,8 +110,37 @@ class Copy:
             lines[number] = b"\t".join(fields)
         changed = b"\n".join(lines)
         assert changed != path.read_bytes() and len(changed) == stat.st_size
-        path.write_bytes(changed)
-        os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+        _write_keeping_times(path, changed, stat)
+
+    def rename_column(self) -> bytes:
+        """Rename one column in the header of a data file (same name of the file, size and times). Returns the bytes before, for `restore`."""
+        table, old, new = RENAMES[self.recipe_id]
+        path = self.files[table]
+        before = path.read_bytes()
+        header, rest = before.split(b"\n", 1)
+        names = header.rstrip(b"\r").split(b"\t")
+        assert old.encode() in names and len(old) == len(new), f"the column rename of {self.recipe_id} no longer fits"
+        renamed = b"\t".join(new.encode() if n == old.encode() else n for n in names) + header[len(header.rstrip(b"\r")):]
+        _write_keeping_times(path, renamed + b"\n" + rest, path.stat())
+        return before
+
+    def restore(self, before: bytes) -> None:
+        path = self.files[RENAMES[self.recipe_id][0]]
+        _write_keeping_times(path, before, path.stat())
+
+    def add_column(self) -> tuple:
+        """Add a step to a tier 1 of the recipe that makes the column `ADDED`. Returns (place, the column it copies)."""
+        name, old, new, place, column = COLUMN_ADDITIONS[self.recipe_id]
+        path = self.recipes / name
+        text = path.read_text()
+        indent = "        " if old else "  "
+        added = f"{indent}- action: polars_with_columns\n{indent}  named_exprs:\n{indent}    {ADDED}: pl.col('{column}')\n"
+        if old:
+            assert old in text, f"the column addition of {self.recipe_id} no longer fits"
+            path.write_text(text.replace(old, new.format(step=added), 1))
+        else:
+            path.write_text(text.rstrip("\n") + "\n" + added)
+        return place, column
 
     def edit_recipe(self) -> None:
         name, old, new = RECIPE_EDITS[self.recipe_id]
@@ -104,6 +148,11 @@ class Copy:
         text = path.read_text()
         assert old in text, f"the recipe edit of {self.recipe_id} no longer fits"
         path.write_text(text.replace(old, new, 1))
+
+
+def _write_keeping_times(path: Path, content: bytes, stat) -> None:
+    path.write_bytes(content)
+    os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns))
 
 
 class Side:
@@ -132,12 +181,9 @@ class Side:
         kept = getattr(plan_composer, "kept_plan_book", None)
         return kept(self.orch, recipe_id, loaded) if kept else compose_plan_book(self.orch, recipe_id, loaded)
 
-    def counts(self, applied, tried, plans, screen: bool):
-        """`screen`: as the cards of HOME ask (the audited tables of the screen are offered); else as the export asks."""
-        offered = {}
-        if screen and "built_dir" in figures_and_every.__code__.co_varnames:
-            offered = {"built_dir": self.audit.audit_dir}
-        told, every, why = figures_and_every(self.orch, self.folder / "tables", self.folder / TRIAL_FOLDER, self.copy.recipe_id, applied, tried, plans, **offered)
+    def counts(self, applied, tried, plans):
+        """The counts the cards of HOME and the export ask."""
+        told, every, why = figures_and_every(self.orch, self.folder / "tables", self.folder / TRIAL_FOLDER, self.copy.recipe_id, applied, tried, plans)
         return told, every, _without_folders(why)
 
 
@@ -178,9 +224,7 @@ def look(side: Side, nodes: list) -> dict:
         seen["tables"] = {n: _frame(table(n)) for n in places + [f"P:{p}" for p in run.plots]}
         seen["affected"] = run.affected_plots
 
-        seen["cards"] = side.counts([], nodes, plans, screen=True)
-        # anew reuses nothing, so there the export's question is the cards' question and is asked once
-        seen["export"] = seen["cards"] if side.anew else side.counts([], nodes, plans, screen=False)
+        seen["counts"] = side.counts([], nodes, plans)
 
         ids = _id_columns(raw)
         graph = build_graph(raw)      # HOME reads the note with the graph of the recipe, not with the graph of the copy that holds the audit steps
@@ -284,7 +328,7 @@ def test_what_is_reused_gives_what_a_computation_anew_gives(recipe_id, tmp_path)
         both.append(step(second, column, values[2], node_id="two-places"))
 
     one = compare(kept, anew, [a], "one step")
-    assert one.get("tables") and one["cards"][1], "the proof looks at no table or no figure"
+    assert one.get("tables") and one["counts"][1], "the proof looks at no table or no figure"
     compare(kept, anew, [a], "the same step looked at again")
     compare(kept, anew, [a, b], "a second condition")
     compare(kept, anew, [a, b, drop], "a column drop")
@@ -303,6 +347,22 @@ def test_what_is_reused_gives_what_a_computation_anew_gives(recipe_id, tmp_path)
 
     copy.edit_recipe()
     compare(kept, anew, nodes, "a changed recipe text")
+
+    # the two changes that change the plan of the recipe (names and types): a kept plan that no longer fits is seen here
+    place, copied = copy.add_column()
+    wider = compare(kept, anew, nodes, "a column added to the recipe")
+    names = [name for name, _ in wider["tables"][place][0]]
+    assert ADDED in names, "the recipe edit added no column"
+    value = min(row[names.index(copied)] for row in wider["tables"][place][1] if row[names.index(copied)] is not None)
+    on_added = step(place, ADDED, value)
+    stepped = compare(kept, anew, [*nodes, on_added], "a step on the added column")
+    assert not stepped.get("error") and stepped["tables"][place] != wider["tables"][place], "the step on the added column took nothing out"
+
+    before_rename = copy.rename_column()
+    renamed = compare(kept, anew, [*nodes, on_added], "a column of a data file renamed")
+    assert renamed["plans"] != stepped["plans"], "the rename changed no plan: it proves nothing"
+    copy.restore(before_rename)
+    compare(kept, anew, [*nodes, on_added], "the column name restored")
 
     shutil.rmtree(kept.audit.audit_dir)
     compare(kept, anew, nodes, "a removed audit folder")
