@@ -201,7 +201,7 @@ class StepsEffect:
             raise ValueError(f"The trial folder is called '{TRIAL_FOLDER}', not '{self.trial_root.name}'.")
         self.token = token or new_token()
         self.trial_dir = self.trial_root / self.token
-        self._reader = PlaceAudit(orchestrator, self.original_dir, self.trial_dir)
+        self._reader = PlaceAudit(orchestrator, self.original_dir, self.trial_dir, built_dir=audited.built_dir)
         self._stored: Optional[_Stored] = None
 
     # -- the signature
@@ -230,7 +230,7 @@ class StepsEffect:
     def discard(self) -> None:
         """Forget the trial and empty its folder (idempotent)."""
         self._stored = None
-        self._reader = PlaceAudit(self.orch, self.original_dir, self.trial_dir)
+        self._reader = PlaceAudit(self.orch, self.original_dir, self.trial_dir, built_dir=self.audited.built_dir)
         clean_trials(self.trial_root, self.token)
 
     def _without_copy_reason(self, text: str) -> str:
@@ -406,17 +406,18 @@ def figures_between(orchestrator: DataOrchestrator, tables_dir: Path, trial_root
 
 
 def figures_and_every(orchestrator: DataOrchestrator, tables_dir: Path, trial_root: Path, recipe_id: str, applied: Iterable[dict], tried: Iterable[dict],
-                    plans: Optional[PlanBook] = None) -> Tuple[Optional[Tuple[FigureFacts, ...]], Optional[Tuple[FigureFacts, ...]], str]:
+                    plans: Optional[PlanBook] = None, *, built_dir: Optional[Path] = None) -> Tuple[Optional[Tuple[FigureFacts, ...]], Optional[Tuple[FigureFacts, ...]], str]:
     """What the steps `tried`, run on top of `applied`, take away from the figures (`removal_facts`), computed from the current tables in a trial folder of its own, which is emptied again: the
     session's own trial is not touched. `applied` empty and `tried` every step in force compares the original recipe with what the user sees now. Returns (the figures that are told of, the
-    facts of every figure below the places of the steps, "") or (None, None, why it could not be computed). No step that removes a line: no figure to tell, nothing is run."""
+    facts of every figure below the places of the steps, "") or (None, None, why it could not be computed). No step that removes a line: no figure to tell, nothing is run.
+    `built_dir`: the folder of the audited tables of the screen; a table of it with the key wanted is copied instead of built again (`audit_run.take_built`)."""
     tried_list = list(tried)
     if not any(n.get("node_type") in ROW_STEP_TYPES for n in tried_list):
         return (), (), ""
     base = Path(trial_root) / new_token()
     trial = None
     try:
-        trial = StepsEffect(orchestrator, PlaceAudit(orchestrator, tables_dir, base), trial_root)
+        trial = StepsEffect(orchestrator, PlaceAudit(orchestrator, tables_dir, base, built_dir=built_dir), trial_root)
         with contextlib.redirect_stdout(io.StringIO()):
             result = trial.try_step(recipe_id, list(applied), tried_list, plans)
         return (None, None, result.error) if result.error else (result.figures, result.every_figure, "")

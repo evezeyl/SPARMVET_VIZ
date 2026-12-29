@@ -22,7 +22,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from app.modules import incomplete_removal
+from app.modules import audit_run, incomplete_removal
 from app.modules.audit_places import effective_place
 from app.modules.audit_run import AuditRunError
 from app.modules.audit_view import AUDIT_ERRORS, PlaceAudit
@@ -272,7 +272,16 @@ FULL = os.environ.get("SPARMVET_FULL_REUSE_PROOF") == "1"
 
 @pytest.mark.parametrize("recipe_id", [
     pytest.param(r, marks=pytest.mark.skipif(r.startswith("1_") and not FULL, reason="about 20 minutes: SPARMVET_FULL_REUSE_PROOF=1")) for r in RECIPE_EDITS])
-def test_what_is_reused_gives_what_a_computation_anew_gives(recipe_id, tmp_path):
+def test_what_is_reused_gives_what_a_computation_anew_gives(recipe_id, tmp_path, monkeypatch):
+    taken, real = [], audit_run.take_built
+
+    def counted(*args):
+        done = real(*args)
+        if done:
+            taken.append(args[1])
+        return done
+
+    monkeypatch.setattr(audit_run, "take_built", counted)
     copy = Copy(tmp_path, recipe_id)
     kept, anew = Side(copy, "kept", False), Side(copy, "anew", True)
     (first, second), column, values, (drop_at, droppable) = choose(Side(copy, "choose", False))
@@ -313,3 +322,22 @@ def test_what_is_reused_gives_what_a_computation_anew_gives(recipe_id, tmp_path)
     compare(kept, anew, nodes, "after the refused step")
     compare(kept, anew, [a], "back to one step")
     compare(kept, anew, [], "no step")
+    assert taken, "no built table was reused: the proof proves nothing about it"
+
+
+def test_a_built_table_is_taken_by_the_key_written_in_it_never_by_its_name(tmp_path):
+    copy = Copy(tmp_path, "cgmlst_hamming")
+    orch = copy.orchestrator()
+    keys = orch.compute_data_analysis_recipe_keys(copy.recipe_id)
+    table = next(iter(copy.files))
+    name = f"{copy.recipe_id}@{table}.parquet"
+    orch.materialize_tier1(copy.recipe_id, table, tmp_path / "built" / name, keys=keys).collect()
+    target = tmp_path / "trial" / name
+    meta, key = audit_run.TIER1_KEY_META, keys.tier1_key_of(table)
+    assert not audit_run.take_built(tmp_path / "built", target, meta, "another key") and not target.exists()
+    assert not audit_run.take_built(None, target, meta, key)
+    assert not audit_run.take_built(tmp_path / "no such folder", target, meta, key)
+    with computing_everything_anew():
+        assert not audit_run.take_built(tmp_path / "built", target, meta, key)
+    assert audit_run.take_built(tmp_path / "built", target, meta, key) and target.read_bytes() == (tmp_path / "built" / name).read_bytes()
+    assert not audit_run.take_built(tmp_path / "built", target, meta, key), "a file already there is left as it is"
