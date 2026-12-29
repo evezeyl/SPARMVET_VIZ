@@ -10,6 +10,7 @@ Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/test
 from pathlib import Path
 
 import pytest
+import yaml
 from playwright.sync_api import Page, expect
 from shiny.pytest import create_app_fixture
 
@@ -485,3 +486,231 @@ def test_a_type_and_the_keys_of_the_same_field_are_both_written_quickly(page: Pa
     _not_refused(page)
     score = _table()["input_fields"]["score"]
     assert (score["type"], score["description"]) == ("String", "from keys")
+
+
+# --- what only adds, Up and Down, and a second press from the drawing before ----------------------------------------------------------------------------------------
+
+def _file_of(found) -> Path:
+    """The recipe file of window A's draft for which `found(recipe)` is true."""
+    return next(f for f in FOLDER.rglob("*.yaml") if "/recipe/" in str(f) and "preview" not in str(f) and isinstance(_load(f), dict) and found(_load(f)))
+
+
+def _load(file: Path):
+    return yaml.load(file.read_text(), Loader=yaml.SafeLoader)
+
+
+def _written_by_another(change) -> None:
+    """Another writer changes the recipe file of the draft (what window B, the Claude helper or the recipe text do)."""
+    file = _file_of(lambda r: "data_schemas" in r)
+    recipe = _load(file)
+    change(recipe)
+    file.write_text(yaml.safe_dump(recipe, sort_keys=False, allow_unicode=True))
+
+
+def _the_plot_of(recipe: dict) -> dict:
+    return recipe["analysis_groups"]["g"]["plots"]
+
+
+@pytest.mark.parametrize("form", ["layer", "mapping", "field"])
+def test_nothing_is_added_to_what_another_writer_deleted(page: Page, form):
+    if form == "field":
+        _to(page, "fields:T")
+        _written_by_another(lambda r: r["data_schemas"].pop("T"))
+        _add_field(page, "from_a")
+        _refused(page)
+        assert "T" not in _recipe()["data_schemas"]
+        return
+    _to(page, "plot")
+    if form == "layer":
+        _choose(_box(_part(page, "layers"), "Component to add"), "plotnine_geom_point")
+    else:
+        add = page.locator("#bp-right_view [data-part='mapping']")
+        _choose(_box(add, "Aesthetic (x, y, fill, ...)"), "fill")
+        _choose(add.locator(".shiny-input-container:has(label:text-is('Column'))"), "group")
+    _wait(page)
+    _written_by_another(lambda r: _the_plot_of(r).pop("p"))
+    button = page.locator("button:text-is('Add layer')") if form == "layer" else page.locator("#bp-right_view [data-part='mapping'] button:text-is('Add')")
+    _click(page, button)
+    _refused(page)
+    assert "p" not in _the_plot_of(_recipe())
+
+
+def test_a_layer_is_not_added_to_plot_defaults_another_writer_removed(page: Page):
+    _to(page, "defaults")
+    _add_layer(page, "plotnine_geom_point")
+    _choose(_box(_part(page, "layers"), "Component to add"), "plotnine_geom_line")
+    _wait(page)
+    _written_by_another(lambda r: r.pop("plot_defaults"))
+    _click(page, page.locator("button:text-is('Add layer')"))
+    _refused(page)
+    assert "plot_defaults" not in _recipe()
+
+
+def _two_layers(page: Page) -> None:
+    _to(page, "plot")
+    _add_layer(page, "plotnine_geom_point")
+    assert _layer_names() == ["bar", "point"]
+
+
+@pytest.mark.parametrize("button, row, neighbour", [("Up", 1, 0), ("Down", 0, 1)])
+@pytest.mark.parametrize("how", ["changed", "replaced", "removed"])
+def test_a_layer_is_not_moved_past_one_that_was_not_shown(page: Page, button, row, neighbour, how):
+    _two_layers(page)
+
+    def change(recipe: dict) -> None:
+        layers = _the_plot_of(recipe)["p"]["layers"]
+        if how == "changed":
+            layers[neighbour]["params"] = {"alpha": 0.2}
+        elif how == "replaced":
+            layers[neighbour] = {"name": "plotnine_geom_line"}
+        else:
+            layers.pop(neighbour)
+    _written_by_another(change)
+    before = _plot()["layers"]
+    _click(page, _layer_row(page, row).locator(f"button:text-is('{button}')"))
+    _refused(page)
+    assert _plot()["layers"] == before
+
+
+@pytest.mark.parametrize("button, row, neighbour", [("Up", 1, 0), ("Down", 0, 1)])
+@pytest.mark.parametrize("how", ["changed", "replaced", "removed"])
+def test_a_step_is_not_moved_past_one_that_was_not_shown(page: Page, button, row, neighbour, how):
+    _to(page, STEPS)
+
+    def change(recipe: dict) -> None:
+        steps = recipe["data_schemas"]["T"]["tier1"]["steps"]
+        if how == "changed":
+            steps[neighbour]["comment"] = "from B"
+        elif how == "replaced":
+            steps[neighbour] = {"action": "polars_head", "n": 3}
+        else:
+            steps.pop(neighbour)
+    _written_by_another(change)
+    before = _table()["tier1"]["steps"]
+    _click(page, _step_row(page, row).locator(f"button:text-is('{button}')"))
+    _refused(page)
+    assert _table()["tier1"]["steps"] == before
+
+
+def test_the_same_layer_added_again_after_it_was_removed_is_added(page: Page):
+    """The guard against a double click swallows only a repeat of the same click: here the list is as long as before, after another writer added a layer."""
+    _to(page, "plot")
+    _add_layer(page, "plotnine_geom_point")
+    _click(page, _layer_row(page, 1).locator("button:text-is('Remove')"))
+    _written_by_another(lambda r: _the_plot_of(r)["p"]["layers"].append({"name": "plotnine_geom_line"}))
+    _add_layer(page, "plotnine_geom_point")
+    _not_refused(page)
+    assert _layer_names() == ["bar", "line", "point"]
+
+
+def test_a_double_click_on_add_layer_adds_one_layer(page: Page):
+    _to(page, "plot")
+    _choose(_box(_part(page, "layers"), "Component to add"), "plotnine_geom_point")
+    _wait(page)
+    page.evaluate("() => { const b = [...document.querySelectorAll('button')].find(b => b.textContent === 'Add layer'); b.click(); b.click(); }")
+    page.wait_for_timeout(1500)
+    _wait(page)
+    _not_refused(page)
+    assert _layer_names() == ["bar", "point"]
+
+
+def test_a_place_is_not_renamed_when_who_reads_it_changed(page: Page):
+    """A rename changes every reader: a reader the form did not name is not changed."""
+    _to(page, "tier:named_t2:t_clean:tier2")
+    _click(page, page.locator("#bp-place_rename_open"))
+    page.locator("#bp-place_new_id").fill("renamed")
+    _wait(page)
+    _written_by_another(lambda r: _the_plot_of(r)["p"].update({"from": "t_clean"}))
+    _click(page, page.locator("#bp-place_rename_do"))
+    _refused(page)
+    assert "t_clean" in _table()["tier2"] and _the_plot_of(_recipe())["p"]["from"] == "t_clean"
+
+
+# A form refuses, and is drawn anew with what is there now. A second press can still come from the drawing before (the browser shows it until the new one arrives): the
+# server has read the other writer's change by then, so only what the drawing itself carries can tell that it is old. `_older` puts that value back on the new drawing.
+
+def _older(page: Page, selector: str) -> "callable":
+    """Notes the stamp of the form now shown; the function returned waits for the new drawing and gives it the old stamp."""
+    form = page.locator(selector)
+    old = form.get_attribute("data-drawn")
+
+    def put_back() -> None:
+        expect(form).not_to_have_attribute("data-drawn", old, timeout=30000)
+        form.evaluate("(node, value) => node.setAttribute('data-drawn', value)", old)
+    return put_back
+
+
+KEYS = "#bp-right_view [data-drawn][data-sub]:has(#bp-elem_save)"
+
+
+def test_the_older_drawing_of_the_keys_writes_nothing(page: Page):
+    _to(page, "table:T")
+    older = _older(page, KEYS)
+    _written_by_another(lambda r: r["data_schemas"]["T"].update(ui_label="from B"))
+    _save_key(page, "from A")
+    _refused(page)
+    older()
+    _save_key(page, "from A again")
+    assert _table()["ui_label"] == "from B"
+
+
+def test_the_older_drawing_of_a_part_writes_nothing(page: Page):
+    _to(page, "table:T")
+    older = _older(page, "#bp-right_view [data-part='completion'][data-drawn]")
+    _written_by_another(lambda r: r["data_schemas"]["T"]["completion"].update(meaning="from B"))
+    _save_part(page, "completion", "meaning", "from A")
+    _refused(page)
+    older()
+    _save_part(page, "completion", "meaning", "from A again")
+    assert _table()["completion"]["meaning"] == "from B"
+
+
+def test_the_older_drawing_of_a_field_row_writes_nothing(page: Page):
+    _to(page, "fields:T")
+    older = _older(page, "#bp-fields_table tr[data-drawn]:has-text('score')")
+    _written_by_another(lambda r: r["data_schemas"]["T"]["input_fields"]["score"].update(description="from B"))
+    _click(page, _row_button(page, "score", "Delete"))
+    _refused(page)
+    older()
+    _click(page, _row_button(page, "score", "Delete"))
+    assert _table()["input_fields"]["score"]["description"] == "from B"
+
+
+def test_the_older_drawing_of_the_data_file_box_replaces_no_file(page: Page, window_b, tmp_path):
+    _to(page, "fields:T")
+    older = _older(page, "#bp-right_view [data-drawn][data-sub]:has(#bp-table_file)")
+    _upload(window_b("fields:T"), tmp_path, "from_b.tsv")
+    _upload(page, tmp_path, "from_a.tsv")
+    _refused(page)
+    older()
+    _upload(page, tmp_path, "from_c.tsv")
+    assert "from_b.tsv" in _listed() and "from_c.tsv" not in _listed()
+
+
+def test_the_older_drawing_of_propose_writes_nothing(page: Page):
+    _written_by_another(lambda r: r["data_schemas"]["T"].pop("input_fields"))
+    _to(page, "fields:T")
+    older = _older(page, "#bp-right_view [data-drawn][data-sub]:has(#bp-propose)")
+    _written_by_another(lambda r: r["data_schemas"]["T"].update(input_fields={}))
+    _click(page, page.locator("#bp-propose"))
+    _refused(page)
+    older()
+    _click(page, page.locator("#bp-propose"))
+    assert not _table()["input_fields"]
+
+
+def test_the_older_drawing_of_a_step_form_writes_nothing(page: Page):
+    _to(page, STEPS)
+    _click(page, _step_row(page, 1).locator("button:text-is('Edit')"))
+    form = page.locator("#bp-right_view [data-drawn^='params:']")
+    old = form.get_attribute("data-drawn")
+    _written_by_another(lambda r: r["data_schemas"]["T"]["tier1"]["steps"][1].update(comment="from B"))
+    _click(page, page.locator("#bp-step_save"))
+    _refused(page)
+    _click(page, _step_row(page, 1).locator("button:text-is('Edit')"))       # the form of the step as it is now
+    page.locator("#bp-sp_comment").fill("from A")
+    _wait(page)
+    expect(form).not_to_have_attribute("data-drawn", old)
+    form.evaluate("(node, value) => node.setAttribute('data-drawn', value)", old)
+    _click(page, page.locator("#bp-step_save"))
+    assert _table()["tier1"]["steps"][1]["comment"] == "from B"

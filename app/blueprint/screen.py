@@ -51,7 +51,7 @@ from app.shared.recipe_text_view import TEXT_CLASS, recipe_text_ui
 from app.blueprint.settings import BlueprintSettings, ScreenHooks
 from app.blueprint.typed_values import RefusedCells, TextDrafts, TypedValues, resend_after_redraw
 from app.blueprint.drawn_for import TextBoxes, kind_of, script as drawn_script, stamp
-from app.blueprint.open_forms import CHANGED_MEANWHILE, Held, content_mark, mark, value_at
+from app.blueprint.open_forms import CHANGED_MEANWHILE, Held, content_mark, mark, mark_at, unmoved, value_at
 from app.blueprint.preview_service import Drawn, NotDrawn, Preview, PreviewFailed
 from blueprint_arch.draft_session import DraftStore, OutsideIncludes, SessionRefused
 from utils import join_keys
@@ -358,8 +358,10 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             elif kind == "place":
                 what.append(place_op.get())
                 sel = sel_of(m)
-                if place_op.get() == "delete" and sel is not None:
+                if sel is not None and place_op.get() == "delete":
                     content = content_mark(m.delete_drawn(sel))      # the question shown, with who reads the place
+                elif sel is not None and place_op.get() == "rename":
+                    content = content_mark(m.rename_readers(sel))    # who is changed with it, as the form says
             elif kind == "shared":
                 asked = pending.get()
                 what.append(asked["shared"].text if asked else None)
@@ -1701,15 +1703,17 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         if sel.holder in ("named_t2", "named_t3"):
             out.append(element_panel(m, sel, heading=False))          # the name, the reason and the engine of the place; `from` is shown fixed for a named T2
             out.append(place_view(m, sel))
-        def act(label: str, what: str, i: int, step: dict, **extra: Any) -> Any:
-            return ui.tags.button(label, type="button", class_="spv-bp-btn", onclick=_click(ns("step_act"), {"act": what, "i": i, "mark": mark(step)}), **extra)
+        def act(label: str, what: str, i: int, step: dict, beside: Optional[str] = None, **extra: Any) -> Any:
+            payload = {"act": what, "i": i, "mark": mark(step), "beside": beside}
+            return ui.tags.button(label, type="button", class_="spv-bp-btn", onclick=_click(ns("step_act"), payload), **extra)
 
         items = []
         for i, step in enumerate(steps):
-            items.append(part_div(f"step:{i}", lambda m, i=i: content_mark(m.steps(sel)[i:i + 1]), ui.span(f"{i + 1}  {step.get('action', '?')}", class_="spv-bp-step"),
+            # no stamp of its own: each button carries the mark of its step (Up and Down also that of the step it changes places with)
+            items.append(ui.div(ui.span(f"{i + 1}  {step.get('action', '?')}", class_="spv-bp-step"),
                                 act("Edit", "edit", i, step),
-                                act("Up", "up", i, step, disabled=None if i else True),
-                                act("Down", "down", i, step, disabled=None if i < len(steps) - 1 else True),
+                                act("Up", "up", i, step, beside=mark_at(steps, i - 1), disabled=None if i else True),
+                                act("Down", "down", i, step, beside=mark_at(steps, i + 1), disabled=None if i < len(steps) - 1 else True),
                                 act("Delete", "delete", i, step),
                                 class_="spv-bp-row"))
         out.append(ui.div(*(items or [ui.div("No step yet.", class_="spv-bp-note")]), class_="spv-bp-steps"))
@@ -1750,10 +1754,11 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         i = int(act["i"])
         what = act["act"]
 
+        to = {"up": i - 1, "down": i + 1}.get(what)
+
         def on_that_step(write) -> Any:
             m.session.reread()
-            steps = m.steps(sel)
-            return write() if 0 <= i < len(steps) and mark(steps[i]) == act["mark"] else Refused(CHANGED_MEANWHILE)
+            return write() if unmoved(m.steps(sel), i, act["mark"], to, act.get("beside")) else Refused(CHANGED_MEANWHILE)
 
         if what == "edit":
             def edit() -> Done:
@@ -1769,8 +1774,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             changed()
         elif what == "delete":
             finish(on_that_step(lambda: m.delete_step(sel, i)), lambda both: on_that_step(lambda: m.delete_step(sel, i, change_shared=both)))
-        elif what in ("up", "down"):
-            to = i - 1 if what == "up" else i + 1
+        elif to is not None:
             finish(on_that_step(lambda: m.move_step(sel, i, to)), lambda both: on_that_step(lambda: m.move_step(sel, i, to, change_shared=both)))
 
     def step_form_view(m: ScreenModel, sel: Selection):

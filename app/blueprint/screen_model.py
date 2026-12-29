@@ -37,7 +37,7 @@ import yaml
 from datetime import date
 
 from app.blueprint import words
-from app.blueprint.open_forms import CHANGED_MEANWHILE, mark, value_at
+from app.blueprint.open_forms import CHANGED_MEANWHILE, is_there, mark, value_at
 from app.blueprint.check_service import BuildReport, CheckService, HomeVerdict
 from app.blueprint.complete_run import RunLine, RunReport, no_data_report, refused_report, report_of, with_data_problems
 from app.blueprint.draft_reader import DraftTableReader
@@ -899,10 +899,17 @@ class ScreenModel(FormParts):
         at = len(steps) if index is None else max(0, min(index, len(steps)))
         return InsertItem(sel.steps_path, at, step)
 
+    def gone(self, sel: Selection) -> bool:
+        """True when the table, join, plot or place that something would be added to is not in the recipe any more (deleted or renamed by another writer): adding would
+        bring it back. The plot defaults are a block that need not be there; the screen compares whether it was there when the form was drawn."""
+        return sel.kind != "defaults" and not is_there(self.raw(), sel.path)
+
     def add_step(self, sel: Selection, step: dict, *, index: Optional[int] = None, change_shared: bool = False) -> Result:
         """Add one step to the tier (one edit, one undo): at the end, or at `index` (0-based)."""
         if sel.kind != "tier":
             return Refused("Choose a tier or a named place of a table or a join to add a step to.")
+        if self.gone(sel):
+            return Refused(CHANGED_MEANWHILE)
         try:
             edit = self._tier_edit_for_new(sel, step, index)
         except EditRefused as error:
@@ -1171,6 +1178,8 @@ class ScreenModel(FormParts):
     def propose_fields(self, sel: Selection) -> Result:
         """Give a table with no field the fields the data file suggests (one edit, one undo): one field per column with the type the rule gives, as text where a number would
         change a value. Nothing is guessed silently: the types are shown in the list and are corrected there."""
+        if self.gone(sel):
+            return Refused(CHANGED_MEANWHILE)
         file = self.table_file(sel.ident)
         if file is None:
             return Refused(f"Table {sel.ident} has no data file in this session. Upload one, or name it in the example data.")

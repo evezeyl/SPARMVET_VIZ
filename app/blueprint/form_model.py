@@ -18,6 +18,7 @@ import copy
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
+from app.blueprint.open_forms import CHANGED_MEANWHILE
 from app.blueprint.form_text import NOT_SET, Control, element_control, param_control, param_value, parse_lines, parse_list, untouched
 from app.blueprint.preview_service import Place, Preview
 from utils import recipe_tiers
@@ -337,6 +338,8 @@ class FormParts:
         from app.blueprint.screen_model import Refused
         if name not in self.component_names():
             return Refused("Choose a component. Nothing was changed.")
+        if self.gone(sel):
+            return Refused(CHANGED_MEANWHILE)
         base = sel.path + ("layers",)
         what = f"Add the layer {name} to {sel.label[0].lower() + sel.label[1:]}"
         held = _at(self.raw(), base)
@@ -363,6 +366,8 @@ class FormParts:
         key, value = str(key or "").strip(), str(value or "").strip()
         if not key or not value:
             return Refused("Choose both boxes. Nothing was changed.")
+        if self.gone(sel):
+            return Refused(CHANGED_MEANWHILE)
         path = sel.path + (kind, key)
         if _at(self.raw(), path) is not None:
             return Refused(f"{key} is written already; change its box. Nothing was changed.")
@@ -390,6 +395,8 @@ class FormParts:
             return Refused("Write the name of the column. Nothing was changed.")
         if type_name not in self.type_names():
             return Refused("Choose the type of the column (the app does not guess it). Nothing was changed.")
+        if self.gone(sel):
+            return Refused(CHANGED_MEANWHILE)
         fields = _at(self.raw(), sel.path + ("input_fields",))
         if isinstance(fields, dict) and name in fields:
             return Refused(f"The table {sel.ident} has a field {name} already. Nothing was changed.")
