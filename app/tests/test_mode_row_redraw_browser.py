@@ -20,9 +20,10 @@ from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
 from app.tests.conftest import shiny_app  # noqa: F401
+from app.tests.browser_view import set_mode, wait_shiny
 from app.tests.server_messages import drawn
 from app.tests.test_shiny_data_import import OWN_FILE, _open_data_import
-from app.tests.test_shiny_smoke import _wait_shiny
+from app.tests.test_shiny_smoke import _load_data_analysis_recipe, _wait_shiny
 
 
 def test_a_click_on_audit_survives_a_redraw_of_the_theater_computed_before_the_click(page: Page, shiny_app: ShinyAppProc, tmp_path):
@@ -81,3 +82,52 @@ def test_a_click_on_audit_survives_a_redraw_of_the_theater_computed_before_the_c
         expect(page.locator("#home_mode input[value=audit]")).to_be_checked()
     finally:
         OWN_FILE.write_bytes(original)
+
+
+def test_a_click_on_exploration_right_after_a_visit_to_the_gallery_is_not_undone(page: Page, shiny_app: ShinyAppProc):
+    """In Audit mode the user opens the Gallery and comes straight back while the app still works on the visit, and clicks "Exploration" on the control that is on the page.
+    Seen before: the app emptied the mode row when HOME was left and drew it again at the return with the mode it knew then (Audit); the new control replaced the clicked one
+    and reported "audit". The row is now left as it is over a visit, so there is no draw that can be older than the click. The server's messages are held over the three
+    clicks, as on a slow machine, and then let through in their order."""
+    state = {"hold": False, "ws": None}
+    held: list = []
+
+    def handler(ws):
+        server = ws.connect_to_server()
+        ws.on_message(lambda message: server.send(message))
+
+        def from_server(message):
+            if state["hold"] and isinstance(message, str):
+                held.append(message)
+            else:
+                ws.send(message)
+
+        server.on_message(from_server)
+        state["ws"] = ws
+
+    page.route_web_socket("**/websocket/", handler)
+    _load_data_analysis_recipe(page, shiny_app.url)
+    set_mode(page, "audit")
+    wait_shiny(page, 60_000)
+    page.wait_for_timeout(2_500)
+    wait_shiny(page, 60_000)
+    page.evaluate("() => { document.querySelector('#home_mode').dataset.sameControl = 'yes'; }")
+
+    state["hold"] = True
+    nav = page.locator("#sidebar_nav")
+    nav.get_by_text("Gallery", exact=True).first.click()
+    page.wait_for_timeout(4_000)
+    nav.get_by_text("Home", exact=True).first.click()
+    page.wait_for_timeout(4_000)
+    page.locator("#home_mode label:has(input[value=exploration])").first.click()
+    page.wait_for_timeout(4_000)
+    assert held, "no message of the server was held: the test cannot say anything"
+    state["hold"] = False
+    for message in held:
+        state["ws"].send(message)
+    page.wait_for_timeout(8_000)
+    wait_shiny(page, 60_000)
+
+    expect(page.locator("#home_mode input[value=exploration]")).to_be_checked()
+    expect(page.locator("#mode_caption_ui")).to_contain_text("Exploration:")
+    expect(page.locator("#home_mode[data-same-control=yes]")).to_have_count(1)

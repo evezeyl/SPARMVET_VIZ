@@ -2276,13 +2276,15 @@ def define_server(input, output, session, *,
 
     # The mode row exists while HOME shows its theater (MODE-ROW-REDRAW-1). It is its own output above `dynamic_tabs`: the radio is mounted by an output that is
     # drawn again only when the row appears or goes, never by what redraws the theater (section 14 R4). The value is written by an effect with an equality guard (R3).
+    # While another user space is open the value is left as it is (the page hides the row, `only_in_space`): emptied at the departure, the row was drawn again at the return with
+    # the mode the app knew then, and a click made on the control before that draw arrived was undone (MODE-AFTER-GALLERY).
     _mode_row_shown = reactive.Value(False)
 
     @reactive.Effect
     def _sync_mode_row_shown():
-        shown = False
-        if _mode_row_exists() and _active_space.get() == frame_widths.HOME:
-            shown = _home_gate() is None
+        if _active_space.get() != frame_widths.HOME:
+            return
+        shown = _mode_row_exists() and _home_gate() is None
         with reactive.isolate():
             if _mode_row_shown.get() != shown:
                 _mode_row_shown.set(shown)
