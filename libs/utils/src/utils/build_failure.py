@@ -1,7 +1,7 @@
 # engine: python-polars (catches Polars errors of a computed table and cuts the query plan from their text)
 """
 @deps
-provides: function:short_engine_text, function:engine_text_without_plan, function:computed_failure, function:first_failing_step, function:without_step_words, function:with_tip, function:step_failure_error, function:table_failure_error, function:whole_column_failure, function:without_counts, function:text_without_counts, function:machine_cause, constant:MACHINE_ERRNOS
+provides: function:short_engine_text, function:engine_text_without_plan, function:computed_failure, function:first_failing_step, function:without_step_words, function:with_tip, function:step_failure_error, function:table_failure_error, constant:NO_STEP, function:whole_column_failure, function:without_counts, function:text_without_counts, function:machine_cause, constant:MACHINE_ERRNOS
 consumes: libs/utils/src/utils/errors.py (TransformationError, SPARMVET_Error), libs/utils/src/utils/action_names.py (the actions that aggregate), libs/utils/src/utils/polars_types.py (columns_named), polars
 consumed_by: app/modules/orchestrator.py, app/shared/plan_composer.py, app/modules/audit_run.py, app/modules/plot_error_figure.py, app/shared/opening_build.py, app/shared/failure_kind.py (failure_kind), app/tests/test_build_failure_names.py, app/tests/test_opening_failures.py
 doc: .claude/rules/rules_verification_testing.md, .claude/knowledge/decision_ledger.md (D-0176: a step that names a column that does not exist gives a plain message naming the step, the column and a fix; D-1136), .claude/design/studies/blueprint_2026-12/round2/design.md (section 1.5)
@@ -11,8 +11,8 @@ A build that failed, said in plain words: which table, which tier, which step (o
 
 Polars raises its own error when a stored table is computed (a column that is not there, a value that does not fit a cast). That
 error names the column and the values but neither the table nor the step, and it carries the plan of the whole query. The app knows
-the table, the tier and the steps; so after such a failure it runs the steps again, a prefix at a time, to find the step that
-makes the table fail, and says it. This runs only after a failure: a build that works is not run twice.
+the table, the tier and the steps; so after such a failure it runs the steps again, a prefix at a time, to find the step to
+correct, and says it when it can be sure of it; else it names the table and the tier only. This runs only after a failure: a build that works is not run twice.
 
 No Shiny and no other library of the repository (BP-S3, D-1136: moved from app/modules/build_failure.py; the part that needs the checkers' error types, `failure_kind`, is in `app/shared/failure_kind.py`, BP-S7, D-1137). Pure functions; the orchestrator gives them the way to build a prefix of the steps.
 """
@@ -79,30 +79,89 @@ def computed_failure(lf: pl.LazyFrame) -> Optional[BaseException]:
     return None
 
 
-def first_failing_step(build_prefix: Callable[[int], pl.LazyFrame], count: int) -> Optional[tuple[int, BaseException]]:
-    """(the number of the step that makes the table fail, its error), or None when the table after all `count` steps computes.
+# The errors that say a column or a type is wrong, whatever the values are.
+_NAME_ERRORS = tuple(getattr(pl.exceptions, name) for name in ("ColumnNotFoundError", "SchemaError", "DuplicateError", "SchemaFieldNotFoundError",
+                                                               "StructFieldNotFoundError"))
+_BUILD_FAILURES = (Exception, pl.exceptions.PanicException)
 
-    `build_prefix(k)` is the table after the first k steps (1 <= k <= count). The step named is the one right after the longest start of the list
-    that computes. A start that fails does not mean that every longer start fails: a lazy table never computes a column that a later step drops.
-    So the starts are tried one by one, from the longest down (only after a failure). A step that cannot be built at all (the error is raised by
-    `build_prefix` itself) counts as failing.
+
+def _causes(error: BaseException) -> list:
+    """The error and what it was raised from. Not what was being handled at the time (`__context__`): the search runs while the first failure is handled, so
+    every error it meets would hold that one."""
+    found = []
+    while error is not None and error not in found:
+        found.append(error)
+        error = error.__cause__
+    return found
+
+
+def _of_names(error: BaseException) -> bool:
+    """True when `error`, raised while a step was built, does not depend on the values: a missing column or a wrong type, or a refusal of the app's own (no error
+    of the engine under it). False when the engine computed values and failed on them."""
+    links = _causes(error)
+    return any(isinstance(link, _NAME_ERRORS) for link in links) or not any(isinstance(link, pl.exceptions.PolarsError) for link in links)
+
+
+def _what_it_says(error: BaseException) -> tuple:
+    """The engine's error under `error` as (class, sentence), without the plan and without the counts and values of a piece, which change from run to run."""
+    root = ([link for link in _causes(error) if isinstance(link, pl.exceptions.PolarsError)] or [error])[-1]
+    text = str(root)
+    return type(root).__name__, text_without_counts(engine_text_without_plan(text, len(text)))
+
+
+def first_failing_step(build_prefix: Callable[[int], pl.LazyFrame], count: int) -> Optional[tuple[Optional[int], BaseException]]:
+    """(the number of the step to correct, its error), or None when the table after all `count` steps computes. The number is None when the app cannot be sure
+    which step it is; the error is then that of the whole list. A wrong number is never given.
+
+    `build_prefix(k)` is the table after the first k steps; `build_prefix(0)` is the table the steps start from. Only runs after a failure.
+
+    - A missing column or a wrong type does not depend on the values: the step is the first one whose start has such an error (nothing is computed to find it).
+    - A value that does not fit shows only when computed, and a lazy table never computes a column that a later step drops. So the starts are computed one by
+      one from the longest down, and a step is named only when the start before it computes and every start from that step on gives the error of the whole
+      list. A shorter start with another error may hide or show a second fault: no number.
     """
-    def attempt(k: int) -> Optional[BaseException]:
+    def build(k: int) -> tuple:
+        """(the table or None, the error or None, whether the error is one of names and types)."""
         try:
-            return computed_failure(build_prefix(k))
+            lf = build_prefix(k)
+        except _BUILD_FAILURES as exc:
+            return None, exc, _of_names(exc)
+        try:
+            lf.collect_schema()
         except (pl.exceptions.PolarsError, SPARMVET_Error) as exc:
-            return exc
+            return None, exc, True
+        return lf, None, False
 
-    error = attempt(count) if count >= 1 else None
-    if error is None:
+    def attempt(k: int) -> tuple:
+        lf, error, of_names = build(k)
+        if error is None:
+            try:
+                lf.collect()
+            except (pl.exceptions.PolarsError, SPARMVET_Error) as exc:
+                error = exc
+        return error, of_names
+
+    if count < 1:
         return None
-    number = count
-    while number > 1:
-        shorter = attempt(number - 1)
+    whole, of_names = attempt(count)
+    if whole is None:
+        return None
+    if of_names:
+        for k in range(count):
+            _, error, found = build(k)
+            if found:
+                return (k or None), error      # k 0: the table the steps start from has the error
+        return count, whole
+    said = _what_it_says(whole)
+    number, error = count, whole
+    while number >= 1:
+        shorter, _ = attempt(number - 1)
         if shorter is None:
+            return number, error
+        if _what_it_says(shorter) != said:
             break
         number, error = number - 1, shorter
-    return number, error
+    return None, whole
 
 
 # Polars computes a table in pieces and, when a value does not fit, reports the count and the values of the FIRST piece that fails only, which changes with the number
@@ -204,9 +263,12 @@ def step_failure_error(where: str, steps: Sequence[Any], number: int, error: Bas
     return TransformationError(f"{where} cannot be built: {named} failed: {why}", tip=tip)
 
 
-def table_failure_error(where: str, error: BaseException, tip: str) -> TransformationError:
-    """The plain error when no single step could be named (the failure shows only with the whole table): `where` and the engine's sentence."""
-    return TransformationError(f"{where} cannot be built: {short_engine_text(error)}", tip=tip)
+NO_STEP = " (the app cannot tell which step is at fault)"      # PROVISIONAL words
+
+
+def table_failure_error(where: str, error: BaseException, tip: str, note: str = "") -> TransformationError:
+    """The plain error when no single step could be named: `where`, `note` (NO_STEP when the steps were searched) and the engine's sentence."""
+    return TransformationError(f"{where} cannot be built{note}: {short_engine_text(error)}", tip=tip)
 
 
 # ---------------------------------------------------------------------------------------------------------------------

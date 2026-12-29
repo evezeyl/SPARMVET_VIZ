@@ -64,7 +64,7 @@ from app.shared.plot_rows_line import has_no_row, no_row_line
 from app.shared.engines import data_entry
 from utils.recipe_fault import SESSION_COPY_ADVICE      # noqa: F401 - the one sentence, offered to the readers of the build
 from utils.place_names import place_name
-from utils.build_failure import (computed_failure, first_failing_step, short_engine_text, step_failure_error, table_failure_error, whole_column_failure, without_counts,
+from utils.build_failure import (NO_STEP, computed_failure, first_failing_step, short_engine_text, step_failure_error, table_failure_error, whole_column_failure, without_counts,
                                  with_tip, without_step_words)
 from utils.errors import DataAnalysisRecipeError, FailedAt, IngestionError, SPARMVET_Error, TransformationError
 from utils.formula_check import NOT_GUESSED, YEAR_NOT_WRITTEN
@@ -598,10 +598,14 @@ def date_from_text_refusals(recipe_id: str, recipe: dict, tables: dict) -> list:
 # The failure explanations: a build that failed says which table, which tier and which step (D-0176, D-0326; `utils.build_failure`)
 # ---------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
+_TIP_STEP = "Correct the step the message names, or the values of the column it reads in the data"
+_TIP_NO_STEP = "Check the steps that read the column the message names, and the values of that column in the data"      # PROVISIONAL words
+
+
 def _explained(exc: BaseException, where: str, tip: str, steps: list, prefix: Optional[Callable[[int], Any]], name: str, tier: int,
                apply: Optional[Callable[[Any, Any], Any]] = None) -> Exception:
-    """The plain error: the step that makes the table fail (`first_failing_step`, a prefix of the steps at a time) named with `where`; without one (no prefix to
-    run, or the search itself failed) the place and the engine's sentence. A count of failing values is that of the whole column: the failing step is run again with
+    """The plain error: the step to correct (`first_failing_step`, a prefix of the steps at a time) named with `where`; without one (no prefix to run, the
+    search itself failed, or it cannot be sure of the step) the place and the engine's sentence. A count of failing values is that of the whole column: the failing step is run again with
     `apply(table, step)` on the whole table before it, and where that cannot be done the sentence gives no number. The error carries `failed_at` (`FailedAt`)."""
     try:
         found = first_failing_step(prefix, len(steps)) if prefix is not None else None
@@ -609,6 +613,8 @@ def _explained(exc: BaseException, where: str, tip: str, steps: list, prefix: Op
         found = None
     if found is None:
         error = table_failure_error(where, without_counts(exc), tip)
+    elif found[0] is None:
+        error = table_failure_error(where, without_counts(exc), tip.replace(_TIP_STEP, _TIP_NO_STEP), NO_STEP)
     else:
         number, failure = found
         if isinstance(failure, pl.exceptions.PolarsError):
@@ -628,7 +634,7 @@ def explain_table_failure(exc: BaseException, recipe_id: str, recipe: dict, tabl
     """The plain error for a source table (or a bare table a plot reads) whose tier-1 steps failed when the table was computed: the table, the tier and the
     first step that fails, found by running the steps again a prefix at a time. Without a step: the table and the engine's sentence. Only runs after a failure."""
     where = _place_shown(recipe, table_id)
-    tip = f"Correct the step the message names, or the values of the column it reads in the data, in {_in_recipe(recipe, table_id)} of the data analysis recipe '{recipe_id}'."
+    tip = f"{_TIP_STEP}, in {_in_recipe(recipe, table_id)} of the data analysis recipe '{recipe_id}'."
     tip = _advice(tip, locate, table_id, schema)
     try:
         source, engine, steps = ingredient_parts(table_id, schema, recipe, locate, memo)
@@ -646,7 +652,7 @@ def explain_join_failure(exc: BaseException, recipe_id: str, recipe: dict, join_
         if computed_failure(ingredients[ds_id]) is not None:
             return explain_table_failure(exc, recipe_id, recipe, ds_id, all_schemas[ds_id], locate, memo)
     where = _place_shown(recipe, join_id)
-    tip = f"Correct the step the message names, or the values of the column it reads in the data, in {_in_recipe(recipe, join_id)} of the data analysis recipe '{recipe_id}'."
+    tip = f"{_TIP_STEP}, in {_in_recipe(recipe, join_id)} of the data analysis recipe '{recipe_id}'."
     tip = _advice(tip, locate, parts.ingredient_ids[0], all_schemas[parts.ingredient_ids[0]])
     steps = parts.steps
     def prefix(k: int) -> pl.LazyFrame:
@@ -673,7 +679,7 @@ def explain_tier2_failure(exc: BaseException, recipe_id: str, place_id: str, eng
     """The plain error for a named T2 that failed when the table was computed: the place and the first step that fails, run again on the tier 1 of its table a prefix at a
     time. Only runs after a failure."""
     where = _place_shown(raw, place_id, 2)
-    tip = f"Correct the step the message names, or the values of the column it reads in the data, in {_in_recipe(raw, place_id, 2)} of the data analysis recipe '{recipe_id}'."
+    tip = f"{_TIP_STEP}, in {_in_recipe(raw, place_id, 2)} of the data analysis recipe '{recipe_id}'."
     tip = _with_advice(tip, copy_advice)
     return _explained(exc, where, tip, steps, lambda k: engine.wrangler().run(lf_t1, copy.deepcopy(steps[:k])), place_id, 2,
                       lambda lf, step: engine.wrangler().run(lf, [step]))
@@ -684,7 +690,7 @@ def explain_tier3_failure(exc: BaseException, recipe_id: str, place_id: str, run
     that cannot be applied to the columns is told by `tier3_frames`): the place and the first step that fails, run again on the table it reads (`lf_before`) a prefix at a
     time through the same `runner`. Only runs after a failure."""
     where = _place_shown(raw, place_id, 3)
-    tip = f"Correct the step the message names, or the values of the column it reads in the data, in {_in_recipe(raw, place_id, 3)} of the data analysis recipe '{recipe_id}'."
+    tip = f"{_TIP_STEP}, in {_in_recipe(raw, place_id, 3)} of the data analysis recipe '{recipe_id}'."
     tip = _with_advice(tip, copy_advice)
 
     def prefix(k: int) -> pl.LazyFrame:

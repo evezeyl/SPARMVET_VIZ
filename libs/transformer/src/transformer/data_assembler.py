@@ -11,6 +11,7 @@ from typing import Dict, List, Any
 import polars as pl
 from polars.exceptions import PanicException
 from transformer.data_wrangler import step_at_fault
+from utils.build_failure import computed_failure
 from transformer.registry import get_action_function, unknown_action_fix
 from utils.action_names import CAST, JOIN, JOIN_ASOF
 from transformer.join_diagnosis import JoinCheck, explain_validation_error
@@ -182,6 +183,11 @@ class DataAssembler:
         """`step_at_fault`, except for a refused `validate`: a later step that computes the table itself (pivot, sample, describe), or the search for a faulty
         later step, runs the earlier joins, and the refusal is told as the join's (raised here)."""
         refused = explain_validation_error(exc, self.join_checks) if isinstance(exc, pl.exceptions.ComputeError) else None
+        if refused is None and self.join_checks:
+            # step `number` has a fault of its own: a join before it that is also refused (seen only when computed) is told first
+            earlier = computed_failure(frames[number - 1])
+            if isinstance(earlier, pl.exceptions.ComputeError):
+                refused = explain_validation_error(earlier, self.join_checks)
         if refused is None:
             problem, found = step_at_fault(read, frames, steps, number, exc)
             refused = explain_validation_error(Exception(problem), self.join_checks)

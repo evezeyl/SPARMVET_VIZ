@@ -43,21 +43,26 @@ def step_at_fault(read: list, frames: list, steps: list, number: int, exc: BaseE
 
     A table is lazy: a step that names a missing column is often told only by a LATER step that is the first to read the column names. `read` holds the tables
     the steps read (the one they start from, and the right tables of the joins so far), `frames[k]` the table after step k. A table that is read and cannot be
-    computed: the fault is not in these steps and no number is given. Otherwise the step that makes the table fail (`first_failing_step`), else the step that
-    raised. Nothing here runs unless a step failed."""
+    computed: the fault is not in these steps and no number is given. Otherwise the step to correct (`first_failing_step`), and no number when the app cannot be
+    sure which one it is. Nothing here runs unless a step failed."""
     try:
         for table in read:
             broken = computed_failure(table)
             if broken is not None:
                 return f"A table that these steps read cannot be built: {short_engine_text(without_counts(broken))}", None
-        found = first_failing_step(lambda k: frames[k], number - 1)
+        def prefix(k: int) -> pl.LazyFrame:
+            if k == number:
+                raise exc       # the whole list, as far as it was run: it fails with `exc`
+            return frames[k]
+
+        found, error = first_failing_step(prefix, number)
     except (Exception, pl.exceptions.PanicException):   # the search for the step never replaces the failure by another one
         return f"A step failed, and the app could not find which one: {short_engine_text(exc)}", None
     if found is None:
-        return failed_step_words(number, steps[number - 1].get("action"), exc), number
-    number, error = found
+        return f"A step failed, and the app could not find which one: {short_engine_text(without_counts(exc))}", None
+    number = found
     action = steps[number - 1].get("action")
-    if isinstance(error, (pl.exceptions.ColumnNotFoundError, pl.exceptions.SchemaError)) or not isinstance(error, pl.exceptions.PolarsError):
+    if error is exc or isinstance(error, (pl.exceptions.ColumnNotFoundError, pl.exceptions.SchemaError)) or not isinstance(error, pl.exceptions.PolarsError):
         return failed_step_words(number, action, error), number
     logging.getLogger(__name__).info("step %s ('%s') failed: %s", number, action, error)
     return f"step {number} ('{action}') failed: {short_engine_text(without_counts(error))}", number
