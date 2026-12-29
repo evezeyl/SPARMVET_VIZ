@@ -2,7 +2,7 @@
 
 # @deps
 # consumes: app/tests/blueprint_screen_app.py
-# consumed_by: app/tests/test_blueprint_unshown_changes_browser.py
+# consumed_by: app/tests/test_blueprint_unshown_changes_browser.py, app/tests/test_blueprint_field_help_browser.py
 # @end_deps
 """
 import os

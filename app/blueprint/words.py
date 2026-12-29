@@ -4,8 +4,8 @@ One place for the sentences that are new in the step by step way of making a rec
 HOME's own (`app/shared/file_check.py`).
 
 # @deps
-# provides: constant:NAMES_NOT_COMPARED, constant:KIND_NOT_CHOSEN, constant:METADATA_JOIN_LINE, function:kind_not_chosen, constant:FILES_TAKEN, constant:NEXT_JOIN_LINE, constant:KIND_CHOICES, constant:NO_ID_CHOICE, constant:METADATA_NEEDS_ID, function:files_taken, function:created_line, function:preview_title, function:preview_line
-# consumed_by: app/blueprint/screen.py, app/tests/test_blueprint_new_recipe_steps.py
+# provides: constant:NAMES_NOT_COMPARED, constant:KIND_NOT_CHOSEN, constant:METADATA_JOIN_LINE, function:kind_not_chosen, constant:FILES_TAKEN, constant:NEXT_JOIN_LINE, constant:KIND_CHOICES, constant:NO_ID_CHOICE, constant:METADATA_NEEDS_ID, function:files_taken, constants HELP_* and MARK_* (the help "?" and the marked lines, D-1154), function:created_line, function:preview_title, function:preview_line
+# consumed_by: app/blueprint/screen.py, app/blueprint/help_view.py, app/blueprint/field_mark.py, app/tests/test_blueprint_new_recipe_steps.py
 # doc: .claude/design/spaces/BLUEPRINT.md (section 14.2)
 # @end_deps
 """
@@ -146,3 +146,25 @@ TEXT_UNKNOWN_BOX = "What you typed was in a box the app does not know any more. 
 KEPT_BELOW = "What you had typed is kept below."
 KEPT_TITLE = "Typed in a form and not written. Copy what you need."
 KEPT_CLOSE = "Close"
+
+# the help "?" of a step or a layer (D-1154). PROVISIONAL.
+HELP_ON = "Help on {name}"
+HELP_UNKNOWN = "The app does not know {name}, so it has no help for it."
+HELP_NO_DESCRIPTION = "No description is written for it."
+HELP_NOT_OFFERED = "Settings of the engine that are not offered here:"
+HELP_ENGINE = "Help of {function}, as its authors wrote it"
+HELP_NOTHING_WRAPPED = "It has no engine help of its own: it wraps no single function of the engine."
+HELP_ENGINE_EMPTY = "It has no engine help of its own: {function}, which it wraps, has no help text."
+
+# the lines of the field being filled, in the tab "Recipe text" (D-1154). PROVISIONAL.
+MARK_ONE = "line {first} of {name}"
+MARK_MANY = "lines {first} to {last} of {name}"
+MARK_WRITTEN = "Marked: {what}, {lines}."
+MARK_NOT_WRITTEN = "{what} is not written in the recipe yet. Marked: the part it belongs to, {lines}."
+MARK_OTHER_FILE = "The box \"File\" shows another file: choose {name} there to see the lines."
+MARK_TYPED = "The marked lines are those of the recipe as saved: what you typed in the box below is not applied."
+MARK_NOT_POSSIBLE = "The lines cannot be marked: {why}"
+MARK_STEP = "step {number}"
+MARK_NEW_STEP = "The new step"
+MARK_NEW_ENTRY = "The new entry"
+MARK_RECIPE = "The recipe"
