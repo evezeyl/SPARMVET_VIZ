@@ -40,7 +40,8 @@ class View:
 
     async def report(self, value):
         with reactive.isolate():
-            self.selector.set(value)
+            # a new string object each time, as the browser sends it: a reactive value compares by identity, so the same object would hide a write without a guard
+            self.selector.set(value if value is None else "".join([value[:1], value[1:]]))
         await reactive.flush()
 
 
@@ -57,14 +58,14 @@ def run(default, *reports) -> list:
 
 
 @pytest.mark.parametrize("default, reports, seen", [
-    ("A", ["A"], ["A"]),                                  # the selector arrives with the recipe already used: no second run
+    ("recipe_a", ["recipe_a"], ["recipe_a"]),                                  # the selector arrives with the recipe already used: no second run
     (None, [""], [None]),                                 # no recipe named, the selector arrives on the empty choice: no second run
-    ("A", [], ["A"]),                                     # a hidden selector never reports: the deployment's recipe stays
-    ("A", ["B"], ["A", "B"]),                             # the selector arrives with another recipe (the named one is not offered)
-    (None, ["", "A"], [None, "A"]),
-    ("A", ["A", "B", "A"], ["A", "B", "A"]),              # a quick change there and back
-    ("A", ["A", ""], ["A", None]),                        # back to the empty choice
-    ("A", ["B", None], ["A", "B"]),                       # the selector leaves the page: the value stays
+    ("recipe_a", [], ["recipe_a"]),                                     # a hidden selector never reports: the deployment's recipe stays
+    ("recipe_a", ["recipe_b"], ["recipe_a", "recipe_b"]),                             # the selector arrives with another recipe (the named one is not offered)
+    (None, ["", "recipe_a"], [None, "recipe_a"]),
+    ("recipe_a", ["recipe_a", "recipe_b", "recipe_a"], ["recipe_a", "recipe_b", "recipe_a"]),              # a quick change there and back
+    ("recipe_a", ["recipe_a", ""], ["recipe_a", None]),                        # back to the empty choice
+    ("recipe_a", ["recipe_b", None], ["recipe_a", "recipe_b"]),                       # the selector leaves the page: the value stays
 ])
 def test_a_reader_runs_again_only_when_the_recipe_changes(default, reports, seen):
     assert run(default, *reports) == seen

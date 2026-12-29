@@ -38,8 +38,12 @@ new MutationObserver((records) => {
 
 # The draws of the theater itself (`#dynamic_tabs`), also those that hold no control.
 COUNT_TABS = r"""
-window.__tabs = 0;
-new MutationObserver((records) => { if (records.some(r => r.type === 'childList' && r.target.id === 'dynamic_tabs')) window.__tabs += 1; }).observe(document, {childList: true, subtree: true});
+window.__tabs = 0; window.__right = 0;
+new MutationObserver((records) => {
+    const drawn = (id) => records.some(r => r.type === 'childList' && r.target.id === id);
+    if (drawn('dynamic_tabs')) window.__tabs += 1;
+    if (drawn('right_sidebar_content_ui')) window.__right += 1;
+}).observe(document, {childList: true, subtree: true});
 """
 
 
@@ -240,6 +244,7 @@ def test_the_tabs_are_drawn_once_when_the_page_opens(request, browser, fixture, 
         page.wait_for_selector("#data_analysis_recipe_id", state="attached", timeout=240_000)
         _settle(page)
         assert page.evaluate("() => window.__tabs") == 1
+        assert page.evaluate("() => window.__right") <= 1      # closed in Exploration, so not drawn at all today
         expect(page.locator("#data_analysis_recipe_id")).to_have_value(chosen)
     finally:
         context.close()
