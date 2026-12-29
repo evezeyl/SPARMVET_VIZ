@@ -428,7 +428,7 @@ def test_a_problem_of_a_whole_step_is_given_to_its_form_in_the_words_of_the_list
     lines = model.whole_step_problems(sel, "polars_join", 0)
     assert any("[J16]" in line for line in lines)
     listed = [text for text, _, _ in model.alert_lines()]
-    assert all(any(text.endswith(line) for text in listed) for line in lines)
+    assert all(any(line.rstrip(".") in text for text in listed) for line in lines), (lines, listed)      # the list also says the file and line (D-0342)
 
 
 def test_a_problem_shown_at_a_box_is_not_said_twice_and_another_action_has_none(model):
