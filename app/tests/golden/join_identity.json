@@ -833,7 +833,7 @@
        "s2-b67346f7e1b372607f2b2a9fecade435"
       ],
       "s3": [
-       "s3-d0ed7c3a71b045b372c200003251024b"
+       "s3-c390629f2a2ebdb6f64019779eab0b2e"
       ]
      },
      "hits_by_gene_count": {
@@ -1016,7 +1016,7 @@
        "s2-c62faf2ffb74c3e03c17c251985ceef5"
       ],
       "s3": [
-       "s3-88c4e932fd40fd4be150176192d74756"
+       "s3-7dcd7585b3530028254d82fc00ad99d1"
       ]
      },
      "samples_with_era": {
@@ -1309,7 +1309,7 @@
        "s2-c62faf2ffb74c3e03c17c251985ceef5"
       ],
       "s3": [
-       "s3-88c4e932fd40fd4be150176192d74756"
+       "s3-7dcd7585b3530028254d82fc00ad99d1"
       ]
      },
      "virulence_bar": {
@@ -1343,7 +1343,7 @@
        "s2-b67346f7e1b372607f2b2a9fecade435"
       ],
       "s3": [
-       "s3-d0ed7c3a71b045b372c200003251024b"
+       "s3-c390629f2a2ebdb6f64019779eab0b2e"
       ]
      },
      "year_distribution": {
@@ -2048,10 +2048,11 @@
        "category_heading:Categorical",
        "share_of_samples_pct:Float64",
        "sequence_type_label:Categorical",
-       "tile_count_label:String"
+       "tile_count_label:String",
+       "unknown_type_row:Int8"
       ],
       "rows": 216,
-      "sha256": "f1739f3487eea04b584d029b7ec2022d207d39e387301730a490f755166c2680"
+      "sha256": "50da5f983ed6bc826c2eab98f6182bfd3480b7d7842a4982d4443e7556b37b61"
      },
      "virulence_bar": {
       "columns": [
@@ -2073,10 +2074,11 @@
        "samples_with_gene:Float64",
        "share_of_samples_pct:Float64",
        "tile_count_label:String",
-       "gene_axis_text:String"
+       "gene_axis_text:String",
+       "unknown_type_row:Int8"
       ],
       "rows": 216,
-      "sha256": "be661323641f8dc525be2d5e300a14e97b6ae93591bffe67bba75e9896360086"
+      "sha256": "de4a423386fdf91c1c87c2a219ea9528ef312cb390cc7271cc3155a657c0eda2"
      },
      "year_distribution": {
       "columns": [
