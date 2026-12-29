@@ -62,8 +62,20 @@ def test_a_table_after_the_focus_that_reads_a_hidden_one_is_said():
     raw["joins"]["E"] = {"ui_label": "E", "from": ["C", "D"], "tier1": {"steps": []}}
     view = map_view(raw, "T1:U")
     assert "T1:E" in ids(view) and "T1:C" not in ids(view)      # before C is not before or after U
-    assert view.focus.shared_below and any("also reads a hidden table" in line for line in focus_words(view.focus))
-    assert not map_view(raw_recipe(), "T1:U").focus.shared_below
+    assert view.focus.hidden_inputs == ("C",) and "Hidden, but used by a later join: C." in focus_words(view.focus)
+    assert map_view(raw_recipe(), "T1:U").focus.hidden_inputs == ()
+
+
+def test_every_hidden_input_of_a_later_join_is_named():
+    raw = raw_recipe()
+    raw["joins"]["E"] = {"ui_label": "E", "from": ["U", "C", "T"], "tier1": {"steps": []}}
+    words = focus_words(map_view(raw, "T1:D").focus)
+    assert not any("later join" in line for line in words)      # nothing after D
+    assert "Hidden, but used by a later join: T, C." in focus_words(map_view(raw, "T1:U").focus)
+
+
+def test_the_view_knows_which_places_exist_so_that_an_ended_focus_line_can_go():
+    assert "T1:U" in map_view(raw_recipe(), "T1:gone").present and "T1:gone" not in map_view(raw_recipe(), "T1:gone").present
 
 
 def test_a_plot_and_a_named_place_can_be_focused():

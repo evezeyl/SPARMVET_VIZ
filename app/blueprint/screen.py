@@ -86,6 +86,8 @@ def step_fields(m: ScreenModel, sel: Selection, action: str, index: Optional[int
         if control.read == "list":
             out.append(ui.div(LIST_HELP, class_="spv-bp-nodenote"))
         out.extend(problem_box(line) for line in problem_texts(f.problems))
+        if f.slot:
+            out.append(ui.output_ui(f.slot))
     return out
 
 
@@ -1594,8 +1596,9 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         if existing is not None and existing.get("action") != action:
             existing = None
         out = step_fields(m, sel, action, index, box)
-        if action in JOIN_ACTIONS:
-            out.append(ui.output_ui("join_ids"))
+        form, _, controls = m.step_controls(sel, action, index)
+        if action in JOIN_ACTIONS and not any(f.slot == "join_ids" and f.key in controls for f in form.fields):
+            out.append(ui.output_ui("join_ids"))      # a join with no such box: at the end of the form
         out.append(ui.div(ui.input_action_button("step_save", "Save this step" if existing else "Add", class_="spv-bp-btn spv-bp-primary"),
                           ui.input_action_button("step_cancel", "Cancel", class_="spv-bp-btn"), class_="spv-bp-row"))
         return ui.div(*out)

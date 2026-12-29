@@ -280,7 +280,7 @@ A column may be the exponent of a power, alone or with a minus sign in front (th
 
 A join is a step like the others. Choose the table on the map, click **Branch from here**, choose **New join**, give the join an id and the tables it joins. The form of the join step then sets the key columns and how the tables are joined. If the two key columns have different types, the check says so; nothing is cast for you.
 
-Under the boxes of the join step, the form says how many ids of the left table are found in the right one, how many are not, and the reverse. It uses the data files of your draft, with the steps before the join already applied. Missing values are counted apart. It counts for `polars_join` only. It does not choose the key or the kind of join for you.
+Under the key boxes of the join step, the form says how many ids of this table are found in the second one, and the reverse. It uses the data files of your draft, with the steps before the join already applied. Missing values are counted apart. It counts for `polars_join` only, and not for data files of more than 200,000 rows together. It does not choose the key or the kind of join for you.
 
 ---
 

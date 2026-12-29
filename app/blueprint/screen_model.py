@@ -46,17 +46,19 @@ from app.blueprint.form_text import (Control, coerce_param, element_control, for
 from app.blueprint.export_service import Exported, Refused as ExportRefused, export_for_home
 from app.blueprint.form_model import KEYS_WITH_A_PART, FormParts, Part, Row, element_value, problem_line, problem_texts
 from app.blueprint import join_ids
-from app.blueprint.preview_service import Drawn, Place, Preview, PreviewFailed, PreviewService, StepRows
+from app.blueprint.preview_service import (APP_FAULT, COUNT_ROWS_LIMIT, MACHINE_FAULT, Drawn, Place, Preview, PreviewFailed, PreviewService, StepRows,
+                                           marker_columns)
 from app.blueprint.scaffold import KIND_ADDITIONAL, KIND_DATA, KIND_METADATA, ScaffoldRefused, TableChoice, table_schema
 from app.blueprint.settings import BlueprintSettings
 from app.shared.file_check import name_refusal
 from app.shared.catalogues import checker_catalogs
 from app.shared.engines import PlotEngines
+from app.shared.failure_kind import MACHINE, RECIPE
 from blueprint_arch.draft_session import DATA_DIR, DraftSession
 from app.shared.build import schemas_of
 from utils import action_names, join_keys, recipe_branch, recipe_tiers
 from utils.entity_words import entity_words
-from utils.recipe_graph import build_graph, source_tables_of_table
+from utils.recipe_graph import build_graph
 from utils.column_notes import column_notes
 from utils.fix_text import with_fix
 from utils.id_completion import added_line_words, declared_id_columns
@@ -271,6 +273,7 @@ class ScreenModel(FormParts):
         self.reader = DraftTableReader(session.recipe_file, session.data_folders)
         self.catalogs = checker_catalogs()
         self._cache: Dict[str, tuple] = {}
+        self._join_counts: Dict[tuple, join_ids.KeyCounts] = {}      # the last counts of matching ids, by what they were counted over
         self._run: Optional[tuple] = None         # (stamp, the report of the complete run): only when the maker asked ("See why", Export for HOME)
 
     # -- reading the draft ---------------------------------------------------------------------------------------------------------------------------------
@@ -789,8 +792,21 @@ class ScreenModel(FormParts):
         at = count if index is None or index > count else index
         try:
             return self._count_ids(sel, at, step, right_id, left_keys, right_keys, raw)
+        except join_ids.ENGINE_ERROR:       # a value that fails only when all rows are computed; no engine text here, the Table tab explains it
+            return ["Not counted: a table cannot be built from the example data. Its Table tab says why."]
         except Exception as error:  # noqa: BLE001 - the count is information: whatever stops it is said, the form stays
-            return [f"Not counted: {' '.join(str(error).split()) or type(error).__name__}"]
+            return [f"Not counted: the count could not be made ({type(error).__name__}). {APP_FAULT}"]
+
+    @staticmethod
+    def _not_built(subject: str, failed: PreviewFailed) -> str:
+        """Why no count: `subject` cannot be built, with the failing step, in the app's words (the engine's sentence is on the Table tab)."""
+        if failed.kind == MACHINE:
+            return f"Not counted: {MACHINE_FAULT}"
+        if failed.kind != RECIPE:
+            return f"Not counted: {subject} could not be made. {APP_FAULT}"
+        at = failed.failed_at
+        step = f": step {at.step} of tier {at.tier} of {at.name} fails" if at is not None and at.step else ""
+        return f"Not counted: {subject} cannot be built{step}. Its Table tab says why."
 
     def _count_ids(self, sel: Selection, at: int, step: Mapping[str, Any], right_id: str, left_keys: list, right_keys: list, raw: dict) -> List[str]:
         schemas = schemas_of(raw)
@@ -803,34 +819,59 @@ class ScreenModel(FormParts):
             left_place = Place(first, 1, None)            # before the first step of a join there is only its first table
         else:
             left_place = Place(sel.ident, int(sel.tier[-1]), at)
-        left = self.preview_service.frame(left_place)
-        if isinstance(left, PreviewFailed):
-            return [f"Not counted: the table before this step cannot be built: {' '.join(left.text.split())}"]
-        right = self.preview_service.frame(Place(right_id, 1, None))
-        if isinstance(right, PreviewFailed):
-            return [f"Not counted: {right_id} cannot be built: {' '.join(right.text.split())}"]
-        problem = join_ids.key_problem(left, right, left_keys, right_keys, right_id)
-        if problem:
-            return [problem]
+        equal = bool(step.get("nulls_equal"))
+        entity_ids = {column for schema in schemas.values() for column in declared_id_columns(schema)}
+        is_entity_key = len(left_keys) == 1 and left_keys[0] in entity_ids and right_keys[0] in entity_ids
+
+        def said(counts: join_ids.KeyCounts) -> List[str]:
+            return join_ids.count_lines(counts, left_keys, right_id, entity_words(raw), is_entity_key, nulls_equal=equal)
+
+        keys = self.preview_service.count_keys_of(left_place, right_id)
+        chosen = None if keys is None else (keys, sel.key, at, right_id, tuple(left_keys), tuple(right_keys), equal)
+        if chosen in self._join_counts:
+            return said(self._join_counts[chosen])
         # the tables the left one is made of so far: its first table and those joined before this step
         own = list(recipe_tiers.step_list(joins[owner] if owner in joins else schemas[owner], "tier1"))
         if sel.holder in ("schema", "join"):
             own = own[:at]
         else:
             own += self.steps(sel)[:at]
-        joined = [first, *(s.get("right_ingredient") for s in own if isinstance(s, dict) and isinstance(s.get("right_ingredient"), str))]
-        graph = build_graph(raw)
-        suffixes = {"", "_right", *(str(s["suffix"]) for s in own if isinstance(s, dict) and s.get("suffix"))}
 
-        def markers(ids: list) -> list:
-            tables = [t for i in ids for t in source_tables_of_table(graph, i)]
-            return [m + suffix for m in self.preview_service.added_markers(tables) for suffix in suffixes]
+        def joined_in(ids: list, seen: frozenset = frozenset()) -> list:
+            """The source tables in the tables `ids`, a table once for each time it is joined in."""
+            found: list = []
+            for ident in ids:
+                if ident in joins and ident not in seen:
+                    held = [s.get("right_ingredient") for s in recipe_tiers.step_list(joins[ident], "tier1") if isinstance(s, dict)]
+                    found += joined_in([*recipe_tiers.join_from(joins[ident])[:1], *(h for h in held if isinstance(h, str))], seen | {ident})
+                elif ident in schemas:
+                    found.append(ident)
+            return found
 
-        entity_ids = {column for schema in schemas.values() for column in declared_id_columns(schema)}
-        is_entity_key = len(left_keys) == 1 and left_keys[0] in entity_ids and right_keys[0] in entity_ids
-        equal = bool(step.get("nulls_equal"))
-        counts = join_ids.count_keys(left, right, left_keys, right_keys, nulls_equal=equal, left_markers=markers(joined), right_markers=markers([right_id]))
-        return join_ids.count_lines(counts, left_keys, right_id, entity_words(raw), is_entity_key, nulls_equal=equal)
+        brought = [s["right_ingredient"] for s in own if isinstance(s, dict) and isinstance(s.get("right_ingredient"), str)]
+        left_joined = joined_in([first, *brought]) if first else []
+        right_joined = joined_in([right_id])
+        rows = self.preview_service.data_rows(left_joined + right_joined)
+        if rows > COUNT_ROWS_LIMIT:
+            return [join_ids.too_large_line(rows, COUNT_ROWS_LIMIT)]
+        left = self.preview_service.frame(left_place)
+        if isinstance(left, PreviewFailed):
+            return [self._not_built("the table before this step", left)]
+        right = self.preview_service.frame(Place(right_id, 1, None))
+        if isinstance(right, PreviewFailed):
+            return [self._not_built(right_id, right)]
+        problem = join_ids.key_problem(left, right, left_keys, right_keys, right_id)
+        if problem:
+            return [problem]
+        markers = self.preview_service.added_markers(left_joined + right_joined)
+        _, left_markers = marker_columns(left.collect_schema(), left_joined, markers, own)
+        _, right_markers = marker_columns(right.collect_schema(), right_joined, markers, recipe_tiers.step_list(joins[right_id] if right_id in joins else schemas[right_id], "tier1"))
+        counts = join_ids.count_keys(left, right, left_keys, right_keys, nulls_equal=equal, left_markers=left_markers, right_markers=right_markers)
+        if chosen is not None:
+            while len(self._join_counts) >= 20:
+                del self._join_counts[next(iter(self._join_counts))]
+            self._join_counts[chosen] = counts
+        return said(counts)
 
     def _tier_edit_for_new(self, sel: Selection, step: dict, index: Optional[int]):
         raw = self.raw()

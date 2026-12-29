@@ -51,14 +51,14 @@ BRANCH_LABELS = {"new_t2": "New named T2", "new_t3": "New named T3", "new_plot":
 @dataclass(frozen=True)
 class Focus:
     """The map reduced to one table or plot (D-1788): `target` its id in the graph (`T1:x`, `T2:x`, `T3:x`, `P:x`), `kept` the ids that are before or after it (itself included),
-    `tables`, `places` (named T2 and T3) and `plots` hidden, `shared_below` True when a table or plot kept after it also reads a hidden one."""
+    `tables`, `places` (named T2 and T3) and `plots` hidden, `hidden_inputs` the names of the hidden tables that a table kept after it also reads (a later join)."""
     target: str
     name: str
     kept: frozenset
     tables: int
     places: int
     plots: int
-    shared_below: bool
+    hidden_inputs: tuple
 
 
 @dataclass(frozen=True)
@@ -69,6 +69,14 @@ class MapView:
     problem: str = ""
     focus: Optional[Focus] = None
     gone: bool = False
+    present: frozenset = frozenset()      # the ids of the graph
+
+
+def _name_of(graph: Any, node_id: str) -> str:
+    """The name a line of the map's words uses for a node: the recipe's name of a named place, else the id."""
+    node = graph.node(node_id)
+    entry = graph.place_entry(node_id) if node.kind in recipe_tiers.NAMED_KINDS else None
+    return str((entry or {}).get("ui_label") or "").strip() or node.name
 
 
 def _without_loops(raw: dict) -> dict:
@@ -105,11 +113,9 @@ def _focus_of(graph: Any, lineage: Any, target: str) -> Focus:
     hidden = [i for i in drawn if i not in kept]
     kinds = [graph.node(i).kind for i in hidden]
     below = [i for i in graph.lineage_forward(target) if i in drawn]
-    shared = any(p in hidden for i in below for p in graph.parents(i))
-    node = graph.node(target)
-    entry = graph.place_entry(target) if node.kind in recipe_tiers.NAMED_KINDS else None
-    name = str((entry or {}).get("ui_label") or "").strip() or node.name
-    return Focus(target, name, kept, kinds.count("T1"), sum(1 for k in kinds if k in recipe_tiers.NAMED_KINDS), kinds.count("P"), shared)
+    needed = {p for i in below for p in graph.parents(i)}
+    inputs = tuple(_name_of(graph, i) for i in hidden if i in needed)
+    return Focus(target, _name_of(graph, target), kept, kinds.count("T1"), sum(1 for k in kinds if k in recipe_tiers.NAMED_KINDS), kinds.count("P"), inputs)
 
 
 def focus_target(model: Any, key: str) -> Optional[str]:
@@ -133,8 +139,8 @@ def focus_words(focus: Focus) -> List[str]:
     if focus.plots:
         hidden.append(count(focus.plots, "plot"))
     lines.append(f"Hidden on the map: {', '.join(hidden)}." if focus.tables or focus.places or focus.plots else "Nothing is hidden.")
-    if focus.shared_below:
-        lines.append("A table or plot after it also reads a hidden table: that line is not drawn.")
+    if focus.hidden_inputs:
+        lines.append(f"Hidden, but used by a later join: {', '.join(focus.hidden_inputs)}.")
     if focus.target == f"T1:{recipe_tiers.METADATA_SCHEMA}":
         lines.append("The metadata is not drawn on the map: what is shown is built from it.")
     return lines
@@ -168,9 +174,10 @@ def map_view(raw: Any, focus: Optional[str] = None) -> MapView:
     except (KeyError, TypeError, ValueError) as error:
         return MapView(None, f"The map cannot be drawn: {error}")
     gone = bool(focus) and not graph.has_node(focus)
+    present = frozenset(graph.nodes())
     if shown is None:
-        return MapView(None, EMPTY_WORDS, gone=gone)
-    return MapView(shown, focus=held, gone=gone)
+        return MapView(None, EMPTY_WORDS, gone=gone, present=present)
+    return MapView(shown, focus=held, gone=gone, present=present)
 
 
 def _graph_ids(model: Any) -> Dict[str, str]:
@@ -276,6 +283,13 @@ def _safe_json(data: Any) -> str:
     return json.dumps(data, separators=(",", ":")).replace("<", "\\u003c")
 
 
+def _keep_keyboard(wanted: str, fallback: str) -> str:
+    """Script of a button that the next drawing removes: when the pressed button is gone and the keyboard focus was lost with it, the focus goes to `wanted` (else `fallback`)."""
+    return ("(function(b,w,f){var n=0,t=setInterval(function(){if(++n>1200){clearInterval(t);return;}if(b.isConnected)return;clearInterval(t);"
+            "setTimeout(function(){var a=document.activeElement;if(a&&a!==document.body)return;var e=document.querySelector(w)||document.querySelector(f);if(e)e.focus();},300);},50);})"
+            f"(this,{json.dumps(wanted)},{json.dumps(fallback)});")
+
+
 def map_ui():
     """The foldable map of the left panel: the map and, under it, the menu of the selected node."""
     return ui.tags.details(ui.tags.summary("Map of the data", class_="spv-bp-h"), ui.output_ui("map_focus"), ui.output_ui("map_view_ui"), ui.output_ui("map_menu"), open="open", class_="spv-bp-map")
@@ -289,7 +303,7 @@ def map_server(input, output, session, *, model, rev, selected, pick: Callable[[
     map_problem: reactive.Value[str] = reactive.Value(EMPTY_WORDS)
     focused: reactive.Value[Optional[str]] = reactive.Value(None)       # the graph id the map is reduced to (a view only: nothing of the recipe, not part of undo)
     focus_shown: reactive.Value[Optional[Focus]] = reactive.Value(None)
-    focus_ended: reactive.Value[str] = reactive.Value("")
+    focus_ended: reactive.Value[tuple] = reactive.Value(("", ""))     # (the place the focus ended on, the line that says so); the line goes when the place is back
     opened: Dict[str, Any] = {"model": None}
 
     def ns(name: str) -> str:
@@ -313,13 +327,15 @@ def map_server(input, output, session, *, model, rev, selected, pick: Callable[[
                 opened["model"] = m
                 target = None
                 focused.set(None)
-                focus_ended.set("")
+                focus_ended.set(("", ""))
         view = map_view(m.raw() if m is not None else None, target)
         text = _safe_json(view.payload) if view.payload is not None else ""
         with reactive.isolate():
             if view.gone:
                 focused.set(None)
-                focus_ended.set(f"The focus ended: {target.partition(':')[2]} is not in the recipe any more (deleted or renamed). The whole map is shown.")
+                focus_ended.set((target, f"The focus ended: {target.partition(':')[2]} is not in the recipe any more (deleted or renamed). The whole map is shown."))
+            elif focus_ended.get()[0] in view.present:      # an Undo brought it back
+                focus_ended.set(("", ""))
             focus_shown.set(view.focus)
             if map_json.get() != text:
                 map_json.set(text)
@@ -330,7 +346,7 @@ def map_server(input, output, session, *, model, rev, selected, pick: Callable[[
     def map_focus():
         held = focus_shown.get()
         if held is None:
-            ended = focus_ended.get()
+            ended = focus_ended.get()[1]
             return ui.div(ended, class_="spv-bp-note", role="status") if ended else ui.div()
         rev.get()
         key = selected.get()
@@ -344,7 +360,8 @@ def map_server(input, output, session, *, model, rev, selected, pick: Callable[[
             if chosen and chosen not in held.kept:
                 lines.append("The part chosen in the list is hidden on the map.")
         return ui.div(*[ui.div(line) for line in lines],
-                      ui.tags.button("Show all", type="button", class_="spv-bp-btn", **{"data-menu": "show-all"}, onclick=_click(ns("map_focus_all"), 1)),
+                      ui.tags.button("Show all", type="button", class_="spv-bp-btn", **{"data-menu": "show-all"},
+                                     onclick=_click(ns("map_focus_all"), 1) + _keep_keyboard("[data-menu='focus']", ".spv-bp-map > summary")),
                       class_="spv-bp-note spv-bp-focus", role="status")
 
     @reactive.effect
@@ -353,13 +370,13 @@ def map_server(input, output, session, *, model, rev, selected, pick: Callable[[
         m = model.get()
         target = focus_target(m, str(input.map_focus_on())) if m is not None else None
         if target:
-            focus_ended.set("")
+            focus_ended.set(("", ""))
             focused.set(target)
 
     @reactive.effect
     @reactive.event(input.map_focus_all)
     def _focus_all():
-        focus_ended.set("")
+        focus_ended.set(("", ""))
         focused.set(None)
 
     @render.ui
@@ -428,7 +445,7 @@ def map_server(input, output, session, *, model, rev, selected, pick: Callable[[
             buttons.append(ui.tags.button("Delete this place", type="button", class_="spv-bp-btn", **{"data-menu": "delete"}, onclick=_click(ns("map_place"), "delete")))
         target = focus_target(m, key)
         if target and target != focused.get():
-            buttons.append(ui.tags.button("Focus the map on this", type="button", class_="spv-bp-btn", **{"data-menu": "focus"}, onclick=_click(ns("map_focus_on"), key)))
+            buttons.append(ui.tags.button("Focus the map on this", type="button", class_="spv-bp-btn", **{"data-menu": "focus"}, onclick=_click(ns("map_focus_on"), key) + _keep_keyboard(".spv-bp-focus [data-menu='show-all']", ".spv-bp-map > summary")))
         buttons.append(ui.tags.button("Show in the recipe text", type="button", class_="spv-bp-btn", **{"data-menu": "text"}, onclick=_click(ns("map_text"), key)))
         parts.append(ui.div(*buttons, class_="spv-bp-row"))
         return ui.div(*parts, class_="spv-bp-mapmenu")

@@ -230,7 +230,7 @@ _KIND_WORDS = {      # (one, several)
 
 def column_headings(nodes: Sequence[LineageNode], pos: Dict[str, Tuple[int, int]]) -> List[Dict[str, Any]]:
     """One heading for each column (each x of `pos`), left to right: `{"x", "text", "short", "title"}` (`short` is used when the columns are drawn close together). A level is not a tier (see the module text), so the text is "Original tables" only for a column that
-    holds nothing but the tier 1 of original tables (or result tables made from them), else "Level N" (N = the number of the column, 0 at the left); `title` lists what the column holds,
+    holds nothing but the tier 1 of original tables (those that nothing reads included), else "Level N" (N = the number of the column, 0 at the left); `title` lists what the column holds,
     with the number of each kind, so the heading is true for any recipe. PROVISIONAL words."""
     by = {n.id: n for n in nodes}
     columns: Dict[int, List[LineageNode]] = {}
@@ -241,7 +241,7 @@ def column_headings(nodes: Sequence[LineageNode], pos: Dict[str, Tuple[int, int]
         held: Dict[Tuple[str, str], int] = {}
         for n in columns[x]:
             held[(n.kind, n.table_kind)] = held.get((n.kind, n.table_kind), 0) + 1
-        only_original_t1 = all(n.kind in ("T1", "result") and n.table_kind == "original" for n in columns[x])
+        only_original_t1 = all(n.tier == 1 and n.kind in ("T1", "result") and n.table_kind == "original" for n in columns[x])      # a `result` is also a T2 or T3 that nothing reads
         only_sources = all(n.kind == "source" for n in columns[x])
         text, short = (("As received", "Recv.") if only_sources else ("App start (T1)", "T1") if only_original_t1 else (f"Level {level}", f"L{level}"))      # D-1281, D-1282
         title = HEAD_HOVER.get(text, "") + (" " if text in HEAD_HOVER else "") + "Holds: " + ", ".join(f"{count} {_KIND_WORDS[kind][0 if count == 1 else 1]}" for kind, count in sorted(held.items())) + ". A level is one arrow further from the original tables; it is not a tier (T1, T2, T3)."

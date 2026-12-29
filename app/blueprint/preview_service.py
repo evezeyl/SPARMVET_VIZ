@@ -34,8 +34,8 @@ about 45 ms, and the store is the one HOME uses; `.claude/design/spaces/BLUEPRIN
 Consumed by: app/tests/test_blueprint_preview_service.py, app/tests/debug_preview_cost.py (the screen, slice S18, is next). If deleted: BLUEPRINT has no preview.
 
 # @deps
-# provides: method:PreviewService.opening, class:PreviewService, class:Place, class:Preview, class:PreviewFailed, class:StepRows, class:Drawn, class:NotDrawn, constant:HEAD_ROWS
-# consumes: app/shared/opening_build.py (run_opening, OpeningResult), app/shared/build.py (draw_plot_proof, ingredient_parts, join_parts, tier2_parts, tier3_parts, tier3_frames, schemas_of, store_table, tier1_path_for, tier2_path_for, tier3_path_for, TIER1_KEY_META, TIER2_KEY_META, TIER3_KEY_META, explain_table_failure, explain_join_failure, explain_tier2_failure, explain_tier3_failure, draw_plot, FailedAt), app/shared/engines.py (PlotEngines), app/shared/plot_rows_line.py (plot_lines, place_origins), app/shared/plan_composer.py (compose_plan_book), libs/utils/src/utils/recipe_graph.py (build_graph), app/shared/failure_kind.py (failure_kind), app/blueprint/draft_reader.py (DraftTableReader: the files of the draft and the no-file words), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe, data_analysis_recipe_keys, dataset_file_hashes, place_key_of), libs/transformer/src/transformer/anchor.py (read_anchor_if_key), libs/blueprint_arch/src/blueprint_arch/draft_session.py (DraftSession, PREVIEW_DIR), libs/utils/src/utils/id_completion.py (participants), libs/utils/src/utils/action_names.py (TIER1_ONLY)
+# provides: method:PreviewService.opening, class:PreviewService, class:Place, class:Preview, class:PreviewFailed, class:StepRows, class:Drawn, class:NotDrawn, constant:HEAD_ROWS, constant:COUNT_ROWS_LIMIT, function:marker_columns
+# consumes: app/shared/opening_build.py (run_opening, OpeningResult), app/shared/build.py (draw_plot_proof, ingredient_parts, join_parts, tier2_parts, tier3_parts, tier3_frames, schemas_of, store_table, tier1_path_for, tier2_path_for, tier3_path_for, TIER1_KEY_META, TIER2_KEY_META, TIER3_KEY_META, explain_table_failure, explain_join_failure, explain_tier2_failure, explain_tier3_failure, draw_plot, FailedAt), app/shared/engines.py (PlotEngines), app/shared/plot_rows_line.py (plot_lines, place_origins), app/shared/plan_composer.py (compose_plan_book), libs/utils/src/utils/recipe_graph.py (build_graph), app/shared/failure_kind.py (failure_kind), app/blueprint/draft_reader.py (DraftTableReader: the files of the draft and the no-file words), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe, data_analysis_recipe_keys, dataset_file_hashes, place_key_of), libs/transformer/src/transformer/anchor.py (read_anchor_if_key), libs/blueprint_arch/src/blueprint_arch/draft_session.py (DraftSession, PREVIEW_DIR), libs/utils/src/utils/id_completion.py (participants), libs/ingestion/src/ingestion/ingestor.py (file_kind, parquet_lines), libs/utils/src/utils/action_names.py (TIER1_ONLY)
 # consumed_by: app/tests/test_blueprint_preview_service.py, app/tests/debug_preview_cost.py
 # doc: .claude/design/spaces/BLUEPRINT.md (section 4, slice S13), .claude/knowledge/decision_ledger.md (D-1137, D-1144, D-0009, D-0068, D-0176, D-0968), .claude/rules/rules_data_engine.md
 # @end_deps
@@ -62,6 +62,7 @@ from app.shared.opening_build import OpeningResult, run_opening
 from app.shared.plan_composer import compose_plan_book
 from app.shared.plot_rows_line import place_origins, plot_lines
 from blueprint_arch.draft_session import PREVIEW_DIR, DraftSession
+from ingestion.ingestor import file_kind, parquet_lines
 from transformer.anchor import read_anchor_if_key
 from utils.links import is_any_link
 from utils.recipe_graph import RecipeGraphError, build_graph
@@ -73,6 +74,9 @@ from utils.table_keys import DataAnalysisRecipeKeys, LoadedDataAnalysisRecipe, d
 
 # How many rows of a table the preview shows (design section 4: "the first 100 rows", PROPOSAL there). PROVISIONAL.
 HEAD_ROWS = 100
+# Above this many rows in the data files of the tables of a join step the matching ids are not counted: the tables are read and built again for the count, on the screen's only
+# loop (measured: 23 s at 1 million rows in each of two tables). PROVISIONAL.
+COUNT_ROWS_LIMIT = 200_000
 
 APP_FAULT = "This is a fault of the app, not of your recipe: report it."     # D-0068 (PROVISIONAL words)
 MACHINE_FAULT = "The computer could not do it (no space, no memory or no right to write in the session's folder); nothing in the recipe is wrong."
@@ -190,15 +194,13 @@ class _Tier:
             raise self.explain(exc) from exc
 
 
-def _added_lines(lf: pl.LazyFrame, joined: list, markers: dict, steps: list) -> tuple:
-    """(whether a line that the completion of the ids added can be in the table `lf`, the expression that counts the lines holding one, or None when that number
-    cannot be told). `joined`: the tables in the join at this step, a table once for each time it is in it; `markers`: {table with added lines: its marker column};
-    `steps`: the steps run so far (a join step may name the suffix of the columns that are in both tables). Only a marker column that is still true or false is
-    counted: a step may have changed its type, renamed it or dropped it."""
+def marker_columns(schema: Any, joined: list, markers: dict, steps: list) -> tuple:
+    """(whether a line that the completion of the ids added can be in the table, the columns that say which line, or None when they cannot all be told). `schema`: of the table;
+    `joined`: the tables in it at this step, a table once for each time it is in it; `markers`: {table with added lines: its marker column}; `steps`: the steps run so far (a join
+    step may name the suffix of the columns that are in both tables). Only a marker column that is still true or false counts: a step may have changed its type, renamed it or dropped it."""
     held = [table for table in markers if table in joined]
     if not held:
-        return False, None
-    schema = lf.collect_schema()
+        return False, []
     suffixes = {"", "_right", *(str(s["suffix"]) for s in steps if isinstance(s, dict) and s.get("suffix"))}
     columns = []
     for table in held:
@@ -206,6 +208,15 @@ def _added_lines(lf: pl.LazyFrame, joined: list, markers: dict, steps: list) -> 
         if len(found) != joined.count(table):
             return True, None
         columns += found
+    return True, columns
+
+
+def _added_lines(lf: pl.LazyFrame, joined: list, markers: dict, steps: list) -> tuple:
+    """(whether a line that the completion of the ids added can be in the table `lf`, the expression that counts the lines holding one, or None when that number
+    cannot be told). The arguments: `marker_columns`."""
+    held, columns = marker_columns(lf.collect_schema(), joined, markers, steps)
+    if not held or columns is None:
+        return held, None
     return True, pl.any_horizontal([pl.col(c).fill_null(False) for c in columns]).sum()
 
 
@@ -506,18 +517,48 @@ class PreviewService:
             except Exception as exc:        # noqa: BLE001 - as `preview`
                 return self._failed(place, exc)
 
-    def added_markers(self, tables: list) -> list:
-        """The yes/no columns of those of `tables` to which the completion of the ids added lines (the tables as read)."""
+    def added_markers(self, tables: list) -> dict:
+        """{table: marker column} of those of `tables` to which the completion of the ids added lines (the tables as read)."""
         with self.reader.look():
             loaded, _keys = self._state()
-            raw, found = loaded.raw, []
+            raw, found = loaded.raw, {}
             schemas = schemas_of(raw)
             for part in participants(raw):
                 if part.table in tables:
                     source, _engine, _steps = ingredient_parts(part.table, schemas[part.table], raw, self.reader.locate, self.reader.memo)
                     if source.select(pl.col(part.marker).sum()).collect().item():
-                        found.append(part.marker)
+                        found[part.table] = part.marker
             return found
+
+    def data_rows(self, tables: list) -> int:
+        """The rows of the data files of `tables` (each file table once), without reading them as tables: the lines of a text file less its header, the row count a
+        Parquet file holds. A quoted value over two lines counts as two. A table with no usable file counts nothing (the build says it)."""
+        with self.reader.look():
+            entries, total = self.reader.entries(), 0
+            for table in set(tables):
+                entry = entries.get(table)
+                if entry is None or not entry.usable:
+                    continue
+                path = Path(entry.path)
+                if file_kind(path) == "parquet":
+                    total += parquet_lines(path) or 0
+                    continue
+                lines, last = 0, b"\n"
+                with path.open("rb") as handle:
+                    while block := handle.read(1 << 20):
+                        lines, last = lines + block.count(b"\n"), block[-1:]
+                total += max(0, lines + (last != b"\n") - 1)
+            return total
+
+    def count_keys_of(self, place: Place, other: str) -> Optional[tuple]:
+        """The keys of the table at `place` and of the table `other` (recipe and data, as for the stored tables), so that a count over the two is made again only when one
+        of them changed; None when a key cannot be told (a file missing, a draft that does not load)."""
+        try:
+            with self.reader.look():
+                _loaded, keys = self._compute()
+                return (keys.tier1_key_of(place.name) if place.tier == 1 else keys.place_key_of(place.name)), keys.tier1_key_of(other)
+        except Exception:       # noqa: BLE001 - no key: count again and let the count say what is wrong
+            return None
 
     def step_rows(self, place: Place) -> StepRows:
         """The rows after each step of the tier of `place` (step 0: before the first), up to the first step that fails."""
