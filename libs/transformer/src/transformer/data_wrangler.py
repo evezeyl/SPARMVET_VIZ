@@ -43,7 +43,7 @@ def step_at_fault(read: list, frames: list, steps: list, number: int, exc: BaseE
 
     A table is lazy: a step that names a missing column is often told only by a LATER step that is the first to read the column names. `read` holds the tables
     the steps read (the one they start from, and the right tables of the joins so far), `frames[k]` the table after step k. A table that is read and cannot be
-    computed: the fault is not in these steps and no number is given. Otherwise the first step whose table fails (`first_failing_step`), else the step that
+    computed: the fault is not in these steps and no number is given. Otherwise the step that makes the table fail (`first_failing_step`), else the step that
     raised. Nothing here runs unless a step failed."""
     try:
         for table in read:

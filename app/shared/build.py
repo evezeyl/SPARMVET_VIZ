@@ -600,7 +600,7 @@ def date_from_text_refusals(recipe_id: str, recipe: dict, tables: dict) -> list:
 
 def _explained(exc: BaseException, where: str, tip: str, steps: list, prefix: Optional[Callable[[int], Any]], name: str, tier: int,
                apply: Optional[Callable[[Any, Any], Any]] = None) -> Exception:
-    """The plain error: the first step whose prefix fails (`first_failing_step`, a prefix of the steps at a time) named with `where`; without one (no prefix to
+    """The plain error: the step that makes the table fail (`first_failing_step`, a prefix of the steps at a time) named with `where`; without one (no prefix to
     run, or the search itself failed) the place and the engine's sentence. A count of failing values is that of the whole column: the failing step is run again with
     `apply(table, step)` on the whole table before it, and where that cannot be done the sentence gives no number. The error carries `failed_at` (`FailedAt`)."""
     try:

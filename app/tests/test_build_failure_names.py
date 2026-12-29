@@ -11,10 +11,11 @@ What is proved, on a staged recipe built in the test (a table T, a join C that r
 - the same cast written in the join: the error names the join;
 - a tier-3 step: the plot, the step; and nothing is stored for a table that failed (no file, no key that could be served);
 - the engine's plan ("Resolved plan") is left out of every message; a build that works is not run twice (the prefixes are tried only after a failure);
-- `first_failing_step` finds the first step by halving: with N steps it builds a few prefixes, not N.
+- `first_failing_step` names the step after the longest start that computes, also when a shorter start fails and a later step drops the column of that failure.
 
 Mutation index (each seen failing): MUTATION F1 the orchestrator re-raises the bare engine error (no explanation) -> the first four tests fail;
 MUTATION F2 `first_failing_step` returns the last step -> the step numbers fail.
+MUTATION F3 `first_failing_step` searches by halving -> the dropped-column tests fail.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_build_failure_names.py -q
 """
@@ -28,7 +29,7 @@ from utils.build_failure import first_failing_step, short_engine_text
 from utils.table_keys import clear_data_analysis_recipe_cache
 from app.tests.listed_data import list_data
 from app.modules.orchestrator import DataOrchestrator
-from utils.errors import TransformationError
+from utils.errors import IngestionError, TransformationError
 
 DATA = "sample_id\tgroup\tscore\ns1\tA\t1\ns2\tA\t2\ns3\tB\t3\ns4\tB\t4\ns5\tB\tabc\n"   # the last score is not a number
 CAST_SCORE = {"action": "polars_cast", "columns": ["score"], "dtype": "Float64"}
@@ -160,7 +161,7 @@ def test_a_recipe_that_works_is_not_explained_or_run_twice(tmp_path, monkeypatch
     assert calls == [], "the steps are tried again only after a failure"
 
 
-def test_first_failing_step_finds_the_first_step_by_halving():
+def test_first_failing_step_tries_from_the_longest_start_down():
     built = []
 
     def prefix(k):
@@ -169,9 +170,26 @@ def test_first_failing_step_finds_the_first_step_by_halving():
 
     found = first_failing_step(prefix, 12)
     assert found is not None and found[0] == 7
-    assert len(built) <= 6, f"halving, not one build per step: {built}"
+    assert built == [12, 11, 10, 9, 8, 7, 6]
     assert first_failing_step(lambda k: pl.LazyFrame({"x": [1]}), 5) is None, "no step fails: no answer"
     assert first_failing_step(lambda k: pl.LazyFrame({"x": [1]}), 0) is None, "no steps: no answer"
+
+
+# a cast that fails only when computed, a later step that drops its column (the cast is then never computed), and a step that really fails
+DROP_SCORE = {"action": "polars_drop", "columns": ["score"]}
+
+
+@pytest.mark.parametrize("steps, number", [
+    ([CAST_SCORE, KEEP_ALL, DROP_SCORE, DROP_NOPE, KEEP_ALL], 4),
+    ([CAST_SCORE, DROP_SCORE, KEEP_ALL, DROP_NOPE], 4),
+    ([CAST_SCORE, KEEP_ALL, KEEP_ALL], 1),
+    ([KEEP_ALL, CAST_SCORE], 2),
+], ids=["dropped column, then a fault, then a step", "the fault is the last step", "the column stays", "the fault is the cast"])
+def test_the_step_number_when_a_later_step_drops_the_failing_column(tmp_path, steps, number):
+    world = World(tmp_path, t1=steps)
+    with pytest.raises((IngestionError, TransformationError)) as error:
+        world.tier1()
+    assert f"step {number} (" in str(error.value), str(error.value)
 
 
 def test_the_engine_sentence_loses_its_plan_and_stays_short():

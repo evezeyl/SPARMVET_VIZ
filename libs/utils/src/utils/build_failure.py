@@ -11,8 +11,8 @@ A build that failed, said in plain words: which table, which tier, which step (o
 
 Polars raises its own error when a stored table is computed (a column that is not there, a value that does not fit a cast). That
 error names the column and the values but neither the table nor the step, and it carries the plan of the whole query. The app knows
-the table, the tier and the steps; so after such a failure it runs the steps again, a prefix at a time, to find the first step that
-fails, and says it. This runs only after a failure: a build that works is not run twice.
+the table, the tier and the steps; so after such a failure it runs the steps again, a prefix at a time, to find the step that
+makes the table fail, and says it. This runs only after a failure: a build that works is not run twice.
 
 No Shiny and no other library of the repository (BP-S3, D-1136: moved from app/modules/build_failure.py; the part that needs the checkers' error types, `failure_kind`, is in `app/shared/failure_kind.py`, BP-S7, D-1137). Pure functions; the orchestrator gives them the way to build a prefix of the steps.
 """
@@ -80,11 +80,12 @@ def computed_failure(lf: pl.LazyFrame) -> Optional[BaseException]:
 
 
 def first_failing_step(build_prefix: Callable[[int], pl.LazyFrame], count: int) -> Optional[tuple[int, BaseException]]:
-    """(the number of the first step whose prefix fails when computed, its error), or None when no prefix fails.
+    """(the number of the step that makes the table fail, its error), or None when the table after all `count` steps computes.
 
-    `build_prefix(k)` is the table after the first k steps (1 <= k <= count). A prefix that fails stays failing for every longer prefix,
-    so the first failing one is found by halving: a few runs, not one per step. A step that cannot be built at all (the error is
-    raised by `build_prefix` itself) counts as failing.
+    `build_prefix(k)` is the table after the first k steps (1 <= k <= count). The step named is the one right after the longest start of the list
+    that computes. A start that fails does not mean that every longer start fails: a lazy table never computes a column that a later step drops.
+    So the starts are tried one by one, from the longest down (only after a failure). A step that cannot be built at all (the error is raised by
+    `build_prefix` itself) counts as failing.
     """
     def attempt(k: int) -> Optional[BaseException]:
         try:
@@ -92,17 +93,16 @@ def first_failing_step(build_prefix: Callable[[int], pl.LazyFrame], count: int) 
         except (pl.exceptions.PolarsError, SPARMVET_Error) as exc:
             return exc
 
-    if count < 1 or attempt(count) is None:
+    error = attempt(count) if count >= 1 else None
+    if error is None:
         return None
-    low, high = 1, count
-    while low < high:
-        middle = (low + high) // 2
-        found = attempt(middle)
-        if found is None:
-            low = middle + 1
-        else:
-            high = middle
-    return low, attempt(low)
+    number = count
+    while number > 1:
+        shorter = attempt(number - 1)
+        if shorter is None:
+            break
+        number, error = number - 1, shorter
+    return number, error
 
 
 # Polars computes a table in pieces and, when a value does not fit, reports the count and the values of the FIRST piece that fails only, which changes with the number
