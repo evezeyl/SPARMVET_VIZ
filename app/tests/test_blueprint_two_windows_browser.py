@@ -240,6 +240,19 @@ def test_a_part_of_a_table_is_written_after_another_key_was_changed(page: Page, 
     assert (_table()["ui_label"], _table()["completion"]["meaning"]) == ("from B", "from A")
 
 
+def test_typed_text_of_another_form_is_listed_when_a_save_is_written_over_the_other_windows_change(page: Page, window_b):
+    _to(page, "table:T")
+    _field_input(page, "completion", "meaning").fill("typed by A")          # form Y, not saved
+    _wait(page)
+    _save_part(window_b("table:T"), "completion", "meaning", "from B")
+    _save_key(page, "from A")                                               # form X
+    _not_refused(page)
+    table = _table()
+    assert (table["ui_label"], table["completion"]["meaning"]) == ("from A", "from B")
+    expect(_field_input(page, "completion", "meaning")).to_have_value("from B")
+    _kept(page, "typed by A")
+
+
 def test_a_refused_key_keeps_the_typed_text(page: Page, window_b):
     _to(page, "table:T")
     _key(page, "ui_label").fill("Ola Nordmann")
