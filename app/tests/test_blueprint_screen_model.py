@@ -456,6 +456,12 @@ def test_the_form_of_a_step_shows_the_problem_of_the_whole_step(model):
     assert "[J16]" in html.split("</div>")[0] and "spv-bp-bad" in html.split("</div>")[0]
 
 
+def test_the_matching_id_lines_stand_directly_under_the_key_boxes(model):
+    html = _fields_html(model, _join_tier_1(model))
+    keys = html.index("Key columns of the second table")
+    assert keys < html.index("join_ids") < html.index("suffix")
+
+
 def test_an_advice_in_the_form_of_a_step_is_shown_as_a_warning_and_not_as_an_error(model, monkeypatch):
     sel = _join_tier_1(model)
     path = dotted((*sel.steps_path, 0))
