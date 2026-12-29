@@ -44,7 +44,10 @@ def step(column, op, value, node_type="filter_row"):
 
 
 def removal(raw, graph, *steps, tables=None):
-    return CV.source_removal(raw, graph, list(steps), lambda node: (tables or {})[node])
+    """`tables`: the table of a place without and with the steps; the joined place holds two entities when a test says nothing else (a step on the id column reads it)."""
+    ids = pl.LazyFrame({"sample_id": ["s1", "s2"]})
+    held = {"T1:J": (ids, ids), **(tables or {})}
+    return CV.source_removal(raw, graph, list(steps), lambda node: held[node])
 
 
 # -- the comparison -------------------------------------------------------------------------------------------------------------------------------------
@@ -353,5 +356,6 @@ def test_a_column_that_two_tables_of_the_join_hold_is_not_traced_to_one_of_them(
 def test_the_line_of_an_entity_removed_at_one_table_uses_the_words_of_the_recipe():
     said = CV.sentence(CV.Verdict(CV.NOT_FOLLOWED, columns=("n",), one_table=1), EntityWords("isolate", "isolates"))
     assert said == "Calculated values in this figure still count an isolate you removed at one table (n). If you removed only its lines of that table, this can be right."
-    said = CV.sentence(CV.Verdict(CV.NOT_FOLLOWED, columns=("n", "m"), one_table=3), EntityWords("farm", "farms"))
-    assert said == "Calculated values in this figure still count 3 farms you removed at one table (n, m). If you removed only their lines of that table, this can be right."
+    said = CV.sentence(CV.Verdict(CV.NOT_FOLLOWED, columns=("n", "m"), one_table=CV.SEVERAL), EntityWords("farm", "farms"))
+    assert said == ("Calculated values in this figure still count at least one of the farms you removed at one table (n, m). "
+                    "If you removed only their lines of that table, this can be right.")

@@ -102,18 +102,6 @@ def measure(orchestrator, tables_dir: Path, trial_root: Path, recipe_id: str, st
                     checked[place] = CV.same_rows(audited, other, CV.calculated_columns(graph, place))
                 return checked[place]
 
-            def removed_by_id(removal, reaching: list) -> int:
-                """How many entities the steps that name them by their id took away at their places."""
-                gone: set = set()
-                for node, place in written:
-                    column = (node.get("params") or {}).get("column")
-                    if place in reaching and column in {c for c, _ in removal.named}:
-                        before, after = (t.lazy() for t in table_at(place))
-                        if column in before.collect_schema().names():
-                            first, last = (set(t.select(column).collect()[column].to_list()) for t in (before, after))
-                            gone |= first - last
-                return len(gone)
-
             def judge(plot: str) -> CV.Verdict:
                 node = f"P:{plot}"
                 reaching = [q for q in places if node in graph.below(q)]
@@ -144,7 +132,9 @@ def measure(orchestrator, tables_dir: Path, trial_root: Path, recipe_id: str, st
                     other = plot_filtered(other, filters)
                 elsewhere = CV.compare_plot(audited, other, columns, calculated)
                 if elsewhere.state == CV.NOT_FOLLOWED and not CV.same_rows(audited, other, calculated):
-                    return replace(elsewhere, one_table=max(1, removed_by_id(removal, reaching)))
+                    # one entity removed by id: the difference is that one. Several: which of them the values count is not measured
+                    removed_by_id = set().union(*(ids for _, ids in removal.named))
+                    return replace(elsewhere, one_table=1 if len(removed_by_id) == 1 else CV.SEVERAL)
                 if elsewhere.state == CV.FOLLOWED:
                     return elsewhere
                 return CV.Verdict(CV.CANNOT_TELL, why=CV.STILL_ELSEWHERE)

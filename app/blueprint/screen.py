@@ -54,11 +54,14 @@ from app.blueprint.drawn_for import TextBoxes, kind_of, script as drawn_script, 
 from app.blueprint.open_forms import CHANGED_MEANWHILE, Held, mark
 from app.blueprint.preview_service import Drawn, NotDrawn, Preview, PreviewFailed
 from blueprint_arch.draft_session import DraftStore, OutsideIncludes, SessionRefused
+from utils import join_keys
 from utils.entity_words import entity_words
+from utils.join_keys import JOIN_ACTIONS
 from utils.polars_types import FORMAT_EXAMPLES, exact_times_as_text
 from utils.recipe_uses import RIGHT_TABLE_PARAMS
 
 JOIN_KINDS = ("inner", "left", "right", "full")
+JOIN_KEY_BOXES = ("right_ingredient", "on", "left_on", "right_on", "nulls_equal")      # the boxes of a join form that say which tables and keys (`join_ids`)
 HEAD_SHOWN = 100
 MISSING = object()                       # a box that is not drawn: the value it stands for stays as it is
 
@@ -84,6 +87,8 @@ def step_fields(m: ScreenModel, sel: Selection, action: str, index: Optional[int
         if control.read == "list":
             out.append(ui.div(LIST_HELP, class_="spv-bp-nodenote"))
         out.extend(problem_box(line) for line in problem_texts(f.problems))
+        if f.slot:
+            out.append(ui.output_ui(f.slot))
     return out
 
 
@@ -1676,6 +1681,9 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         if existing is not None and existing.get("action") != action:
             existing = None
         out = step_fields(m, sel, action, index, box)
+        form, _, controls = m.step_controls(sel, action, index)
+        if action in JOIN_ACTIONS and not any(f.slot == "join_ids" and f.key in controls for f in form.fields):
+            out.append(ui.output_ui("join_ids"))      # a join with no such box: at the end of the form
         out.append(ui.div(ui.input_action_button("step_save", "Save this step" if existing else "Add", class_="spv-bp-btn spv-bp-primary"),
                           ui.input_action_button("step_cancel", "Cancel", class_="spv-bp-btn"), class_="spv-bp-row"))
         return form_div("params", *out)
@@ -1699,6 +1707,41 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
                 offered = param_control(f.widget, f.multi, held if f.multi else (held[0] if held else None), columns=known.names, complete=known.complete)
                 if offered.widget == "selectize":
                     ui.update_selectize(f"sp_{f.key}", choices=offered.choices, selected=held)
+
+    # --- how many ids match while a join is designed (D-1791). The boxes read change at each choice; the count is made only when the tables or the keys differ (`join_shown`)
+    join_shown: reactive.Value[Optional[tuple]] = reactive.Value(None)
+
+    @reactive.effect
+    def _join_choice():
+        rev.get()
+        action = chosen_action.get()
+        m = model.get()
+        sel = shown_sel()
+        if m is None or sel is None or sel.kind != "tier" or action not in JOIN_ACTIONS:
+            join_shown.set(None)
+            return
+        got = {key: val(f"sp_{key}", MISSING) for key in JOIN_KEY_BOXES}
+        index = step_index()
+        with reactive.isolate():
+            step = m.step_from_form(sel, action, index, {k: v for k, v in got.items() if v is not MISSING})
+        chosen = (sel.key, index, rev.get(), action, step.get("right_ingredient"), repr(join_keys.key_columns(step)), bool(step.get("nulls_equal")))
+        with reactive.isolate():
+            held = join_shown.get()
+        if held is None or held[0] != chosen:
+            join_shown.set((chosen, step))
+
+    @render.ui
+    def join_ids():
+        held = join_shown.get()
+        if held is None:
+            return ui.div()
+        with reactive.isolate():
+            m = model.get()
+            sel = shown_sel()
+            index = step_index()
+        if m is None or sel is None or sel.key != held[0][0]:
+            return ui.div()
+        return ui.div(*[ui.div(line, class_="spv-bp-nodenote") for line in m.join_id_lines(sel, index, held[1])], class_="spv-bp-note", **{"data-part": "join ids", "aria-live": "polite"})
 
     @reactive.effect
     @reactive.event(input.step_action)
