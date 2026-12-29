@@ -74,7 +74,7 @@ def test_dummy_data_closes_the_download_after_a_change_until_the_next_run(page: 
     _closed(page, button, status, url)
     url = _run(page, run, button)
 
-    _type(page, "#tl_dummy_lines_0", "5")      # a control of one file
+    _type(page, "[id^=tl_dummy_lines_][id$=_0]", "5")      # a control of one file
     _closed(page, button, status, url)
 
 
@@ -82,18 +82,18 @@ def test_anonymise_closes_the_download_and_the_preview_after_a_change(page: Page
     button, status, run, preview = "#tl_anon_download", "#tl_anon_status_ui", "#tl_anon_run", "#tl_anon_preview_table"
     _open_tool(page, shiny_app, "Anonymise", "#tl_anon_file")
     _pick(page, "#tl_anon_file", _write(tmp_path / "a", "data.tsv", "sample\tname\nS1\tx\nS2\ty\n"))
-    expect(page.locator("#tl_anon_id_column")).to_be_attached(timeout=60_000)
+    expect(page.locator("select[id^=tl_anon_id_column_]")).to_be_attached(timeout=60_000)
     url = _run(page, run, button)
 
     page.locator(f"{preview} th").first.click()      # sorting the preview changes only the view
     _away_and_back(page, "Anonymise", "#tl_anon_file")
     expect(page.locator(button)).to_be_visible()
 
-    page.check("#tl_anon_personal_cols input[value='name']")
+    page.check("input[name^=tl_anon_personal_cols_][value='name']")
     _wait_shiny(page)
     _closed(page, button, status, url)
     expect(page.locator(preview)).not_to_contain_text("ANON")
-    page.uncheck("#tl_anon_personal_cols input[value='name']")
+    page.uncheck("input[name^=tl_anon_personal_cols_][value='name']")
     _wait_shiny(page)
     _closed(page, button, status, url)
     url = _run(page, run, button)
