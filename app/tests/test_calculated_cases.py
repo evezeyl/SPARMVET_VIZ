@@ -47,6 +47,10 @@ def cannot(why):
     return f"The app cannot tell whether calculated values in this figure followed your audit steps: {why}."
 
 
+def still_counted(who, their, columns):
+    return f"Calculated values in this figure still count {who} you removed at one table ({columns}). If you removed only {their} lines of that table, this can be right."
+
+
 AFTER = "The values the recipe works out after your audit steps are worked out from what is left."
 
 
@@ -135,7 +139,14 @@ CASES = {
         join_steps=[W(n="pl.len().over('gene')")], places={"c": [GB(["country"], m="pl.len()")], "d": [GB(["gene"], k="pl.len()")]}),
     # Ola is removed at the hits table alone; the metadata counted her before the join: NO says 3, two people are left in the figure
     "an entity removed at one table, counted in another": case(
-        [("T1:hits", "sample_id", "ne", OLA)], {"p": ("J", {"x": "gene", "y": "n"}, not_followed("n"))}, meta_steps=[OVER_COUNTRY]),
+        [("T1:hits", "sample_id", "ne", OLA)], {"p": ("J", {"x": "gene", "y": "n"}, still_counted("an entity", "its", "n"))}, meta_steps=[OVER_COUNTRY]),
+    "two entities removed at one table, counted in another": case(
+        [("T1:hits", "sample_id", "ne", OLA), ("T1:hits", "sample_id", "ne", KARI)], {"p": ("J", {"x": "gene", "y": "n"}, still_counted("2 entities", "their", "n"))},
+        meta_steps=[OVER_COUNTRY]),
+    # the second table of data keeps Ola; grouping leaves no row of hers to be seen
+    "an entity removed at one table, counted over another table": case(
+        [("T1:hits", "sample_id", "ne", OLA)], {"p": ("c", {"x": "country", "y": "n"}, still_counted("an entity", "its", "n"))}, places=COUNT_BY_COUNTRY,
+        other=(["sample_id", "seen"], [(OLA, "yes"), (KARI, "yes"), (PER, "yes"), (JANE, "yes")])),
     "an entity removed at one table, nothing counted in another": case(
         [("T1:hits", "sample_id", "ne", OLA)], {"p": ("c", {"x": "country", "y": "n"}, AFTER)}, places=COUNT_BY_COUNTRY),
     # the figure starts from another table of data that still holds Ola: she is still in it, so nothing can be said about the count that holds her

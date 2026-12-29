@@ -96,7 +96,8 @@ def test_an_entity_removed_at_one_table_and_counted_by_another_is_said_in_the_ex
     spec = case([], {"p": ("J", {"x": "gene", "y": "n"}, None)}, meta_steps=[OVER_COUNTRY])
     node = make_audit_step("filter_row", {"column": "sample_id", "op": "ne", "value": "Ola", "na": "remove"}, reason="r", place="T1:hits", started_from="x")
     notes, report = said(case_bundle(tmp_path, monkeypatch, spec, node))
-    line = "Calculated values in this figure did not follow your audit steps (n): they still count what was removed."
+    line = ("Calculated values in this figure still count an entity you removed at one table (n). "
+            "If you removed only its lines of that table, this can be right.")
     assert line in notes["p"] and report.count(line) == 1
 
 

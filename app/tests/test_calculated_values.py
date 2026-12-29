@@ -8,6 +8,7 @@ import polars as pl
 import pytest
 
 from app.modules import calculated_values as CV
+from utils.entity_words import EntityWords
 from utils.recipe_graph import build_graph
 from utils.table_keys import loaded_for_source_removal
 
@@ -320,3 +321,10 @@ def test_a_column_that_two_tables_of_the_join_hold_is_not_traced_to_one_of_them(
     lines = pl.LazyFrame({"sample_id": ["s1", "s1"], "gene": ["a", "b"]})
     out = removal(raw, graph, (step("gene", "ne", "a"), "T1:J"), tables={"T1:J": (lines, lines.filter(pl.col("gene") != "a"))})
     assert out.why == CV.NO_ORIGIN
+
+
+def test_the_line_of_an_entity_removed_at_one_table_uses_the_words_of_the_recipe():
+    said = CV.sentence(CV.Verdict(CV.NOT_FOLLOWED, columns=("n",), one_table=1), EntityWords("isolate", "isolates"))
+    assert said == "Calculated values in this figure still count an isolate you removed at one table (n). If you removed only its lines of that table, this can be right."
+    said = CV.sentence(CV.Verdict(CV.NOT_FOLLOWED, columns=("n", "m"), one_table=3), EntityWords("farm", "farms"))
+    assert said == "Calculated values in this figure still count 3 farms you removed at one table (n, m). If you removed only their lines of that table, this can be right."

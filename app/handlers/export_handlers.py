@@ -1821,7 +1821,7 @@ def define_export_server(input, output, session, *,
                 def _app_remarks(p_id: str) -> list[str]:
                     reaching = [_r for _r, _f in zip(_place_records, _step_facts) if p_id in _f["plots"]]
                     said = figure_audit_line(p_id, [_r["action"] for _r in reaching], len(_plot_seed_steps.get(p_id, ())), _every_figure, entity_words(cfg.raw_config))
-                    worked_out = calculated_values.sentence(_calculated[p_id]) if p_id in _calculated and p_id not in failed_plots else None
+                    worked_out = calculated_values.sentence(_calculated[p_id], entity_words(cfg.raw_config)) if p_id in _calculated and p_id not in failed_plots else None
                     unchecked = calculated_values.dropped_line(_graph, _drops, f"P:{p_id}") if _drops and p_id not in failed_plots and _graph.has_node(f"P:{p_id}") else None
                     return [x for x in (said, worked_out, unchecked) if x] + ([] if p_id in failed_plots else [line.text for line in rows_lines.get(p_id) or []])
 

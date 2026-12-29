@@ -21,13 +21,14 @@ did not follow. Nothing is said when no step on the way can work a value out ove
 DECIMAL NUMBERS are equal when they differ by no more than a different order of adding makes (`_TIGHT`); whole numbers are compared exactly. Values that are not equal and are within the last
 digits of the largest value of their column (a difference of two large numbers that cancel) cannot be told.
 
-A NEUTRAL SENTENCE, one for a figure and a fact (`sentence`, `dropped_line`); it blocks nothing and asks nothing, and it names no entity.
+A NEUTRAL SENTENCE, one for a figure and a fact (`sentence`, `dropped_line`); it blocks nothing and asks nothing, and it names no entity by its id. A value that differs only once an
+entity removed at one table is taken out of the others as well may be right (the user may mean its lines of that table only): the sentence says both.
 
 Pure: no Shiny, no file. The tables are handed in by the caller.
 
 # @deps
 # provides: class:Verdict, class:SourceRemoval, function:source_removal, function:compare_figure, function:compare_plot, function:figure_columns, function:calculated_columns, function:worked_out_after, function:can_calculate, function:blocking_step, function:same_rows, function:apply_conditions, function:removed_elsewhere, function:dropped_line, function:sentence
-# consumes: app/modules/audit_readers.py (row_by_row, computes_over_rows, AGGREGATING_ACTIONS, KEEPS_SOME_ROWS_ACTIONS), libs/utils/src/utils/recipe_graph.py (RecipeGraph), libs/utils/src/utils/action_names.py, libs/utils/src/utils/t3_translator.py (translate_t3_node)
+# consumes: app/modules/audit_readers.py (row_by_row, computes_over_rows, AGGREGATING_ACTIONS, KEEPS_SOME_ROWS_ACTIONS), libs/utils/src/utils/recipe_graph.py (RecipeGraph), libs/utils/src/utils/action_names.py, libs/utils/src/utils/t3_translator.py (translate_t3_node), libs/utils/src/utils/entity_words.py (EntityWords)
 # consumed_by: app/modules/calculated_run.py, app/handlers/export_handlers.py, app/tests/test_calculated_values.py
 # doc: .claude/design/spaces/HOME.md section 12
 # @end_deps
@@ -45,6 +46,7 @@ import polars as pl
 
 from app.modules.audit_readers import AGGREGATING_ACTIONS, KEEPS_SOME_ROWS_ACTIONS, computes_over_rows, row_by_row, text_over_rows
 from utils import action_names as A
+from utils.entity_words import EntityWords
 from utils.recipe_graph import RecipeGraph
 from utils.t3_translator import UntranslatableNode, translate_t3_node
 
@@ -86,6 +88,7 @@ class Verdict:
     columns: Tuple[str, ...] = ()
     why: str = ""
     after: bool = False
+    one_table: int = 0      # NOT_FOLLOWED only once entities removed at one table are taken out of the others as well: how many
 
 
 @dataclass
@@ -555,8 +558,14 @@ def _column(rows: Any, column: str) -> Counter:
     return out
 
 
-def sentence(verdict: Verdict) -> Optional[str]:
+def sentence(verdict: Verdict, words: EntityWords = EntityWords()) -> Optional[str]:
     """The ONE line of a figure about the values the recipe works out (every surface says this one; words PROVISIONAL), or None."""
+    if verdict.state == NOT_FOLLOWED and verdict.one_table:
+        # true whether the user meant the entity or only its lines of that table
+        number = verdict.one_table
+        who = f"{'an' if words.noun[:1].lower() in 'aeiou' else 'a'} {words.noun}" if number == 1 else words.counted(number)
+        return (f"Calculated values in this figure still count {who} you removed at one table ({', '.join(verdict.columns)}). "
+                f"If you removed only {'its' if number == 1 else 'their'} lines of that table, this can be right.")
     if verdict.state == NOT_FOLLOWED:
         return f"Calculated values in this figure did not follow your audit steps ({', '.join(verdict.columns)}): they still count what was removed."
     if verdict.state == CANNOT_TELL:
