@@ -253,8 +253,10 @@ class FormPanels:
         @reactive.effect
         @reactive.event(input.part_save)
         def _part_save():
-            m, sel = chosen()
-            if m is None or self.from_another_form("panel"):
+            if self.from_another_form("panel"):
+                return
+            m, sel = chosen()          # after the check, which reads the draft again: a part deleted elsewhere is said there
+            if m is None:
                 return
             ident = str(input.part_save())
             held = self.layer.get() if ident == "layer" else None
@@ -292,8 +294,10 @@ class FormPanels:
         @reactive.effect
         @reactive.event(input.part_remove)
         def _part_remove():
-            m, sel = chosen()
-            if m is None or self.from_another_form("panel"):
+            if self.from_another_form("panel"):
+                return
+            m, sel = chosen()          # after the check, which reads the draft again: a part deleted elsewhere is said there
+            if m is None:
                 return
             act = input.part_remove()
             unchanged = self.guard(m, sel, act["part"], self.part_paths(m, sel, act["part"]))
@@ -309,8 +313,10 @@ class FormPanels:
         @reactive.effect
         @reactive.event(input.part_add)
         def _part_add():
-            m, sel = chosen()
-            if m is None or self.from_another_form("panel"):
+            if self.from_another_form("panel"):
+                return
+            m, sel = chosen()          # after the check, which reads the draft again: a part deleted elsewhere is said there
+            if m is None:
                 return
             part = str(input.part_add())
             key, value = (self.val(self.box_id(sel, part, f"add {end}"), "") for end in ("key", "value"))
@@ -319,8 +325,10 @@ class FormPanels:
         @reactive.effect
         @reactive.event(input.layer_act)
         def _layer_act():
-            m, sel = chosen()
-            if m is None or self.from_another_form("panel"):
+            if self.from_another_form("panel"):
+                return
+            m, sel = chosen()          # after the check, which reads the draft again: a part deleted elsewhere is said there
+            if m is None:
                 return
             act = input.layer_act()
             kind = act["act"]
@@ -375,8 +383,10 @@ class FormPanels:
         @reactive.effect
         @reactive.event(input.field_add)
         def _field_add():
-            m, sel = chosen()
-            if m is None or self.from_another_form("panel"):
+            if self.from_another_form("panel"):
+                return
+            m, sel = chosen()          # after the check, which reads the draft again: a part deleted elsewhere is said there
+            if m is None:
                 return
             name = str(self.val(self.box_id(sel, "new field", "name"), "") or "")
             type_name = str(self.val(self.box_id(sel, "new field", "type"), "") or "")

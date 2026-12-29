@@ -421,6 +421,12 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
                 own[(prefix, before)] = after
         last_write.update(sent=held["sent"], boxes=held["boxes"])
 
+    def chosen_part_gone(m: ScreenModel, kind: str) -> bool:
+        """True when the form of a click is about the part chosen and the recipe no longer has that part ("add", "check" and "shared" are about something else)."""
+        with reactive.isolate():
+            key = selected.get()
+        return kind not in ("add", "check", "shared") and bool(key) and m.selection(key) is None
+
     def from_another_form(kind: str, sent: str = "drawn_from") -> bool:
         """True when nothing is to be written for this click (or file): the form it came from is not the one that stands for what would be written now, or its part was
         changed by somebody else since it was drawn. It is then said, and what was typed is kept (`say`)."""
@@ -429,7 +435,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         value = val(sent, "")
         if m is not None:
             m.session.reread()                  # another window of the app may have written the draft
-            if drawn_now(value, kind):
+            if drawn_now(value, kind) and not chosen_part_gone(m, kind):
                 start_writing(m, value)
                 return False
         if kind in ("shared", "branch", "place") and (value, boxes_sent()) == (last_write.get("sent"), last_write.get("boxes")):
@@ -1843,8 +1849,10 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     @reactive.event(input.step_act)
     def _step_act():
         m = current()
-        sel = sel_of(m) if m else None
-        if m is None or sel is None or from_another_form("panel"):
+        if m is None or from_another_form("panel"):
+            return
+        sel = sel_of(m)                    # after the check, which reads the draft again: a part deleted elsewhere is said there
+        if sel is None:
             return
         act = input.step_act()
         i = int(act["i"])
@@ -1989,13 +1997,16 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     @reactive.event(input.step_save)
     def _step_save():
         m = current()
-        sel = sel_of(m) if m else None
-        if m is None or sel is None:
+        if m is None:
             return
-        if step_saved.get("m") is m and step_saved.get("sent") == val("drawn_from", "") and step_saved.get("key") == sel.key:
+        sel = sel_of(m)
+        if sel is not None and step_saved.get("m") is m and step_saved.get("sent") == val("drawn_from", "") and step_saved.get("key") == sel.key:
             _save_again(m, sel)
             return
         if from_another_form("params"):
+            return
+        sel = sel_of(m)
+        if sel is None:
             return
         action = chosen_action.get()
         if not action:
@@ -2117,8 +2128,10 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     @reactive.event(input.place_rename_do)
     def _place_rename_do():
         m = current()
-        sel = sel_of(m) if m else None
-        if m is None or sel is None or from_another_form("place"):
+        if m is None or from_another_form("place"):
+            return
+        sel = sel_of(m)                    # after the check, which reads the draft again: a part deleted elsewhere is said there
+        if sel is None:
             return
         new_id = str(val("place_new_id", "") or "").strip()
 
@@ -2132,8 +2145,10 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
 
     def _delete(rewire: bool) -> None:
         m = current()
-        sel = sel_of(m) if m else None
-        if m is None or sel is None or from_another_form("place"):
+        if m is None or from_another_form("place"):
+            return
+        sel = sel_of(m)                    # after the check, which reads the draft again: a part deleted elsewhere is said there
+        if sel is None:
             return
         held = drawn_as.get("delete")
         if held is None or held[0] is not m or held[1] != sel.key:
@@ -2218,8 +2233,10 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     @reactive.event(input.branch_do)
     def _branch_do():
         m = current()
-        sel = sel_of(m) if m else None
-        if m is None or sel is None or from_another_form("branch"):
+        if m is None or from_another_form("branch"):
+            return
+        sel = sel_of(m)                    # after the check, which reads the draft again: a part deleted elsewhere is said there
+        if sel is None:
             return
         action = branch_action.get()
         new_id = str(val("br_id", "") or "").strip()
@@ -2314,8 +2331,10 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     @reactive.event(input.propose)
     def _propose():
         m = current()
-        sel = sel_of(m) if m else None
-        if m is not None and sel is not None and not from_another_form("panel"):
+        if m is None or from_another_form("panel"):
+            return
+        sel = sel_of(m)
+        if sel is not None:
             finish(m.propose_fields(sel))
 
     @reactive.effect
@@ -2327,8 +2346,10 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     @reactive.event(input.field_act)
     def _field_act():
         m = current()
-        sel = sel_of(m) if m else None
-        if m is None or sel is None or from_another_form("panel"):
+        if m is None or from_another_form("panel"):
+            return
+        sel = sel_of(m)                    # after the check, which reads the draft again: a part deleted elsewhere is said there
+        if sel is None:
             return
         act = input.field_act()
         name = act["name"]
@@ -2338,8 +2359,10 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     @reactive.event(input.type_change)
     def _type_change():
         m = current()
-        sel = sel_of(m) if m else None
-        if m is None or sel is None or from_another_form("panel"):
+        if m is None or from_another_form("panel"):
+            return
+        sel = sel_of(m)                    # after the check, which reads the draft again: a part deleted elsewhere is said there
+        if sel is None:
             return
         act = input.type_change()
         name, value = act["name"], act["value"]
@@ -2349,8 +2372,10 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     @reactive.event(input.format_change)
     def _format_change():
         m = current()
-        sel = sel_of(m) if m else None
-        if m is None or sel is None or from_another_form("panel"):
+        if m is None or from_another_form("panel"):
+            return
+        sel = sel_of(m)                    # after the check, which reads the draft again: a part deleted elsewhere is said there
+        if sel is None:
             return
         act = input.format_change()
         name, value = act["name"], act["value"]
@@ -2362,8 +2387,10 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     @reactive.event(input.scale_change)
     def _scale_change():
         m = current()
-        sel = sel_of(m) if m else None
-        if m is None or sel is None or from_another_form("panel"):
+        if m is None or from_another_form("panel"):
+            return
+        sel = sel_of(m)                    # after the check, which reads the draft again: a part deleted elsewhere is said there
+        if sel is None:
             return
         act = input.scale_change()
         name, value = act["name"], act["value"]
@@ -2375,9 +2402,11 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     @reactive.event(input.table_file)
     def _table_file():
         m = current()
-        sel = sel_of(m) if m else None
         files = input.table_file()
-        if m is None or sel is None or not files or from_another_form("panel", "file_from"):
+        if m is None or not files or from_another_form("panel", "file_from"):
+            return
+        sel = sel_of(m)
+        if sel is None:
             return
         f = files[0]
         too_large = size_refusal(f["datapath"], f["name"])
@@ -2427,8 +2456,10 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     @reactive.event(input.elem_save)
     def _elem_save():
         m = current()
-        sel = sel_of(m) if m else None
-        if m is None or sel is None or from_another_form("panel"):
+        if m is None or from_another_form("panel"):
+            return
+        sel = sel_of(m)                    # after the check, which reads the draft again: a part deleted elsewhere is said there
+        if sel is None:
             return
         unchanged = panels.guard(m, sel, "keys", lambda: m.keys_part(sel).written())
         if not unchanged():
