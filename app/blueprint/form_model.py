@@ -7,7 +7,7 @@ What a key allows comes from the recipe specification and the registries (`utils
 
 # @deps
 # provides: class:FormParts, class:Part, class:Row, const:REMOVE, const:KEYS_WITH_A_PART, function:element_value
-# consumes: app/blueprint/form_text.py, libs/utils/src/utils/recipe_forms.py, libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/recipe_edit.py, libs/utils/src/utils/recipe_check.py (spec)
+# consumes: app/blueprint/form_text.py, app/blueprint/open_forms.py (CHANGED_MEANWHILE), libs/utils/src/utils/recipe_forms.py, libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/recipe_edit.py, libs/utils/src/utils/recipe_check.py (spec)
 # consumed_by: app/blueprint/screen_model.py, app/blueprint/form_panels.py, app/tests/test_blueprint_form_parts.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 2.2, 2.5)
 # @end_deps
