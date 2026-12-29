@@ -40,13 +40,12 @@ AUDIT_ERRORS = (AuditRunError, AuditCopyError, UntranslatableNode)
 
 class PlaceAudit:
     """The audit of one recipe whose steps are written at places. `original_dir`: the stored tables of the original; `audit_dir`: the folder of the copy's own tables
-    (not inside `original_dir`, `run_audit` refuses it). `built_dir`: a folder of audited tables already built, taken from where the key is the one wanted (`audit_run.take_built`)."""
+    (not inside `original_dir`, `run_audit` refuses it)."""
 
-    def __init__(self, orchestrator: DataOrchestrator, original_dir: Path, audit_dir: Path, *, built_dir: Optional[Path] = None) -> None:
+    def __init__(self, orchestrator: DataOrchestrator, original_dir: Path, audit_dir: Path) -> None:
         self.orch = orchestrator
         self.original_dir = Path(original_dir)
         self.audit_dir = Path(audit_dir)
-        self.built_dir = None if built_dir is None else Path(built_dir)
         self._memo: Optional[tuple] = None          # (signature, AuditRun)
 
     def forget(self) -> None:
@@ -69,7 +68,7 @@ class PlaceAudit:
         self._memo = None
         original = load_data_analysis_recipe(self.orch.recipe_file(recipe_id))
         audit = audit_copy_for(original.raw, listed, plans)
-        run = run_audit(self.orch, recipe_id, audit.recipe, self.original_dir, self.audit_dir, built_dir=self.built_dir)
+        run = run_audit(self.orch, recipe_id, audit.recipe, self.original_dir, self.audit_dir)
         self._memo = (signature, run)
         return run
 

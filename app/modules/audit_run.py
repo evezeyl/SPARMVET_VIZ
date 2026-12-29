@@ -52,7 +52,6 @@ from app.shared.failure_kind import MACHINE, failure_kind
 from utils.table_keys import (
     DataAnalysisRecipeKeys, LoadedDataAnalysisRecipe, load_data_analysis_recipe, loaded_from_resolved)
 from app.shared.plan_composer import kept_plan_book
-from app.shared.reuse import computing_anew
 from app.modules.orchestrator import DataOrchestrator, InputsChanged
 from app.shared.build import TIER1_KEY_META, TIER2_KEY_META, tier1_path_for, tier2_path_for
 from transformer.anchor import read_anchor_if_key
@@ -239,19 +238,6 @@ def _stored(path: Path, meta_key: str, key: str) -> bool:
     return read_anchor_if_key(path, meta_key, key) is not None
 
 
-def take_built(built_dir: Optional[Path], path: Path, meta_key: str, key: str) -> bool:
-    """Copy the table of the same name from `built_dir` to `path` when `path` does not exist and the file there holds exactly `key` (the key written in the file, never its
-    name); True when it did. `built_dir` is only read. The build that follows reads the key of the copy again, so a file replaced meanwhile is built anew."""
-    if built_dir is None or computing_anew() or path.exists() or not _stored(built_dir / path.name, meta_key, key):
-        return False
-    path.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        shutil.copyfile(built_dir / path.name, path)
-    except FileNotFoundError:      # removed meanwhile (another step, another session): built here instead
-        return False
-    return True
-
-
 class _Run:
     """The state of one run: the orchestrator, the original with its keys, the copy as a recipe, the two folders. Places are named by their node id in the graph of the copy
     (`T1:<table>`, `T2:<named T2>`, `T3:<named T3>`, `PS:<steps for one plot>`, D-1425, D-1473, D-1612).
@@ -261,13 +247,12 @@ class _Run:
     THAT recipe (`graph_of`): the recipes tried to find the step that fails hold fewer places than the copy."""
 
     def __init__(self, orchestrator: DataOrchestrator, recipe_id: str, audit_recipe: dict, original_dir: Path, audit_dir: Path, original: LoadedDataAnalysisRecipe,
-                 plans: PlanBook, loaded: Optional[LoadedDataAnalysisRecipe] = None, built_dir: Optional[Path] = None) -> None:
-        """`built_dir`: a folder of tables already built, taken from when their key is the one wanted (`take_built`). `loaded`: the form of `audit_recipe` the engine reads, when it is no audit copy (`reference_plot`)."""
+                 plans: PlanBook, loaded: Optional[LoadedDataAnalysisRecipe] = None) -> None:
+        """`loaded`: the form of `audit_recipe` the engine reads, when it is no audit copy (`reference_plot`)."""
         self.orch = orchestrator
         self.recipe_id = recipe_id
         self.original_dir = original_dir
         self.audit_dir = audit_dir
-        self.built_dir = built_dir
         self.original: LoadedDataAnalysisRecipe = original
         self.plans = plans   # the engine's plan book of the ORIGINAL: the engine's check of every copy it builds from (the rule of a key drop) reads it
         self.audit_raw = copy.deepcopy(audit_recipe)
@@ -412,8 +397,6 @@ class _Run:
             source = FROM_ORIGINAL
         else:
             source = FROM_AUDIT_STORE if _stored(t1_path, TIER1_KEY_META, k1c) else BUILT
-            if source == BUILT:
-                take_built(self.built_dir, t1_path, TIER1_KEY_META, k1c)
             try:
                 self.orch.materialize_tier1(self.recipe_id, table, t1_path, keys=keys, loaded=loaded,
                                             on_inputs_changed=self.told(changed, f"the audit's {self.shown(f'T1:{table}')}"))
@@ -435,8 +418,6 @@ class _Run:
                 found.append(PlaceRun(child, k2o, k2c, FROM_ORIGINAL, path))
                 continue
             source = FROM_AUDIT_STORE if _stored(path, TIER2_KEY_META, k2c) else BUILT
-            if source == BUILT:
-                take_built(self.built_dir, path, TIER2_KEY_META, k2c)
             try:
                 self.orch.materialize_tier2(self.recipe_id, node.name, t1_path, keys=keys, loaded=loaded, tier2_path=path,
                                             on_inputs_changed=self.told(changed, f"the audit's {self.shown(child)}"))
@@ -727,13 +708,13 @@ def reference_table(run: AuditRun, loaded: LoadedDataAnalysisRecipe, out_dir: Pa
     return other.place_frame(node, loaded, other.keys_audit, other.audit_dir)
 
 
-def run_audit(orchestrator: DataOrchestrator, recipe_id: str, audit_recipe: dict, original_dir: Path, audit_dir: Path, *, built_dir: Optional[Path] = None) -> AuditRun:
+def run_audit(orchestrator: DataOrchestrator, recipe_id: str, audit_recipe: dict, original_dir: Path, audit_dir: Path) -> AuditRun:
     """Build every table and every plot table of an audit copy, reusing the original's stored tables where the keys are equal; say which plots are affected.
 
     `original_dir` holds the original's stored tables (`<recipe id>@<table>.parquet`, `<recipe id>@<table>__T2.parquet`); `audit_dir` is the audit's own folder and must be another
     folder. Raises `AuditRunError` when the copy is not a copy of the original plus audit steps in the `steps` of their tiers (`integrity_errors`), when the
     folders are the same or one lies inside the other (symlinks followed), or when an audit step cannot be applied (naming its id and its place). Changes neither the original's recipe nor the audit copy. A run that does not finish (a refused step, any error, an interrupt)
-    leaves in the audit folder nothing that it built (`_rollback`). `built_dir`: see `take_built`."""
+    leaves in the audit folder nothing that it built (`_rollback`)."""
     original_dir, audit_dir = Path(original_dir), Path(audit_dir)
     original_real, audit_real = original_dir.resolve(), audit_dir.resolve()
     if original_real == audit_real:
@@ -750,7 +731,7 @@ def run_audit(orchestrator: DataOrchestrator, recipe_id: str, audit_recipe: dict
     before = _snapshot(audit_dir)
     audit_dir.mkdir(parents=True, exist_ok=True)
     try:
-        return _Run(orchestrator, recipe_id, audit_recipe, original_dir, audit_dir, original, plans, built_dir=built_dir).run()
+        return _Run(orchestrator, recipe_id, audit_recipe, original_dir, audit_dir, original, plans).run()
     except BaseException:
         _rollback(audit_dir, before, created)
         raise

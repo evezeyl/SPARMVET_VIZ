@@ -4417,7 +4417,7 @@ def define_server(input, output, session, *,
             keys = _data_analysis_recipe_keys()
             key = (_open_recipe_id(), keys.data_batch_hash, keys.data_analysis_recipe_sha256, nodes_signature(applied), nodes_signature(tried))
             if key not in _removal_memo:
-                found = figures_and_every(orchestrator, bootloader.get_app_folder("tables"), bootloader.get_app_folder("audit_trial"), _open_recipe_id(), applied, tried, _recipe_plans(), built_dir=bootloader.get_app_folder("audit_tables"))
+                found = figures_and_every(orchestrator, bootloader.get_app_folder("tables"), bootloader.get_app_folder("audit_trial"), _open_recipe_id(), applied, tried, _recipe_plans())
                 if found[0] is None:      # not kept: a table that could not be read is read again. The reason is written in the log of the audit and the export: no folder of this computer
                     if found[2]:
                         logging.getLogger(__name__).warning("What a step takes from the figures could not be computed: %s", found[2])
