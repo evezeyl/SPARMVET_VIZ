@@ -1,7 +1,7 @@
 # engine: python-polars (catches Polars errors of a computed table and cuts the query plan from their text)
 """
 @deps
-provides: function:short_engine_text, function:engine_text_without_plan, function:computed_failure, function:first_failing_step, function:without_step_words, function:with_tip, function:step_failure_error, function:table_failure_error, constant:NO_STEP, function:whole_column_failure, function:without_counts, function:text_without_counts, function:machine_cause, constant:MACHINE_ERRNOS
+provides: function:short_engine_text, function:engine_text_without_plan, function:computed_failure, function:first_failing_step, function:narrowing, function:without_step_words, function:with_tip, function:step_failure_error, function:table_failure_error, constant:NO_STEP, function:whole_column_failure, function:without_counts, function:text_without_counts, function:machine_cause, constant:MACHINE_ERRNOS
 consumes: libs/utils/src/utils/errors.py (TransformationError, SPARMVET_Error), libs/utils/src/utils/action_names.py (the actions that aggregate), libs/utils/src/utils/polars_types.py (columns_named), polars
 consumed_by: app/modules/orchestrator.py, app/shared/plan_composer.py, app/modules/audit_run.py, app/modules/plot_error_figure.py, app/shared/opening_build.py, app/shared/failure_kind.py (failure_kind), app/tests/test_build_failure_names.py, app/tests/test_opening_failures.py
 doc: .claude/rules/rules_verification_testing.md, .claude/knowledge/decision_ledger.md (D-0176: a step that names a column that does not exist gives a plain message naming the step, the column and a fix; D-1136), .claude/design/studies/blueprint_2026-12/round2/design.md (section 1.5)
@@ -26,7 +26,7 @@ from typing import Any, Callable, Optional, Sequence
 
 import polars as pl
 
-from utils.action_names import GROUP_BY, GROUP_BY_DYNAMIC, ROLLING
+from utils.action_names import COLUMNWISE, GROUP_BY, GROUP_BY_DYNAMIC, ROLLING
 from utils.errors import SPARMVET_Error, TransformationError
 from utils.polars_types import columns_named
 
@@ -109,7 +109,34 @@ def _what_it_says(error: BaseException) -> tuple:
     return type(root).__name__, text_without_counts(engine_text_without_plan(text, len(text)))
 
 
-def first_failing_step(build_prefix: Callable[[int], pl.LazyFrame], count: int) -> Optional[tuple[Optional[int], BaseException]]:
+# the column Polars names in the sentence of a value that does not fit
+_NAMED_COLUMN = re.compile(r"failed in column '(?P<name>.*?)' for ")
+
+
+def _narrowed_steps(steps: Sequence[Any], column: str) -> Optional[list]:
+    """`steps` with every column-by-column step that takes `column` (and more) run on `column` alone, or None when there is no such step."""
+    found, narrowed = False, []
+    for step in steps:
+        if isinstance(step, dict) and step.get("action") in COLUMNWISE and not step.get("target_column"):
+            listed = step.get("columns")
+            listed = [listed] if isinstance(listed, str) else listed
+            if isinstance(listed, list) and listed != [column] and column in columns_named(listed, [column]):
+                step, found = {**step, "columns": [column]}, True
+        narrowed.append(step)
+    return narrowed if found else None
+
+
+def narrowing(run: Callable[[list], pl.LazyFrame], steps: Sequence[Any]) -> Callable[[int, str], Optional[pl.LazyFrame]]:
+    """The `narrowed` argument of `first_failing_step`: `run(some steps)` is the table after them."""
+    def narrowed(k: int, column: str) -> Optional[pl.LazyFrame]:
+        found = _narrowed_steps(steps[:k], column)
+        return None if found is None else run(copy.deepcopy(found))
+
+    return narrowed
+
+
+def first_failing_step(build_prefix: Callable[[int], pl.LazyFrame], count: int,
+                       narrowed: Optional[Callable[[int, str], Optional[pl.LazyFrame]]] = None) -> Optional[tuple[Optional[int], BaseException]]:
     """(the number of the step to correct, its error), or None when the table after all `count` steps computes. The number is None when the app cannot be sure
     which step it is; the error is then that of the whole list. A wrong number is never given.
 
@@ -119,6 +146,8 @@ def first_failing_step(build_prefix: Callable[[int], pl.LazyFrame], count: int) 
     - A value that does not fit shows only when computed, and a lazy table never computes a column that a later step drops. So the starts are computed one by
       one from the longest down, and a step is named only when the start before it computes and every start from that step on gives the error of the whole
       list. A shorter start with another error may hide or show a second fault: no number.
+    - A step over several columns with such values in more than one: the engine names another column from run to run. So a start with another error is run again
+      with those steps on the column of the whole list's error alone (`narrowed(k, column)`, see `narrowing`); the same error then counts as the same.
     """
     def build(k: int) -> tuple:
         """(the table or None, the error or None, whether the error is one of names and types)."""
@@ -153,13 +182,28 @@ def first_failing_step(build_prefix: Callable[[int], pl.LazyFrame], count: int) 
                 return (k or None), error      # k 0: the table the steps start from has the error
         return count, whole
     said = _what_it_says(whole)
+    column = _NAMED_COLUMN.search(said[1])
+
+    def error_on_that_column(k: int) -> Optional[BaseException]:
+        """The error of the first k steps narrowed to the column of `said`, when it is `said`; else None."""
+        if narrowed is None or column is None:
+            return None
+        try:
+            lf = narrowed(k, column["name"])
+            found = None if lf is None else computed_failure(lf)
+        except _BUILD_FAILURES as exc:
+            found = exc
+        return found if found is not None and _what_it_says(found) == said else None
+
     number, error = count, whole
     while number >= 1:
         shorter, _ = attempt(number - 1)
         if shorter is None:
             return number, error
         if _what_it_says(shorter) != said:
-            break
+            shorter = error_on_that_column(number - 1)
+            if shorter is None:
+                break
         number, error = number - 1, shorter
     return None, whole
 

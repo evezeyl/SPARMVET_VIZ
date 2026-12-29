@@ -18,6 +18,7 @@ Mutation index (each seen failing): MUTATION F1 the orchestrator re-raises the b
 MUTATION F2 `first_failing_step` returns the last step -> the step numbers fail.
 MUTATION F3 `first_failing_step` searches by halving -> the dropped-column tests fail.
 MUTATION F4 `first_failing_step` walks on past a start with another error -> the "no number" tests fail.
+MUTATION F5 the start is not run again on the column of the error -> the several-columns tests give more than one answer.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_build_failure_names.py -q
 """
@@ -235,6 +236,24 @@ def test_two_values_that_do_not_fit_get_no_number_rather_than_a_wrong_one(tmp_pa
     assert not re.search(r"step \d", text) and "None" not in text and "conversion" in text, text
     assert "step the message names" not in error.value.tip and "Check the steps" in error.value.tip
     assert error.value.failed_at.step is None
+
+
+CAST_BOTH = {"action": "polars_cast", "columns": ["score", "group"], "dtype": "Float64"}
+
+
+@pytest.mark.parametrize("where", ["t1", "c1"], ids=["source table", "join"])
+@pytest.mark.parametrize("steps", [[CAST_BOTH, KEEP_ALL], [CAST_BOTH, KEEP_ALL, KEEP_ALL], [CAST_BOTH, PIVOT]],
+                         ids=["one step after", "two steps after", "a step that computes after"])
+def test_one_step_with_bad_values_in_two_columns_gets_the_same_answer_every_time(tmp_path, where, steps):
+    world = World(tmp_path, **{where: steps})
+    said = set()
+    for _ in range(30):      # the engine names one column or the other from run to run
+        with pytest.raises((IngestionError, TransformationError)) as error:
+            world.tier1()
+        text = str(error.value)
+        assert "step 1 ('polars_cast')" in text, text
+        said.add(re.sub(r"column '\w+'.*", "", text))
+    assert len(said) == 1, said
 
 
 def test_the_engine_sentence_loses_its_plan_and_stays_short():

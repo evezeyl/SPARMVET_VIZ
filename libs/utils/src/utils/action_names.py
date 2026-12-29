@@ -11,7 +11,7 @@ Only names that a consumer needs are listed; add one with its first consumer.
 
 # @deps
 # provides: constant:JOIN, constant:SELECT, constant:DROP, constant:WITH_COLUMNS, constant:FILTER, constant:CAST,
-#           constant:STR_STRIP_CHARS, constant:STR_REPLACE_ALL, constant:UNIQUE, constant:DROP_NULLS, constant:SORT, constant:SAMPLE, constant:JOIN_ASOF, constant:JOIN_WHERE, constant:GROUP_BY, constant:GROUP_BY_DYNAMIC, constant:ROLLING, constant:TOP_N_OTHER, constant:LIST_JOIN, constant:COMPLETE, constant:REVERSE, constant:INTERPOLATE, constant:ALL_HORIZONTAL, constant:ANY_HORIZONTAL, constant:MAX_HORIZONTAL, constant:MEAN_HORIZONTAL, constant:MIN_HORIZONTAL, constant:SUM_HORIZONTAL, constant:DT_TRUNCATE, constant:LIST_SLICE, constant:HEAD, constant:TAIL, constant:SLICE,
+#           constant:STR_STRIP_CHARS, constant:STR_REPLACE_ALL, constant:UNIQUE, constant:DROP_NULLS, constant:SORT, constant:SAMPLE, constant:JOIN_ASOF, constant:JOIN_WHERE, constant:GROUP_BY, constant:GROUP_BY_DYNAMIC, constant:ROLLING, constant:TOP_N_OTHER, constant:LIST_JOIN, constant:COMPLETE, constant:REVERSE, constant:INTERPOLATE, constant:ALL_HORIZONTAL, constant:ANY_HORIZONTAL, constant:MAX_HORIZONTAL, constant:MEAN_HORIZONTAL, constant:MIN_HORIZONTAL, constant:SUM_HORIZONTAL, constant:DT_TRUNCATE, constant:LIST_SLICE, constant:COLUMNWISE, constant:HEAD, constant:TAIL, constant:SLICE,
 #           constant:REMOVE, constant:RENAME, constant:LIMIT, constant:GATHER_EVERY, constant:WITH_ROW_INDEX, constant:SUM, constant:CUM_SUM, constant:CUM_COUNT, constant:RANK, constant:FILL_NULL, constant:TOP_K, constant:BOTTOM_K, constant:DROP_NANS, constant:PIVOT, constant:UNPIVOT, constant:UNNEST, constant:DESCRIBE, constant:SHIFT, constant:FILL_NAN, constant:POSITION_ACTIONS, constant:REMOVED_ACTIONS, constant:TIER1_ONLY
 # consumed_by: libs/utils/src/utils/recipe_check.py, libs/utils/src/utils/contract_migration.py, libs/utils/src/utils/key_drop.py, libs/transformer/tests/test_action_names.py,
 #              libs/utils/src/utils/t3_translator.py, libs/utils/src/utils/build_failure.py, libs/transformer/src/transformer/data_assembler.py,
@@ -77,6 +77,9 @@ MIN_HORIZONTAL = "polars_min_horizontal"
 SUM_HORIZONTAL = "polars_sum_horizontal"
 DT_TRUNCATE = "polars_dt_truncate"
 LIST_SLICE = "polars_list_slice"
+# The casts, fills, text steps and rounding: one call on each column of `columns` on its own, so that the step run on one of its columns does to that column
+# exactly what the whole step does (the search for a failing step, `utils.build_failure`).
+COLUMNWISE = (CAST, FILL_NULL, FILL_NAN, ROUND, STR_STRIP_CHARS, STR_REPLACE_ALL, STR_EXTRACT, STR_SPLIT, STR_SPLITN)
 
 # Removed action names and what replaces them: refused, with the replacement and the reason (never run, no alias).
 REMOVED_ACTIONS = {

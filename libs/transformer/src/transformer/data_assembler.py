@@ -189,7 +189,9 @@ class DataAssembler:
             if isinstance(earlier, pl.exceptions.ComputeError):
                 refused = explain_validation_error(earlier, self.join_checks)
         if refused is None:
-            problem, found = step_at_fault(read, frames, steps, number, exc)
+            problem, found = step_at_fault(
+                read, frames, steps, number, exc,
+                lambda some: DataAssembler(self.ingredients, recipe_id=self.recipe_id, join_id=self.join_id).assemble(some))
             refused = explain_validation_error(Exception(problem), self.join_checks)
         if refused is not None:
             raise refused from exc

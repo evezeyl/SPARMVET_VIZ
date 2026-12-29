@@ -10,7 +10,7 @@
 # @end_deps
 import logging
 import polars as pl
-from typing import Dict, Any, List
+from typing import Any, Callable, Dict, List
 # Import the registry functions
 from transformer.registry import get_action_function, unknown_action_fix
 from utils.step_migration import removed_action_catalog
@@ -18,7 +18,7 @@ from utils.action_names import JOIN
 from utils.errors import TransformationError, DataAnalysisRecipeError, SPARMVET_Error
 from utils.recipe_tiers import NAMED_TIERS, OLD_AUDIT_LIST, TWO_LIST_REMOVED, named_places
 from utils.pipeline_error import PipelineError
-from utils.build_failure import computed_failure, first_failing_step, short_engine_text, without_counts
+from utils.build_failure import computed_failure, first_failing_step, narrowing, short_engine_text, without_counts
 
 
 def failed_step_words(step_number: int, action_name: str, exc: BaseException) -> str:
@@ -38,7 +38,7 @@ def failed_step_words(step_number: int, action_name: str, exc: BaseException) ->
     return f"{head} with an unexpected error: {what}"
 
 
-def step_at_fault(read: list, frames: list, steps: list, number: int, exc: BaseException) -> tuple:
+def step_at_fault(read: list, frames: list, steps: list, number: int, exc: BaseException, rerun: Callable[[list], Any] = None) -> tuple:
     """(the sentence, the number of the step that is wrong or None) when step `number` (1-based) of `steps` raised `exc`.
 
     A table is lazy: a step that names a missing column is often told only by a LATER step that is the first to read the column names. `read` holds the tables
@@ -55,7 +55,7 @@ def step_at_fault(read: list, frames: list, steps: list, number: int, exc: BaseE
                 raise exc       # the whole list, as far as it was run: it fails with `exc`
             return frames[k]
 
-        found, error = first_failing_step(prefix, number)
+        found, error = first_failing_step(prefix, number, narrowing(rerun, steps) if rerun else None)
     except (Exception, pl.exceptions.PanicException):   # the search for the step never replaces the failure by another one
         return f"A step failed, and the app could not find which one: {short_engine_text(exc)}", None
     if found is None:
@@ -192,7 +192,7 @@ class DataWrangler:
                 transformed_lf = action_func(transformed_lf, dict(rule))
                 frames.append(transformed_lf)
             except pl.exceptions.ColumnNotFoundError as exc:
-                problem, number = step_at_fault([lf], frames, wrangling_rules, step_idx, exc)
+                problem, number = step_at_fault([lf], frames, wrangling_rules, step_idx, exc, lambda some: self.run(lf, some))
                 pe = PipelineError(
                     component="DataWrangler",
                     problem=problem,
@@ -207,7 +207,7 @@ class DataWrangler:
                 print(pe.format())
                 raise TransformationError(pe.problem, tip=pe.fix, pipeline_error=pe) from exc
             except Exception as exc:
-                problem, number = step_at_fault([lf], frames, wrangling_rules, step_idx, exc)
+                problem, number = step_at_fault([lf], frames, wrangling_rules, step_idx, exc, lambda some: self.run(lf, some))
                 pe = PipelineError(
                     component="DataWrangler",
                     problem=problem,
