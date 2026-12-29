@@ -231,8 +231,8 @@ Words on screen are PROVISIONAL.
 - [ ] **AUDIT-WARNINGS-D1266** `[sonnet/high]` (D-1266, D-0095, D-0149): the approved checks not yet built: counts with entities, entities that lose all rows, large removal, the recorded "I understand" tick. C3 is INCOMPLETE-REMOVAL-LINE, C1 is built. A warning never blocks.
   - Carried from AUDIT-WARN (item 684): OPEN (M113 point 4): many DIVERSE steps at different places are the warning; how to measure 'diverse', the thresholds, the wording, and whether 'x percent of the rows were removed by audit steps' goes into the report; data-scientist viewpoint first.
   - Also from AUDIT-WARN (D-0095, warning, never a block): a step that overlaps or contradicts an earlier one, and a step that leaves a table or a plot empty: not built (`HOME.md` says so). A series of steps of the same kind counts as one change; the fourth point (diverse steps) is not to be built yet.
-- [ ] **BLUEPRINT-ENGINE-HELP** `[sonnet/medium]` (D-1154): the "?" help on a step or layer, taken from the engine.
-- [ ] **BLUEPRINT-YAML-FIELD-MARK** `[sonnet/medium]` (D-1154): the recipe text view marks the lines of the field being filled.
+- [x] **BLUEPRINT-ENGINE-HELP** `[sonnet/medium]` (D-1154): the "?" help on a step or layer, taken from the engine.
+- [x] **BLUEPRINT-YAML-FIELD-MARK** `[sonnet/medium]` (D-1154): the recipe text view marks the lines of the field being filled.
 - [ ] **HELPER-EXTRA-INSTRUCTIONS** `[sonnet/low]` (D-1143, D-1150): `build_request` takes additions and no caller passes them; the app's own rules stay whatever is added. With HELPER-WAY-B-498 (what a deployment or person may add is not decided).
 - [ ] **PLOT-WEIGHT-IN-DENSITY-LATER** `[sonnet/medium]` (666, 102.3): a correct weighted density, violin and box calculation, later, if somebody needs it. Refused today.
 

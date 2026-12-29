@@ -5,7 +5,7 @@ button with a payload; a Save reads the boxes of one part and writes what change
 
 # @deps
 # provides: class:FormPanels
-# consumes: app/blueprint/form_model.py, app/blueprint/form_text.py, app/blueprint/open_forms.py, app/blueprint/typed_values.py (the screen hands it in)
+# consumes: app/blueprint/field_mark.py, app/blueprint/help_view.py, app/blueprint/form_model.py, app/blueprint/form_text.py, app/blueprint/open_forms.py, app/blueprint/typed_values.py (the screen hands it in)
 # consumed_by: app/blueprint/screen.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 2.2, 2.5)
 # @end_deps
@@ -18,8 +18,11 @@ from typing import Any, Callable, List, Optional
 
 from shiny import reactive, ui
 
+from app.blueprint import words
+from app.blueprint.field_mark import NEW_ENTRY, tagged
 from app.blueprint.form_model import Advice
 from app.blueprint.form_text import LIST_HELP, NOT_SET
+from app.blueprint.help_view import help_parts
 from app.blueprint.open_forms import CHANGED_MEANWHILE, Drawn, Held, is_there, mark
 from app.blueprint.screen_model import Done, Refused
 from app.blueprint.used_panel import click as _click
@@ -125,7 +128,7 @@ class FormPanels:
             if row.control is None:
                 out.append(ui.div(ui.strong(row.label + ": "), row.text, class_="spv-bp-nodenote"))
             else:
-                drawn = self.box(self.box_id(sel, part.ident, row.name), row.label, row.control, rows=3, group=part.ident)
+                drawn = tagged(self.box(self.box_id(sel, part.ident, row.name), row.label, row.control, rows=3, group=part.ident), sel.key, row.path)
                 if row.remove:                                      # the button that removes it stands beside it
                     drawn = ui.div(drawn, _button(f"Remove {row.label}", self.ns("part_remove"), {"part": part.ident, "row": row.name}), class_="spv-bp-boxrow")
                 out.append(drawn)
@@ -154,6 +157,8 @@ class FormPanels:
         else:
             box_id = self.box_id(sel, part.ident, "add value")
             value_box = ui.input_text(box_id, "Text shown", value=self.typed.shown(box_id, "", group), width="100%")
+        path = (*sel.path, part.add, NEW_ENTRY)
+        key_box, value_box = tagged(key_box, sel.key, path), tagged(value_box, sel.key, path)
         return ui.div(key_box, value_box, ui.div(_button("Add", self.ns("part_add"), part.ident), class_="spv-bp-row"))
 
     def _open_list(self, box_id: str, label: str, offered: Any, group: str) -> Any:
@@ -173,15 +178,17 @@ class FormPanels:
             said = ", ".join(f"{k}: {v}" for k, v in args.items())
             buttons = [_button(label, self.ns("layer_act"), {"act": act, "i": i, "mark": mark(layer)})
                        for label, act in (("Arguments", "open"), ("Up", "up"), ("Down", "down"), ("Remove", "remove"))]
+            asked, told = help_parts("component", str(held.get("name", "(no name)")), self.ns(f"help_layer_{i}"), words.HELP_LAYER.format(number=i + 1))
             out.append(ui.div(ui.div(ui.strong(f"{i + 1}. {held.get('name', '(no name)')}"), ui.span(f" {said}" if said else "", class_="spv-bp-nodenote")),
-                              ui.div(*buttons, class_="spv-bp-layerbuttons"), **{"data-layer": str(i), "data-open": "true" if i == chosen else "false"}))
+                              ui.div(*buttons, asked, class_="spv-bp-layerbuttons"), told, **{"data-layer": str(i), "data-open": "true" if i == chosen else "false"}))
         if not layers:
             out.append(ui.div("No layer yet.", class_="spv-bp-nodenote"))
         if sel.kind == "plot":
             out.append(ui.output_ui(self.ns("layer_advices")))      # its own output: drawing the figure does not draw the form again
         new_id = self.box_id(sel, "layers", "new")
-        out.append(ui.input_selectize(new_id, "Component to add", choices={"": NOT_SET} | {n: n for n in m.component_names()},
-                                      selected=self.typed.shown(new_id, "", "new layer"), width="100%"))
+        out.append(tagged(ui.input_selectize(new_id, "Component to add", choices={"": NOT_SET} | {n: n for n in m.component_names()},
+                                             selected=self.typed.shown(new_id, "", "new layer"), width="100%"), sel.key, (*sel.path, "layers", len(layers))))
+        out.append(ui.output_ui(self.ns("new_layer_help")))      # its own output: choosing a component does not draw the form again
         out.append(ui.div(_button("Add layer", self.ns("layer_act"), {"act": "add", "i": len(layers)}), class_="spv-bp-row"))
         return ui.div(*out, class_="spv-bp-form", **{"data-part": "layers"})
 
@@ -212,9 +219,10 @@ class FormPanels:
             out.append(self.part_view(m, sel, part))
         types = {"": "Choose a type..."} | {t: t for t in m.type_names()}
         name_id, type_id = self.box_id(sel, "new field", "name"), self.box_id(sel, "new field", "type")
+        new_path = (*sel.path, "input_fields", NEW_ENTRY)
         out.append(ui.div(ui.div("Add a field (a column of the file)", class_="spv-bp-h"),
-                          ui.input_text(name_id, "Name of the column", value=self.typed.shown(name_id, "", "new field"), width="100%"),
-                          ui.input_select(type_id, "Type", choices=types, selected=self.typed.shown(type_id, "", "new field"), width="100%"),
+                          tagged(ui.input_text(name_id, "Name of the column", value=self.typed.shown(name_id, "", "new field"), width="100%"), sel.key, new_path),
+                          tagged(ui.input_select(type_id, "Type", choices=types, selected=self.typed.shown(type_id, "", "new field"), width="100%"), sel.key, new_path),
                           ui.div(_button("Add field", self.ns("field_add"), sel.key), class_="spv-bp-row"), class_="spv-bp-form", **{"data-part": "new field"}))
         return out
 

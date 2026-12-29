@@ -240,7 +240,7 @@ def engine_help_of_component(name: str) -> Dict[str, Any]:
     schema = COMPONENT_SCHEMAS[name]
     wraps = schema.get("wraps") or []
     return {"name": name, "summary": schema.get("summary", ""), "description": schema.get("description", ""),
-            "wraps": wraps, "engine_help": wrapped_doc(wraps)}
+            "wraps": wraps, "engine_help": wrapped_doc(wraps), "not_exposed": dict(schema.get("not_exposed") or {})}
 
 
 apply()
