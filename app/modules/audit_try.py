@@ -57,6 +57,7 @@ NOTHING_SHOWN = "Show an item first: the step is tried at the place shown. Nothi
 TRIAL_WORDS = STATE_WORDS[TRIAL]
 NO_ROW_REMOVED = "No row was removed here. Either nothing matched, or the step is at a wrong place."   # D-0845, PROVISIONAL (words)
 COUNTING = "Counting the rows each place loses..."                                         # PROVISIONAL (D-0650)
+COUNTING_DROP = "Counting what dropping the columns changes at each place..."      # PROVISIONAL words: the column drop's own "Try"
 
 
 def trial_places(shown_place: Optional[str], chosen: Sequence[str], graph: RecipeGraph, lineage: Lineage) -> Tuple[Tuple[str, ...], str]:
