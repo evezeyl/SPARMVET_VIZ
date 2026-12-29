@@ -136,7 +136,7 @@ def test_the_list_never_opens_a_session_by_itself(page: Page, app):
     page.locator(f"{LIST} .spv-session-list-continue").first.click()      # 3
     page.wait_for_selector(f"#home_groups_nav .nav-link:has-text('{OLD}')", timeout=OPENING_WAIT_MS)
     _wait_shiny(page, OPENING_WAIT_MS)
-    assert page.locator(LIST).count() == 0 or not page.locator(LIST).is_visible() or page.locator(f"{LIST} .spv-session-list-row").count() == 0
+    expect(page.locator(LIST)).to_be_hidden(timeout=60_000)
     expect(page.locator("body")).to_contain_text("The data of this session is loaded")
 
     _choose(page, OTHER)      # 4
@@ -193,5 +193,8 @@ def test_a_session_made_on_an_older_template_is_marked(page: Page, app):
     assert page.locator(f"{LIST} .spv-session-list-row").filter(has_text="older version").count() == 2, "only the two older sessions are marked"
     older.first.locator(".spv-session-list-continue").click()
     expect(page.locator("#home_template_notice")).to_be_visible(timeout=OPENING_WAIT_MS)      # the changed-template notice comes first
-    assert OLD in _tabs(page) or _tabs(page) == [], _tabs(page)
+    _wait_shiny(page, OPENING_WAIT_MS)
+    assert _tabs(page) == [], "nothing is built or drawn until the user chooses in the notice"
+    page.locator("#home_template_notice button").filter(has_text="Keep my copy").click()
+    page.wait_for_selector(f"#home_groups_nav .nav-link:has-text('{OLD}')", timeout=OPENING_WAIT_MS)
     assert NEW not in _tabs(page), "the session runs its own copy, never the changed template"

@@ -30,7 +30,7 @@ import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
-from app.tests.browser_view import preview_rows, show_place, set_mode, wait_preview_rows, wait_shiny
+from app.tests.browser_view import ADDING_CLASS, confirm_and_add, preview_rows, show_place, set_mode, wait_preview_rows, wait_shiny
 from app.tests.conftest import shiny_app  # noqa: F401
 from app.modules.audit_tiers import tier_value
 from app.tests.test_audit_try_browser import (AREA, app_dir, HEATMAP_PLACE, LAUNCH, NEEDS_AUDIT, PANEL, PLOT, RECIPE, back_to_a_clean_page, build_condition, build_list_condition, close_notices, enter_audit,  # noqa: F401
@@ -71,12 +71,12 @@ def reason_box(page: Page):
 
 def remove_every_step(page: Page) -> None:
     for _ in range(5):
-        wait_shiny(page)    # a click while Shiny is busy can land on the busy overlay or on a card that is drawn again (found 2026-12-01 in a run of the whole file)
+        wait_shiny(page, 60_000)    # a click while Shiny is busy can land on the busy overlay or on a card that is drawn again (found 2026-12-01 in a run of the whole file)
         buttons = page.locator("[id^='t3_delete_']")
         if not buttons.count():
             return
         buttons.first.click()
-        wait_shiny(page)
+        wait_shiny(page, 60_000)
 
 
 def try_at_resfinder(page: Page, tables) -> None:
@@ -199,6 +199,163 @@ def test_two_places_are_written_one_at_a_time_with_one_reason_and_the_other_plac
     remove_every_step(page)
     if GHOST:
         assert [n for n in newest_session_steps() if n["reason"] == REASON] == []
+
+
+# Both clicks and the reading of the page happen before any answer of the server can be handled: one script, and the reading waits one timer turn only.
+_PRESS_BOTH = """async () => {
+    const buttons = () => [...document.querySelectorAll("button[id^='place_add_']")];
+    const [first, second] = buttons();
+    const words = () => [...document.querySelectorAll('.spv-step-adding')].map(e => e.textContent).join('');
+    const before = [document.querySelectorAll('.spv-step-adding').length, words()];      // in the page, empty: a screen reader hears what is put in
+    first.click();
+    await new Promise(r => setTimeout(r, 0));
+    const held = buttons().map(b => b.disabled);
+    const line = words().includes('"Confirm and add" buttons work again');
+    second.click();      // the other place, while the app works
+    return {before, held, line};
+}"""
+
+
+@NEEDS_AUDIT
+def test_from_the_click_until_the_answer_the_buttons_are_off_and_the_page_says_so(ready: Page, tables):
+    """The add takes many seconds. Before, both buttons stayed on and nothing was said, and a press on the other place was dropped without a word (the places still pending are drawn under a new
+    number when the first one is written)."""
+    page = ready
+    enter_audit(page)
+    victim = tables["resfinder"]["sample_id"].drop_nulls().unique().sort()[0]
+    show_place(page, "T1:ResFinder", keep_chosen=True)
+    _line(page, "T1:Quality_metrics").click()
+    wait_shiny(page)
+    build_list_condition(page, "sample_id", "not_in", victim)
+    press_try(page)
+    expect(page.locator(ADD)).to_have_count(2, timeout=60_000)
+    reason_box(page).fill(REASON)
+    reason_box(page).press("Tab")
+    expect(page.locator(ADD).first).to_be_enabled(timeout=15_000)
+    expect(page.locator(".spv-step-adding")).to_be_hidden()
+    said = page.evaluate(_PRESS_BOTH)
+    assert said == {"before": [1, ""], "held": [True, True], "line": True}, said
+    expect(page.locator("#shiny-notification-panel")).to_contain_text("Written at 1 of 2 places", timeout=90_000)
+    expect(page.locator(ADD), "the other place is still pending: the press on it was not possible").to_have_count(1, timeout=60_000)
+    expect(page.locator(ADD)).to_be_enabled(timeout=15_000)
+    expect(page.locator(".spv-step-adding")).to_be_hidden()
+    wait_shiny(page, 60_000)
+    expect(page.locator("[id^='t3_delete_']")).to_have_count(1, timeout=15_000)
+    confirm_and_add(page, page.locator(ADD))
+    expect(page.locator(PANEL)).to_have_count(0, timeout=15_000)
+    show_place(page, "T1:ResFinder", keep_chosen=False)
+    remove_every_step(page)
+    show_place(page, "T1:Quality_metrics", keep_chosen=False)
+    remove_every_step(page)
+
+
+@NEEDS_AUDIT
+def test_a_click_the_app_refuses_says_why_and_gives_the_button_back(ready: Page, tables):
+    page = ready
+    try_at_resfinder(page, tables)
+    reason_box(page).fill("counted, never stored")      # words the app keeps for its own counting copies (`trial_guard.py`): the step is refused at the click
+    reason_box(page).press("Tab")
+    expect(page.locator(ADD)).to_be_enabled(timeout=15_000)
+    button_id = page.locator(ADD).get_attribute("id")
+    page.locator(ADD).focus()
+    page.keyboard.press("Enter")
+    page.wait_for_function("(name) => !document.documentElement.classList.contains(name)", arg=ADDING_CLASS, timeout=90_000)
+    expect(page.locator("#shiny-notification-panel")).to_contain_text("Nothing was written", timeout=30_000)
+    expect(page.locator(ADD)).to_be_enabled()
+    assert _focused(page) == button_id, "the keyboard is where it was"
+    assert not reason_box(page).evaluate("e => e.readOnly"), "the reason can be corrected"
+    expect(page.locator(".spv-step-adding")).to_be_hidden()
+    assert page.locator("[id^='t3_delete_']").count() == 0
+
+
+def _focused(page: Page) -> str:
+    return page.evaluate("() => document.activeElement === document.body ? 'body' : document.activeElement.id")
+
+
+def _adding(page: Page) -> bool:
+    return page.evaluate("(name) => document.documentElement.classList.contains(name)", ADDING_CLASS)
+
+
+@NEEDS_AUDIT
+def test_what_is_typed_while_the_add_runs_stays_with_its_place_and_the_keyboard_goes_on_from_there(ready: Page, tables):
+    """The answer draws the boxes again. Before, the note of the other place and the initials typed while the app worked were gone, and the keyboard focus was nowhere."""
+    page = ready
+    enter_audit(page)
+    victim = tables["resfinder"]["sample_id"].drop_nulls().unique().sort()[0]
+    show_place(page, "T1:ResFinder", keep_chosen=True)
+    _line(page, "T1:Quality_metrics").click()
+    wait_shiny(page)
+    build_list_condition(page, "sample_id", "not_in", victim)
+    press_try(page)
+    expect(page.locator(ADD)).to_have_count(2, timeout=60_000)
+    reason_box(page).fill(REASON)
+    reason_box(page).press("Tab")
+    expect(page.locator(ADD).first).to_be_enabled(timeout=15_000)
+    notes = page.locator("input[id^='trial_note_']")
+    initials = page.locator("input[id^='trial_initials_']")
+    note_before = notes.nth(1).get_attribute("id")
+    page.locator(ADD).first.focus()
+    page.keyboard.press("Enter")
+    page.wait_for_function("() => document.querySelector(\"input[id^='trial_reason_']\").readOnly", timeout=5_000)
+    assert [notes.nth(i).evaluate("e => e.readOnly") for i in (0, 1)] == [True, False], "the note of the place being written is held, the other one is not"
+    initials.fill("JD")
+    notes.nth(1).fill("asked Jane Doe")      # the person is now in this box
+    assert _adding(page), "typed while the app worked; if not, the add was too fast for this test"
+    expect(page.locator("#shiny-notification-panel")).to_contain_text("Written at 1 of 2 places", timeout=90_000)
+    wait_shiny(page, 60_000)
+    expect(page.locator(ADD)).to_have_count(1, timeout=60_000)
+    expect(notes).to_have_count(1)
+    assert notes.get_attribute("id") != note_before, "the box is a new one"
+    expect(notes).to_have_value("asked Jane Doe")
+    expect(initials).to_have_value("JD")
+    assert _focused(page) == notes.get_attribute("id"), "the person moved to the note of the other place and is still there"
+    expect(page.locator(CARDS)).not_to_contain_text("asked Jane Doe")      # not on the step of the other place
+    # the second add, with the keyboard and no move: the decision is complete, its boxes and button are gone, the focus goes to the Pipeline Audit panel
+    page.locator(ADD).focus()
+    page.keyboard.press("Enter")
+    page.wait_for_function("(name) => !document.documentElement.classList.contains(name)", arg=ADDING_CLASS, timeout=90_000)
+    assert _focused(page) == "audit_sidebar"
+    wait_shiny(page, 60_000)
+    show_place(page, "T1:Quality_metrics", keep_chosen=False)      # the cards are the steps of the item shown
+    expect(page.locator(CARDS)).to_contain_text("Note at this place: asked Jane Doe", timeout=30_000)
+    expect(page.locator(CARDS)).to_contain_text("JD)")                # the initials typed during the first add are on the second step
+    show_place(page, "T1:ResFinder", keep_chosen=False)
+    remove_every_step(page)
+    show_place(page, "T1:Quality_metrics", keep_chosen=False)
+    remove_every_step(page)
+
+
+@NEEDS_AUDIT
+def test_after_a_taken_add_the_focus_goes_to_the_note_of_the_place_still_pending_and_a_person_who_moved_is_left_alone(ready: Page, tables):
+    page = ready
+    enter_audit(page)
+    victim = tables["resfinder"]["sample_id"].drop_nulls().unique().sort()[0]
+    show_place(page, "T1:ResFinder", keep_chosen=True)
+    _line(page, "T1:Quality_metrics").click()
+    wait_shiny(page)
+    build_list_condition(page, "sample_id", "not_in", victim)
+    press_try(page)
+    expect(page.locator(ADD)).to_have_count(2, timeout=60_000)
+    reason_box(page).fill(REASON)
+    reason_box(page).press("Tab")
+    expect(page.locator(ADD).first).to_be_enabled(timeout=15_000)
+    page.locator(ADD).first.focus()
+    page.keyboard.press("Enter")
+    page.wait_for_function("(name) => !document.documentElement.classList.contains(name)", arg=ADDING_CLASS, timeout=90_000)
+    note = page.locator("input[id^='trial_note_']")
+    expect(note).to_be_focused(timeout=30_000)      # a text box: a second Enter writes nothing
+    wait_shiny(page, 60_000)
+    page.locator(ADD).focus()
+    page.keyboard.press("Enter")
+    page.locator("#shown_band_ui").click()      # the person goes elsewhere while the app works
+    assert _adding(page)
+    page.wait_for_function("(name) => !document.documentElement.classList.contains(name)", arg=ADDING_CLASS, timeout=90_000)
+    assert _focused(page) == "body", "the person moved: the focus is not moved for them"
+    wait_shiny(page, 60_000)
+    show_place(page, "T1:ResFinder", keep_chosen=False)
+    remove_every_step(page)
+    show_place(page, "T1:Quality_metrics", keep_chosen=False)
+    remove_every_step(page)
 
 
 @NEEDS_AUDIT

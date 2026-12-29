@@ -1344,12 +1344,12 @@ class ScreenModel(FormParts):
         if name.endswith(".data.yaml"):
             return Refused("The example-data file is changed by uploading a data file, not in the text.")
         old = next((t for n, t in self.files() if n == name), None)
-        if drawn is not None and old != drawn:
+        sent = text.replace("\r\n", "\n")
+        if drawn is not None and old != drawn and (old is None or sent != old.replace("\r\n", "\n")):      # a file that already holds the text loses nothing
             self.session.reread()
             return Refused(words.TEXT_CHANGED)
         if old is not None:
             # a text area sends one kind of new line and drops a first one: neither is a change the user made
-            sent = text.replace("\r\n", "\n")
             if sent == old or (old.startswith("\n") and sent == old[1:]):
                 return Done("Nothing changed.")
             text = "\n" + sent if old.startswith("\n") and not sent.startswith("\n") else sent

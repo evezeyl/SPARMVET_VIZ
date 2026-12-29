@@ -91,6 +91,7 @@ def _plot_with_two_layers(page: Page) -> None:
 def test_what_was_typed_for_one_layer_is_not_shown_or_saved_in_another(page: Page):
     _plot_with_two_layers(page)
     _click(page, _row(page, 0).locator("button:text-is('Arguments')"))
+    expect(_row(page, 0)).to_have_attribute("data-open", "true")    # the form of layer 1 is open: what is typed next does not go into the form of layer 2
     _opacity(page).fill("0.3")
     _wait(page)
     _click(page, _row(page, 1).locator("button:text-is('Arguments')"))

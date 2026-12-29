@@ -12,6 +12,7 @@ import json
 from pathlib import Path
 
 from app.tests.conftest import shiny_app  # noqa: F401 - re-exports the fixture
+from app.tests.page_quiet import wait_quiet
 from playwright.sync_api import Page, expect
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
@@ -24,7 +25,7 @@ OPENING_WAIT_MS = 90_000  # HOME may still be opening its first recipe when the 
 
 
 def _idle(page: Page, timeout: int = 60_000):
-    page.wait_for_function("!document.documentElement.classList.contains('shiny-busy')", timeout=timeout)
+    wait_quiet(page, timeout)
 
 
 def _options(page: Page) -> list:

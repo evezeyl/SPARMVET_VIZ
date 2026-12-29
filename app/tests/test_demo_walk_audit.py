@@ -46,6 +46,7 @@ from app.tests.test_filters_cleared_on_recipe_change import _choose_column_firml
 from app.tests.test_lineage_view_browser import _clear_choice, _line, _open_panel
 from app.tests.test_shiny_smoke import OPENING_WAIT_MS, _choose_fb_op, _choose_recipe, _open_app, _open_filters_panel, _wait_shiny
 from app.tests.example_data_page import answer
+from app.tests.page_quiet import wait_quiet
 
 ANSWERS_THE_EXAMPLE_DATA_QUESTION = True      # the walk answers the example-data question by hand, as the demo does (example_data_page.py)
 
@@ -133,7 +134,7 @@ def stage_try(page: Page, expected: dict) -> None:
     _wait_shiny(page)
     expect(page.locator("#step_try")).to_be_visible(timeout=10_000)
     page.locator("#step_try").click()
-    page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=90_000)
+    wait_quiet(page, 90_000)
     panel = page.locator(".spv-trial-panel")
     expect(panel).to_contain_text("TRIAL: Nothing applied, saved, nor exported", timeout=60_000)
     expect(panel).to_contain_text(f"the step removes {expected['removed']} rows of {expected['before']} here")
@@ -189,7 +190,7 @@ def stage_add_plot(page: Page, expected: dict) -> None:
     page.locator("#filter_add_row").click()
     _wait_shiny(page)
     page.locator("#step_try").click()
-    page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=90_000)
+    wait_quiet(page, 90_000)
     panel = page.locator(".spv-trial-panel")
     expect(panel).to_contain_text(f"the step removes {expected['removed2']} rows of {expected['after_table']} here", timeout=60_000)
     wait_preview_rows(page, expected["after2"], timeout=60_000)
@@ -201,7 +202,7 @@ def stage_add_plot(page: Page, expected: dict) -> None:
     # The notice stays 8 s (trial_handlers.py, `duration=8`). Under load the busy wait can take longer than that, so the notice is awaited first: a wait for
     # the quiet page placed before it let the notice go away unseen (full run 2026-12-15, "element(s) not found"). The place is named so that the notice of an earlier step cannot match.
     expect(page.locator("#shiny-notification-panel")).to_contain_text(f"Step added to the audit pipeline at {PLOT_PLACE_WORDS}", timeout=90_000)
-    page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=60_000)
+    wait_quiet(page, 60_000)
     expect(panel).to_have_count(0, timeout=15_000)
     expect(page.locator("#audit_nodes_tier3")).to_contain_text("User verified", timeout=20_000)
     expect(page.locator("#audit_nodes_tier3")).to_contain_text("Written at T3: Antimicrobial resistance genes, one cell per sample and gene (for the heatmap) (of ResFinder_genes)")

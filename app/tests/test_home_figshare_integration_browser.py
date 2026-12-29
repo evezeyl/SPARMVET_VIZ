@@ -60,6 +60,5 @@ def test_figshare_integration_opens_from_the_selector_with_its_plots_and_audit_s
     wait_shiny(page, 60_000)
     lines = page.locator("#lineage_root .spv-lin-line")
     assert lines.count() == _expected_lineage_lines() > 3, (lines.count(), _expected_lineage_lines())
-    text = page.locator("#lineage_root").inner_text()
-    assert "fg_phenotypes" in text.lower().replace(" ", "_") or "phenotype" in text.lower(), text[:400]
+    assert page.locator("#lineage_root .spv-lin-line[data-id='DS:fg_phenotypes']").count() == 1, page.locator("#lineage_root").inner_text()[:400]
     assert page.locator("#shiny-notification-panel .shiny-notification-error").count() == 0

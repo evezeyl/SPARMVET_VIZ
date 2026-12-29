@@ -14,6 +14,7 @@ import shutil
 from pathlib import Path
 
 from app.tests.conftest import own_run_folder
+from app.tests.page_quiet import wait_quiet
 import pytest
 import yaml
 from playwright.sync_api import Page, expect
@@ -26,7 +27,7 @@ APP = Path(__file__).parent / "blueprint_helper_app.py"
 
 
 def _wait(page: Page) -> None:
-    page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=30000)
+    wait_quiet(page, 30000)
     page.wait_for_timeout(300)
 
 
