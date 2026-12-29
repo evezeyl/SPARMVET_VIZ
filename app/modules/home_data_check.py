@@ -30,6 +30,11 @@ class HomeTableReader:
     def __init__(self, orchestrator) -> None:
         self.orchestrator = orchestrator
 
+    @property
+    def copy_advice(self) -> str:
+        """The sentence an advice to change the recipe carries when the view runs its own copy (`DataOrchestrator.copy_advice`)."""
+        return self.orchestrator.copy_advice
+
     def prepare_ingredient(self, table_id: str, schema: dict, recipe_id: str, recipe: dict):
         return self.orchestrator.prepare_ingredient(table_id, schema, recipe_id=recipe_id, recipe=recipe)
 

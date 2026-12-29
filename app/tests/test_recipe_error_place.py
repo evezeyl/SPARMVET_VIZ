@@ -12,7 +12,7 @@ import pytest
 import yaml
 
 from app.blueprint.check_service import CheckService
-from app.modules.home_data_check import validate_data_analysis_recipe_data
+from app.modules.home_data_check import check_data_analysis_recipe_data, validate_data_analysis_recipe_data
 from app.modules.orchestrator import DataOrchestrator
 from app.shared.catalogues import checker_catalogs
 from app.shared.gate import checker_problems, validate_data_analysis_recipe
@@ -20,6 +20,7 @@ from utils.audit_copy import _differences
 from utils.errors import SPARMVET_Error, TransformationError
 from utils.recipe_check import check_recipe
 from utils.recipe_factory import minimal_recipe
+from utils.recipe_fault import copy_advice_for
 from utils.recipe_loader import load_recipe
 from utils.recipe_place import RecipeLines
 from utils.table_keys import load_data_analysis_recipe
@@ -346,3 +347,25 @@ def test_the_kept_data_check_of_a_session_copy_is_made_again_when_the_template_c
     steps = template_dir / "steps.yaml"
     steps.write_text("# a\n# b\n# c\n" + steps.read_text())
     assert "steps.yaml, line 5 " in said(), said()
+
+
+@pytest.mark.parametrize("session_panel", [True, False])
+def test_a_date_read_from_text_in_a_session_copy_says_what_to_do(tmp_path, session_panel):
+    """The refusal found by planning the steps (item 418) says, like the other advices, that the session runs its own copy of the recipe."""
+    path = make(tmp_path, [])
+    recipe = yaml.safe_load(path.read_text().replace("!include steps.yaml", "[]"))
+    name, schema = next(iter(recipe["data_schemas"].items()))
+    column = next(iter(schema["input_fields"]))
+    schema["tier1"] = {"steps": []}
+    schema["tier2"] = {"dated": {"ui_label": "Dated", "from": name, "steps": [
+        {"action": "polars_cast", "columns": [column], "dtype": "String"}, {"action": "polars_cast", "columns": [column], "dtype": "Date"}]}}
+    path.write_text(yaml.safe_dump(recipe, sort_keys=False), encoding="utf-8")
+
+    def advice_of(session_copy: bool) -> str:
+        check = check_data_analysis_recipe_data(path, with_ids=False, allowed_data_folders=[tmp_path], session_copy=session_copy, session_panel=session_panel)
+        found = [p for p in check.problems if "cannot be built" in p.problem]
+        assert found, [str(p) for p in check.problems]
+        return str(found[0].tip)
+
+    assert copy_advice_for(session_panel) in advice_of(True), advice_of(True)
+    assert copy_advice_for(session_panel) not in advice_of(False)
