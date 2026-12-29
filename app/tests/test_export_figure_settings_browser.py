@@ -90,3 +90,8 @@ def test_pdf_figures_with_an_html_report_say_that_the_report_shows_png_copies(lo
             expect(line).to_be_visible()
         else:
             expect(line).to_be_hidden()
+        docx_line = loaded.get_by_text("A DOCX report shows SVG copies of the figures, not the PDF files.")
+        if (plot, report) == ("pdf", "docx"):
+            expect(docx_line).to_be_visible()
+        else:
+            expect(docx_line).to_be_hidden()

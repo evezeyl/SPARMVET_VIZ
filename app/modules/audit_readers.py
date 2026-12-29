@@ -1,5 +1,5 @@
 # @deps
-# provides: function:readers_notice, function:computes_over_rows, function:row_by_row, function:worked_out_over_rows, const:AGGREGATING_ACTIONS, const:OVER_ROWS_ACTIONS, const:KEEPS_SOME_ROWS_ACTIONS, const:OVER_ROWS_SENTENCE, const:AFTER_KEEP_SENTENCE, const:AFTER_COMPLETE_SENTENCE
+# provides: function:readers_notice, function:computes_over_rows, function:text_over_rows, function:row_by_row, function:worked_out_over_rows, const:AGGREGATING_ACTIONS, const:OVER_ROWS_ACTIONS, const:KEEPS_SOME_ROWS_ACTIONS, const:OVER_ROWS_SENTENCE, const:AFTER_KEEP_SENTENCE, const:AFTER_COMPLETE_SENTENCE
 # consumes: libs/utils/src/utils/recipe_graph.py (RecipeGraph), libs/utils/src/utils/action_names.py (UNIQUE, GROUP_BY, FILTER, COMPLETE)
 # consumed_by: app/modules/audit_try.py (panel_model: the lines "who reads this place" of the trial panel), app/modules/incomplete_removal.py (worked_out_over_rows)
 # doc: .claude/design/studies/from_keyword_2026-12/DESIGN.md (sections 8.2, 9.3), D-1456, D-1469, D-1475, D-1520, D-1521
@@ -86,7 +86,12 @@ def computes_over_rows(step: dict) -> bool:
         texts = list(step["exprs"])
     else:
         return False
-    return any(isinstance(t, str) and (_OVER_ROWS_CALL.search(t) or _FILL_STRATEGY.search(t)) for t in texts)
+    return any(isinstance(t, str) and text_over_rows(t) for t in texts)
+
+
+def text_over_rows(text: str) -> bool:
+    """True when a formula reads other rows of a column (the calls and fill strategies above; the same heuristic, PROVISIONAL)."""
+    return bool(_OVER_ROWS_CALL.search(text) or _FILL_STRATEGY.search(text))
 
 
 # The proof that a step works ROW BY ROW: each row it gives comes from one row it reads, and what it writes there is worked out from that row alone. Everything not listed here is taken to

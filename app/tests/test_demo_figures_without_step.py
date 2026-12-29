@@ -3,6 +3,7 @@ change, row by row and in the same order; only the words that replace "no hit" d
 
 The recorded tables (`golden/demo_figure_tables_before_628.json`) are the 22 figure tables of the demo recipe at version 1.18. The words are mapped here, one by one: a
 word that changes without being listed, a lost row, a new row or a changed number fails.
+One column came later (D-1809) and is checked apart: `sequence_type_unknown` of the two heatmaps by sequence type, which only says which panel a row is drawn in.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_demo_figures_without_step.py -q
 """
@@ -39,6 +40,19 @@ WORDS = {
 }
 
 
+# the two figures whose table states the panel of each row (D-1809), and the sequence type that is set apart
+PANEL_PLOTS = ("resfinder_by_sequence_type", "virulence_by_sequence_type")
+PANEL_COLUMN, UNKNOWN_TYPE = "sequence_type_unknown", "Non Determined"
+
+
+def without_panel_column(table: dict) -> dict:
+    """The table without the panel column, after checking that it is 1 for the unknown sequence type and 0 for every other."""
+    at, sequence_type = table["columns"].index(PANEL_COLUMN), table["columns"].index("sequence_type")
+    assert [row[at] for row in table["rows"]] == [int(row[sequence_type] == UNKNOWN_TYPE) for row in table["rows"]]
+    assert {row[at] for row in table["rows"]} == {0, 1}
+    return {"columns": table["columns"][:at] + table["columns"][at + 1:], "rows": [row[:at] + row[at + 1:] for row in table["rows"]]}
+
+
 def mapped(table: dict) -> dict:
     return {"columns": table["columns"], "rows": [[WORDS.get(v, v) if isinstance(v, str) else v for v in row] for row in table["rows"]]}
 
@@ -67,7 +81,8 @@ def test_the_recorded_tables_are_the_figures_of_the_demo(now):
 
 @pytest.mark.parametrize("plot", sorted(RECORD))
 def test_the_figure_table_is_the_recorded_one_with_the_words_mapped(now, plot):
-    assert now[plot] == mapped(RECORD[plot])
+    table = without_panel_column(now[plot]) if plot in PANEL_PLOTS else now[plot]
+    assert table == mapped(RECORD[plot])
 
 
 def test_the_mapping_is_not_needed_twice():

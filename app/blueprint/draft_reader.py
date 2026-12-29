@@ -23,7 +23,7 @@ from typing import Iterator, Optional, Sequence, Union
 
 import polars as pl
 
-from app.shared.build import ReadMemo, SourceFile, duplicate_ids_of, empty_cells_of, id_report, ingredient_parts, repeated_lines_of
+from app.shared.build import ReadMemo, SourceFile, duplicate_ids_of, empty_cells_of, explain_table_failure, id_report, ingredient_parts, repeated_lines_of
 from utils.data_folders import default_data_folders
 from utils.errors import IngestionError
 from utils.example_data import ExampleEntry, example_data_file_of, read_example_data
@@ -123,6 +123,9 @@ class DraftTableReader:
     def reads_only_session(self, recipe_id: str) -> bool:
         """A draft is a session of its own: a table the example data lists no file for has none (D-0968), and the problem says "in this session"."""
         return True
+
+    def explain_failure(self, exc: BaseException, table_id: str, schema: dict, recipe_id: str, recipe: dict) -> Exception:
+        return explain_table_failure(exc, recipe_id, recipe, table_id, schema, self.locate, self.memo)
 
     def file_problem_kind(self, recipe_id: str, table_id: str, schema: dict) -> tuple[str, Optional[str]]:
         """("missing_file" | "wrong_file", the file) for a table that could not be read: decided by looking at the place, not by the type of the error (D-0763, D-0764)."""

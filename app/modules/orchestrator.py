@@ -15,7 +15,8 @@ from pathlib import Path
 from typing import Any, Callable
 from utils.place_names import place_name
 from utils.recipe_fault import copy_advice_for
-from utils.errors import DataAnalysisRecipeError, IngestionError, RecipeLoadError
+from utils.errors import DataAnalysisRecipeError, IngestionError, RecipeLoadError, TransformationError
+from utils.recipe_place import RecipeLines, add_place
 from utils.id_completion import IdReport, Participant, TableIds, participants
 from transformer.anchor import read_anchor_if_key
 from app.shared.build import (refuse_an_unsound_audit_form, TIER1_KEY_META, TIER2_KEY_META, TIER3_KEY_META, ReadMemo, SourceFile, duplicate_ids_of, repeated_lines_of, empty_cells_of, broken_table_of_join, explain_join_failure, explain_table_failure,
@@ -218,6 +219,15 @@ class DataOrchestrator:
         for recipe_id in ended:
             del self._awaiting_choice[recipe_id]
         return ended
+
+    def _placed(self, error: Exception, data_analysis_recipe_id: str, raw: dict, table: str | None = None, tier: int = 1) -> Exception:
+        """`error` with the file and line of its failed step, in the file the user can correct (D-0342): the template when the view runs a copy of it, and then only
+        where the two hold the same step. Unchanged when no line is found."""
+        try:
+            path = (self.recipe_disk_file if self.runs_a_copy else self.recipe_file)(data_analysis_recipe_id)
+        except Exception:      # noqa: BLE001 - the place is an addition to the error that is being told
+            return error
+        return add_place(error, RecipeLines(path), raw, table, tier)
 
     def recipe_disk_file(self, data_analysis_recipe_id: str) -> Path:
         """The TEMPLATE on disk, whatever the view runs: only for its import into a session (`recipe_copy.CopyOpener`)."""
@@ -758,6 +768,8 @@ class DataOrchestrator:
 
         broken = [(ds, failures[ds]) for ds in needed if ds in failures]
         if broken:
+            for table, failure in broken:
+                self._placed(failure, data_analysis_recipe_id, data_analysis_recipe, table)
             ds, error = broken[0]
             others = f" (and {len(broken) - 1} more: {', '.join(d for d, _ in broken[1:])})" if len(broken) > 1 else ""
             refusal = IngestionError(
@@ -777,8 +789,8 @@ class DataOrchestrator:
             try:
                 stored = store_table(lf, output_path, TIER1_KEY_META, built_key, still_valid=unchanged)
             except pl.exceptions.PolarsError as exc:
-                raise explain_table_failure(exc, data_analysis_recipe_id, data_analysis_recipe, collection_id, all_schemas[collection_id],
-                                            self.locator(data_analysis_recipe_id), self.read_memo) from exc
+                raise self._placed(explain_table_failure(exc, data_analysis_recipe_id, data_analysis_recipe, collection_id, all_schemas[collection_id],
+                                                         self.locator(data_analysis_recipe_id), self.read_memo), data_analysis_recipe_id, data_analysis_recipe) from exc
             print(f"[Orchestrator] ✅ materialize_tier1 DONE — '{collection_id}' (bare schema) in {time.perf_counter()-_t_start:.2f}s → {output_path}")
             return stored, built_key, built_from, (verdict[0] if verdict else None)
 
@@ -800,16 +812,19 @@ class DataOrchestrator:
             told = broken_table_of_join(exc, data_analysis_recipe_id, data_analysis_recipe, collection_id, parts, ingredients, all_schemas,
                                         self.locator(data_analysis_recipe_id), self.read_memo)
             if told is None:
+                self._placed(exc, data_analysis_recipe_id, data_analysis_recipe, collection_id)
                 raise
-            raise told from exc
+            raise self._placed(told, data_analysis_recipe_id, data_analysis_recipe) from exc
 
         # ADR-101: the Tier 1 key of THIS table (its definition and that of what it reads, the data files it reads, the engine and
         # its version) is written into the anchor, so a change in any of them rebuilds it and a change elsewhere does not.
         try:
             lf = store_table(lf, output_path, TIER1_KEY_META, built_key, join_checks=parts.assembler.join_checks, still_valid=unchanged)
+        except TransformationError as exc:          # a refused `validate`, already in plain words: it names its join and step
+            raise self._placed(exc, data_analysis_recipe_id, data_analysis_recipe)
         except pl.exceptions.PolarsError as exc:
-            raise explain_join_failure(exc, data_analysis_recipe_id, data_analysis_recipe, collection_id, parts, ingredients, all_schemas,
-                                       self.locator(data_analysis_recipe_id), self.read_memo) from exc
+            raise self._placed(explain_join_failure(exc, data_analysis_recipe_id, data_analysis_recipe, collection_id, parts, ingredients, all_schemas,
+                                                    self.locator(data_analysis_recipe_id), self.read_memo), data_analysis_recipe_id, data_analysis_recipe) from exc
 
         print(f"[Orchestrator] ✅ materialize_tier1 DONE — assembly '{collection_id}' in {time.perf_counter()-_t_start:.2f}s → {output_path}")
         return lf, built_key, built_from, (verdict[0] if verdict else None)
@@ -924,12 +939,17 @@ class DataOrchestrator:
             return True
 
         # A copy: the dicts belong to the data analysis recipe kept in memory and the key of the next read must match.
-        lf_t2 = engine.wrangler().run(lf_t1, copy.deepcopy(steps))
+        try:
+            lf_t2 = engine.wrangler().run(lf_t1, copy.deepcopy(steps))
+        except Exception as exc:
+            self._placed(exc, data_analysis_recipe_id, loaded.raw, place_id, 2)
+            raise
         print(f"[Orchestrator] ▶ Tier 2 '{place_id}' recomputed from Tier 1 → {t2_path}")
         try:
             stored_table = store_table(lf_t2, t2_path, TIER2_KEY_META, key, still_valid=unchanged)
         except pl.exceptions.PolarsError as exc:
-            raise explain_tier2_failure(exc, data_analysis_recipe_id, place_id, engine, steps, lf_t1, raw=loaded.raw, copy_advice=self.copy_advice) from exc
+            raise self._placed(explain_tier2_failure(exc, data_analysis_recipe_id, place_id, engine, steps, lf_t1, raw=loaded.raw, copy_advice=self.copy_advice),
+                               data_analysis_recipe_id, loaded.raw) from exc
         return stored_table, key, (verdict[0] if verdict else None)
 
     def materialize_tier3(self, data_analysis_recipe_id: str, place_id: str, anchors_dir: Path,
@@ -997,8 +1017,12 @@ class DataOrchestrator:
         if store:
             t3_path.unlink(missing_ok=True)   # not the table of this key (or its inputs changed): removed when found, as the other tiers
         runner = engine.wrangler()
-        for _, lf in tier3_frames(runner, lf, steps, data_analysis_recipe_id, place_id, raw=loaded.raw, copy_advice=self.copy_advice):
-            pass
+        try:
+            for _, lf in tier3_frames(runner, lf, steps, data_analysis_recipe_id, place_id, raw=loaded.raw, copy_advice=self.copy_advice):
+                pass
+        except TransformationError as exc:
+            self._placed(exc, data_analysis_recipe_id, loaded.raw)
+            raise
         if not store or change is not None:
             return lf, t3_key, change
 
@@ -1025,7 +1049,8 @@ class DataOrchestrator:
         try:
             table_out = store_table(lf, t3_path, TIER3_KEY_META, t3_key, still_valid=unchanged)
         except pl.exceptions.PolarsError as exc:
-            raise explain_tier3_failure(exc, data_analysis_recipe_id, place_id, runner, steps, before, raw=loaded.raw, copy_advice=self.copy_advice) from exc
+            raise self._placed(explain_tier3_failure(exc, data_analysis_recipe_id, place_id, runner, steps, before, raw=loaded.raw, copy_advice=self.copy_advice),
+                               data_analysis_recipe_id, loaded.raw) from exc
         return table_out, t3_key, (verdict[0] if verdict else None)
 
     def materialize_plot_table(self, data_analysis_recipe_id: str, plot_id: str, anchors_dir: Path,

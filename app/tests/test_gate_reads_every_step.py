@@ -106,7 +106,7 @@ def test_retest_bad_select_column_is_rejected_for_its_real_reason():
     """The recipe that passed the gate when the readers looked for `wrangling`: its select step names a column that does not exist."""
     problems = validate_data_analysis_recipe_data(RETEST / "retest_bad_select_column.yaml")
     assert len(problems) == 1
-    assert 'unable to find column "phenotype"' in str(problems[0])
+    assert 'the column "phenotype" is not in the table' in str(problems[0])
 
 
 def test_a_data_check_that_ran_none_of_the_written_steps_is_a_problem_not_a_pass(monkeypatch):

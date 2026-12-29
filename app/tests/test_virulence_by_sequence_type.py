@@ -43,23 +43,33 @@ NO_GENE = "None of the 11 preselected genes reported"# the column of the samples
 LONE_ST_SAMPLE = "18156666"           # the only sample of ST 101 in the demo data; it has listed genes
 
 
-def _build(work: Path, data_root: Path) -> pl.DataFrame:
+def _build(work: Path, data_root: Path, plot: str = PLOT) -> pl.DataFrame:
     """The table the plot reads, built by the orchestrator from the recipe in `work` and the data under `data_root`."""
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
     shutil.copyfile(ROOT / "testing/recipes" / f"{RECIPE_ID}.yaml", work / f"{RECIPE_ID}.yaml")
     shutil.copytree(ROOT / "testing/recipes" / RECIPE_ID, work / RECIPE_ID)
     listing = (ROOT / "testing/recipes" / f"{RECIPE_ID}.data.yaml").read_text(encoding="utf-8")
-    (work / f"{RECIPE_ID}.data.yaml").write_text(listing.replace("path: ../data/", f"path: {data_root}/"), encoding="utf-8")
+    listing = listing.replace("path: ../data/", f"path: {data_root}/").replace("path: ../../config/", f"path: {ROOT}/config/")      # the drug table of the resistance figure
+    (work / f"{RECIPE_ID}.data.yaml").write_text(listing, encoding="utf-8")
     clear_data_analysis_recipe_cache()
     orch = DataOrchestrator(work)
     keys = orch.compute_data_analysis_recipe_keys(RECIPE_ID)
-    return orch.materialize_plot_table(RECIPE_ID, PLOT, work, keys=keys).collect()
+    return orch.materialize_plot_table(RECIPE_ID, plot, work, keys=keys).collect()
 
 
 @pytest.fixture(scope="module")
 def table(tmp_path_factory):
     yield _build(tmp_path_factory.mktemp("vbst") / "work", ROOT / "testing/data")
+    clear_data_analysis_recipe_cache()
+
+
+RESISTANCE_PLOT = "resfinder_by_sequence_type"
+
+
+@pytest.fixture(scope="module")
+def resistance_table(tmp_path_factory):
+    yield _build(tmp_path_factory.mktemp("rbst") / "work", ROOT / "testing/data", RESISTANCE_PLOT)
     clear_data_analysis_recipe_cache()
 
 
@@ -207,6 +217,31 @@ def test_the_unknown_st_is_the_bottom_row_of_the_drawn_figure(table):
     assert lowest.get_text().startswith("Non Determined (n=")
 
 
+def _row_panels(frame: pl.DataFrame, plot: str) -> list:
+    """The row names of each panel of rows of the drawn figure, from the top panel to the bottom one."""
+    panels = sorted((a for a in _draw(frame, plot).axes if any(t.get_text() for t in a.get_yticklabels())), key=lambda a: -a.get_position().y0)
+    return [[t.get_text() for t in a.get_yticklabels()] for a in panels]
+
+
+@pytest.mark.parametrize("fixture,plot", [("table", PLOT), ("resistance_table", RESISTANCE_PLOT)])
+def test_the_row_of_the_unknown_st_has_a_panel_of_its_own_under_the_types(request, fixture, plot):
+    """D-1809: at the bottom AND set apart; every other row stays together, in the same order."""
+    frame = request.getfixturevalue(fixture)
+    panels = _row_panels(frame, plot)
+    assert len(panels) == 2
+    above, below = panels
+    assert below == ["Non Determined (n=2)"]
+    in_table = [str(label) for label in frame["sequence_type_label"].unique(maintain_order=True)]
+    assert above == in_table[1:]
+
+
+@pytest.mark.parametrize("fixture,plot", [("table", PLOT), ("resistance_table", RESISTANCE_PLOT)])
+def test_without_an_unknown_st_the_figure_has_one_panel_of_rows(request, fixture, plot):
+    frame = request.getfixturevalue(fixture).filter(pl.col("sequence_type") != "Non Determined")
+    panels = _row_panels(frame, plot)
+    assert len(panels) == 1 and not [label for label in panels[0] if label.startswith("Non Determined")]
+
+
 def test_a_sample_with_no_gene_of_the_list_stays_in_the_denominator(table_no_listed_gene, table):
     """The lone ST 101 sample has no listed gene. Its ST keeps n=1 and a row says so; the 42 samples stay the denominators (an inner join would give 41)."""
     rows = _filled(_rows_of(table_no_listed_gene, "101 (n=1)"))
@@ -271,10 +306,10 @@ def test_no_gene_of_the_list_or_of_the_data_can_be_taken_for_the_column_name():
     assert not [g for g in [*listed, *names] if " " in g]
 
 
-def _draw(frame: pl.DataFrame):
+def _draw(frame: pl.DataFrame, plot: str = PLOT):
     raw = ConfigManager(str(ROOT / "testing/recipes" / f"{RECIPE_ID}.yaml")).raw_config
-    recipe = plot_render_recipe(raw, PLOT, plot_entries(raw)[PLOT])
-    figure = (VizFactory().render(frame.lazy(), recipe, PLOT) + theme(figure_size=(8, 5), dpi=100)).draw()
+    recipe = plot_render_recipe(raw, plot, plot_entries(raw)[plot])
+    figure = (VizFactory().render(frame.lazy(), recipe, plot) + theme(figure_size=(8, 5), dpi=100)).draw()
     figure.canvas.draw()
     return figure
 
@@ -301,5 +336,6 @@ def test_without_that_column_the_figure_has_the_genes_alone():
         "share_of_samples_pct": [50.0, 100.0, 100.0],
         "tile_count_label": ["1", "2", "1"],
         "after_the_genes": [0, 0, 0],
-    }, schema_overrides={"sequence_type_label": pl.Categorical, "after_the_genes": pl.Int8})
+        "sequence_type_unknown": [0, 0, 0],
+    }, schema_overrides={"sequence_type_label": pl.Categorical, "after_the_genes": pl.Int8, "sequence_type_unknown": pl.Int8})
     assert _columns_drawn(frame) == [["astA", "papC"]]

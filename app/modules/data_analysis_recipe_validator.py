@@ -30,6 +30,7 @@ from utils.step_migration import old_action_hint
 from utils.config_loader import ConfigManager, include_refusal, project_root_of
 from utils.fix_text import with_fix
 from utils.table_keys import load_error_text
+from utils.recipe_place import with_place
 from app.modules.import_switch import DATA_UPLOAD_OFF, SOME_UPLOADABLE, Uploads, upload_way
 
 from app.shared.catalogues import checker_catalogs
@@ -310,9 +311,10 @@ def wrong_file_text(problem: "DataAnalysisRecipeProblem") -> str:
     detail = problem.problem.removeprefix("dataset cannot be loaded: ")
     file = f"'{Path(problem.file).name}'" if problem.file else "the file"
     tip = f" {problem.tip}" if problem.tip and str(problem.tip) not in detail else ""
-    return (f"The file {file} (table '{problem.table}') is refused: {detail}{tip} "
+    said = (f"The file {file} (table '{problem.table}') is refused: {detail}{tip} "
             "Check it against the columns and types the recipe declares for this table; a file made by hand often has a misspelt header or a stray value. "
             "If the file is right, the recipe may need a change: ask the contact below.")
+    return with_place(said, problem.place) if problem.place else said      # where the step that failed is written (D-0342)
 
 
 def machine_fault_text(problem: "DataAnalysisRecipeProblem") -> str:

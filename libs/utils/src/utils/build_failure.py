@@ -19,6 +19,7 @@ No Shiny and no other library of the repository (BP-S3, D-1136: moved from app/m
 from __future__ import annotations
 
 import copy
+import difflib
 import errno
 import re
 from typing import Any, Callable, Optional, Sequence
@@ -33,13 +34,31 @@ from utils.polars_types import columns_named
 _PLAN_MARKERS = ("Resolved plan until failure", "Error originated just after this operation", "This error occurred with the following context")
 
 
+# Polars' own words for a column that is not there: `unable to find column "x"; valid columns: ["a", "b"]`
+_NO_COLUMN = re.compile(r'unable to find column "(?P<name>(?:[^"\\]|\\.)*)"(?:; valid columns: \[(?P<columns>[^\n]*?)\](?=\s*(?:$|\n|\.|Resolved|Error originated|This error)))?', re.DOTALL)
+_LISTED = 10
+
+
+def _plain_missing_column(found: "re.Match") -> str:
+    name = found["name"]
+    text = f'the column "{name}" is not in the table at this step'
+    columns = re.findall(r'"((?:[^"\\]|\\.)*)"', found["columns"] or "")
+    if not columns:
+        return text
+    ranked = sorted(columns, key=lambda c: -difflib.SequenceMatcher(None, name.lower(), c.lower()).ratio())      # the closest names first, ties as written
+    shown = ", ".join(f'"{c}"' for c in ranked[:_LISTED])
+    more = f" and {len(ranked) - _LISTED} more" if len(ranked) > _LISTED else ""
+    return f"{text}; the columns there are, the closest names first: {shown}{more}"
+
+
 def engine_text_without_plan(text: str, limit: int = 400) -> str:
-    """The engine's own sentence in a text, without its plan, one line, at most `limit` characters."""
+    """The engine's own sentence in a text, without its plan, one line, at most `limit` characters. A missing column is told in plain words with the columns that
+    are there, at most ten."""
     for marker in _PLAN_MARKERS:
         at = text.find(marker)
         if at >= 0:
             text = text[:at]
-    text = " ".join(text.split())
+    text = " ".join(_NO_COLUMN.sub(_plain_missing_column, text).split())
     return text if len(text) <= limit else text[:limit].rstrip() + " ..."
 
 

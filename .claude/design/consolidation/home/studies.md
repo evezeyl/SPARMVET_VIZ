@@ -41,7 +41,7 @@ All top-level pages carry the banner "HISTORICAL, see `home_audit_what_is_true_n
 | `sources/design_dialogue/` (72) | Positions, rounds, run registers, applied tables of the two design agents | working record (evidence of the agreed points) |
 | `sources/tables_as_results/` (21) | The study "tables as results" with answers and trials | ledger D-0451, D-0627 (tables no plot reads are places); HOME.md section 8. Working record |
 | `sources/whole_picture/` (18: DECIDED_*, COLLECT_*, BUILT_*, REVIEW_*) | Collections of decided and built state of 2026-11-22 | working record (superseded by the ledger and `home_audit_what_is_true_now.md`) |
-| `sources/tmp_2026-11-23/` (2) | Dry run report of the big move; scan of metadata joins | working record (the script `dry_run_big_move.py` is in `rules_toolchain.md`) |
+| `sources/tmp_2026-11-23/` (2) | Dry run report of the big move; scan of metadata joins | working record (the script of the dry run is removed: the move is done) |
 | `sources/MAP.tsv`, `sources/README.md` | Map of copied files | working record |
 
 ## 3. `scratch_records_2026-11/` (568 files)

@@ -49,12 +49,6 @@ def _untouched(folder) -> bool:
     return (folder.data.read_bytes(), os.stat(folder.data).st_mtime_ns) == folder.stamp
 
 
-def test_the_big_move_dry_run_does_not_list_an_example_data_file(folder):
-    module = _load("assets/scripts/dry_run_big_move.py")
-    names = [p.name for p, _kind in module.recipe_files(folder.root)]
-    assert f"{TEMPLATE}.yaml" in names and not any(n.endswith(".data.yaml") for n in names)
-
-
 def test_the_plot_spec_migration_does_not_find_an_example_data_file(folder):
     module = _load("assets/scripts/migrate_plot_specs.py")
     names = [p.name for p in module._find_plot_yamls([folder.base])]

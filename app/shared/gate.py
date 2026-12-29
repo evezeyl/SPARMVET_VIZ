@@ -23,10 +23,11 @@ If deleted: HOME lists no recipe (no verdict) and no recipe data is checked.
 # @end_deps
 """
 import io
+import logging
 from contextlib import redirect_stderr
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Callable, Iterator, Optional, Protocol, Union
+from typing import Any, Callable, Iterator, Optional, Protocol, Union
 
 import polars as pl
 from transformer.data_wrangler import DataWrangler
@@ -35,12 +36,16 @@ from utils.fix_text import with_fix
 from utils.id_completion import METADATA_ID, declared_id_columns, duplicate_ids_refusal
 from utils.recipe_graph import RecipeGraph, RecipeGraphError, build_graph
 from utils.recipe_loader import check_recipe_file, load_recipe
+from utils.recipe_place import RecipeLines, step_number_of, step_path, with_place
+from utils.build_failure import short_engine_text
 from utils.recipe_tiers import NAMED_TIERS, named_places
 from utils.table_keys import load_error_text
 
 from app.shared.build import date_from_text_refusals
 from app.shared.catalogues import checker_catalogs
 from app.shared.failure_kind import APP, FILE, fault_owner
+
+_LOG = logging.getLogger(__name__)
 
 # HOME's rule of the length of the stored names: (the recipe, the recipe id) -> None, or (the problem, the tip) in plain words (`app.modules.name_budget.name_problem`).
 NameCheck = Callable[[dict, str], Optional[tuple[str, str]]]
@@ -73,13 +78,26 @@ class DataAnalysisRecipeProblem:
     table: Optional[str] = None
     file: Optional[str] = None
     in_session: bool = False
+    # "File <name>, line <n> (<path of keys>)" in the recipe file the user can correct (D-0342), or None: the place was not found there.
+    place: Optional[str] = None
 
     def __str__(self) -> str:
+        if self.place:
+            return with_place(with_fix(f"{self.data_analysis_recipe}: {self.problem}", self.tip or "", label="Tip"), self.place)
         return with_fix(f"{self.data_analysis_recipe}: {self.location}: {self.problem}", self.tip or "", label="Tip")
 
     def text(self) -> str:
-        """The problem and its tip as one sentence, the way HOME's gate notes show it (`utils.fix_text.with_fix`)."""
-        return with_fix(self.problem, self.tip or "")
+        """The problem and its tip as one sentence, the way HOME's gate notes show it (`utils.fix_text.with_fix`), then where it is written."""
+        said = with_fix(self.problem, self.tip or "")
+        return with_place(said, self.place) if self.place else said
+
+
+def _placed(problems: list, raw: Any, correctable: Optional[Union[str, Path]]) -> list:
+    """`problems` with the file and line of each place in `correctable`, the recipe file the user can correct; nothing is read when there is none of either."""
+    if not problems or correctable is None:
+        return problems
+    lines = RecipeLines(correctable)
+    return [replace(p, place=lines.suffix(raw, p.location)) for p in problems]
 
 
 def _tiered_bodies(raw: dict) -> Iterator[tuple[str, object]]:
@@ -143,7 +161,7 @@ def graph_of(raw) -> Optional[RecipeGraph]:
 def _check_file(path: Path, profile: str, home_gate: bool = False):
     """`check_recipe_file` with the recipe graph, so that the column checks run in the app as they do in the tests."""
     raw, _ = load_recipe(path)
-    return check_recipe_file(path, profile, catalogs=checker_catalogs(), graph=graph_of(raw), home_gate=home_gate)
+    return raw, check_recipe_file(path, profile, catalogs=checker_catalogs(), graph=graph_of(raw), home_gate=home_gate)
 
 
 # The exceptions that a recipe of a wrong shape can make the check raise (a value of the wrong kind where it reads text, a mapping or a list).
@@ -168,13 +186,13 @@ def _check_failed_problem(path: Path, exc: BaseException) -> DataAnalysisRecipeP
         "This is a fault of the app or of its installation, not of the recipe: report it.")
 
 
-def checker_problems(path: Path, profile: str = "run", home_gate: bool = False) -> list[DataAnalysisRecipeProblem]:
+def checker_problems(path: Path, profile: str = "run", home_gate: bool = False, *, correctable: Optional[Path] = None) -> list[DataAnalysisRecipeProblem]:
     """The errors of the strict recipe checker (format 1) for the file, as problems of this module.
 
     An advice of the checker is not a problem here: it does not stop a recipe. When the checker could not look at the
     actions or the plot components, that is a problem of its own: a recipe is never accepted on a partial check."""
     try:
-        result = _check_file(path, profile, home_gate)
+        raw, result = _check_file(path, profile, home_gate)
     except Exception as exc:
         return [_check_failed_problem(path, exc)]
     problems = [DataAnalysisRecipeProblem(path.name, p.path or "recipe", f"[{p.code}] {p.message}", p.fix or None)
@@ -184,7 +202,7 @@ def checker_problems(path: Path, profile: str = "run", home_gate: bool = False) 
         problems.append(DataAnalysisRecipeProblem(
             path.name, "check", "the recipe check did not cover: " + ", ".join(sorted(missing)),
             "This is a fault of the app, not of the data analysis recipe: report it."))
-    return problems
+    return _placed(problems, raw, correctable)
 
 
 def checker_advices(path: Path, profile: str = "run") -> list[DataAnalysisRecipeProblem]:
@@ -196,7 +214,7 @@ def checker_advices(path: Path, profile: str = "run") -> list[DataAnalysisRecipe
     if not path.is_file():
         return []
     try:
-        result = _check_file(path, profile)
+        _, result = _check_file(path, profile)
     except Exception as exc:
         return [_check_failed_problem(path, exc)]
     return [DataAnalysisRecipeProblem(path.name, p.path or "recipe", f"[{p.code}] {p.message}", p.fix or None)
@@ -204,7 +222,7 @@ def checker_advices(path: Path, profile: str = "run") -> list[DataAnalysisRecipe
 
 
 def validate_data_analysis_recipe(path: Union[str, Path], profile: str = "run", home_gate: bool = False, *,
-                                  name_check: Optional[NameCheck]) -> list[DataAnalysisRecipeProblem]:
+                                  name_check: Optional[NameCheck], correctable: Optional[Path] = None) -> list[DataAnalysisRecipeProblem]:
     """Return all problems of the data analysis recipe at path (empty list when it is valid).
 
     First the strict checker of recipe format 1 (`check_recipe`: form, keys, steps against the action registry, plot
@@ -213,17 +231,21 @@ def validate_data_analysis_recipe(path: Union[str, Path], profile: str = "run", 
 
     `home_gate=True` adds the rules of HOME's gate only (S11, D-0773); `Bootloader._gate_one` is the one caller that sets it.
     `name_check` is HOME's rule of the length of the stored names (`engine_load_problems`). It is required: a caller that wants no judgement of
-    the names passes `name_check=None`, written at the call (D-1117, D-1120)."""
+    the names passes `name_check=None`, written at the call (D-1117, D-1120).
+
+    `correctable` is the recipe file the user can correct (`path` itself, or the template when `path` is a session's copy of it): each problem then says its file
+    and line there (D-0342). Without it no line is said."""
     path = Path(path)
     if not path.is_file():
         return [DataAnalysisRecipeProblem(path.name, "file", f"data analysis recipe file not found: {path}")]
     try:
-        return checker_problems(path, profile, home_gate) or engine_load_problems(path, name_check=name_check)
+        return (checker_problems(path, profile, home_gate, correctable=correctable)
+                or engine_load_problems(path, name_check=name_check, correctable=correctable))
     except Exception as exc:  # the one guard of the gate: a check that raises refuses the recipe, never accepts it
         return [_check_failed_problem(path, exc)]
 
 
-def engine_load_problems(path: Union[str, Path], *, name_check: Optional[NameCheck]) -> list[DataAnalysisRecipeProblem]:
+def engine_load_problems(path: Union[str, Path], *, name_check: Optional[NameCheck], correctable: Optional[Path] = None) -> list[DataAnalysisRecipeProblem]:
     """What only the engine's own load shows: a missing include, a step list the engine cannot resolve, an id that
     differs from the file name, and, when `name_check` is given, a name too long for the path budget. The second half of
     `validate_data_analysis_recipe`; it never ends the program.
@@ -291,7 +313,7 @@ def engine_load_problems(path: Union[str, Path], *, name_check: Optional[NameChe
         unread = unread_steps_problem(name, "recipe", written, read)
         if unread is not None:
             problems.append(unread)
-    return problems
+    return _placed(problems, raw, correctable)
 
 
 @dataclass(frozen=True)
@@ -334,6 +356,9 @@ class TableReader(Protocol):
     def reads_only_session(self, recipe_id: str) -> bool:
         """True when the view reads this recipe only from its session: a table with no file there has none (D-0968)."""
 
+    def explain_failure(self, exc: BaseException, table_id: str, schema: dict, recipe_id: str, recipe: dict) -> Exception:
+        """The plain error for a table whose tier-1 steps gave the engine's error `exc`: the step and what is wrong (`app.shared.build.explain_table_failure`)."""
+
     def file_problem_kind(self, recipe_id: str, table_id: str, schema: dict) -> tuple[str, Optional[str]]:
         """("missing_file" | "wrong_file", the file) for a table that could not be read: decided by looking at the place, not at the type of the error (D-0763, D-0764)."""
 
@@ -345,7 +370,27 @@ def fault_kind_of(exc: BaseException) -> Optional[str]:
     return None if owner == FILE else ("app_fault" if owner == APP else "machine_fault")
 
 
-def check_data(path: Union[str, Path], reader: TableReader, with_ids: bool = True) -> DataCheck:
+def _failed_step(exc: BaseException, reader: TableReader, ds_id: str, spec: dict, recipe_id: str, raw: dict,
+                 lines: Optional[RecipeLines]) -> tuple[str, Optional[str], Optional[str]]:
+    """(what to say, the tip, the place) for a table whose read or tier-1 steps failed: the engine's own error is told by its step and without its query plan
+    (the technical text goes to the log), and the failed step is located in the recipe file the user can correct."""
+    error = exc
+    if isinstance(exc, pl.exceptions.PolarsError):
+        _LOG.info("data check of the table %s: %s", ds_id, exc)
+        try:
+            error = reader.explain_failure(exc, ds_id, spec, recipe_id, raw)
+        except Exception:      # noqa: BLE001 - the explanation of a failure never replaces it
+            error = exc
+    step = step_number_of(error)
+    place = lines.suffix(raw, step_path(raw, ds_id, 1, step)) if lines is not None and step else None
+    said = short_engine_text(error) if isinstance(error, pl.exceptions.PolarsError) else str(error)
+    tip = getattr(error, "tip", None)
+    if error is not exc and said and said[-1] not in ".!?":      # HOME writes the tip straight after it
+        said += "."
+    return said, tip, place
+
+
+def check_data(path: Union[str, Path], reader: TableReader, with_ids: bool = True, *, correctable: Optional[Path] = None) -> DataCheck:
     """Read every dataset of the data analysis recipe through `reader` and check its declared fields against the real columns, then make the three checks of the ids.
 
     `reader` reads a table as the view that asks reads it (which file, the session's copies, the example data: HOME's `home_data_check.HomeTableReader`, D-0968, D-0970).
@@ -357,6 +402,7 @@ def check_data(path: Union[str, Path], reader: TableReader, with_ids: bool = Tru
       - a wrangling step that cannot run on the declared types.
     Every table is read through the completion of the ids (`TableReader.prepare_ingredient`), so a table that takes part sees the lines the completion
     adds. The checks of the ids (`TableReader.id_report`) are made at the end and are returned in `ids`: warnings only, never a problem.
+    `correctable`: the recipe file the user can correct, where a failed step is located (D-0342); without it no line is said.
     """
     path = Path(path)
     name = path.name
@@ -378,6 +424,7 @@ def check_data(path: Union[str, Path], reader: TableReader, with_ids: bool = Tru
     problems: list[DataAnalysisRecipeProblem] = []
     warnings: list[str] = []
     tables: dict = {}
+    lines = RecipeLines(correctable) if correctable is not None else None
     for location, ds_id, spec in schemas:
         try:
             frame = reader.prepare_ingredient(ds_id, spec, recipe_id=path.stem, recipe=raw)
@@ -389,8 +436,9 @@ def check_data(path: Union[str, Path], reader: TableReader, with_ids: bool = Tru
                 problems.append(DataAnalysisRecipeProblem(name, location, f"dataset cannot be loaded: {type(exc).__name__}: {exc}", None, kind=fault, table=ds_id))
                 continue
             kind, file = reader.file_problem_kind(path.stem, ds_id, spec)
-            problems.append(DataAnalysisRecipeProblem(name, location, f"dataset cannot be loaded: {exc}", getattr(exc, "tip", None),
-                                                      kind=kind, table=ds_id, file=file,
+            said, tip, place = _failed_step(exc, reader, ds_id, spec, path.stem, raw, lines)
+            problems.append(DataAnalysisRecipeProblem(name, location, f"dataset cannot be loaded: {said}", tip,
+                                                      kind=kind, table=ds_id, file=file, place=place,
                                                       in_session=kind == "missing_file" and file is None and reader.reads_only_session(path.stem)))
             continue
         metadata_refused = False
@@ -439,20 +487,24 @@ def check_data(path: Union[str, Path], reader: TableReader, with_ids: bool = Tru
             if frame.head(1).collect().height == 0:
                 warnings.append(zero_rows_warning(ds_id))
         except (pl.exceptions.SchemaError, pl.exceptions.ColumnNotFoundError) as exc:
+            said, _, place = _failed_step(exc, reader, ds_id, spec, path.stem, raw, lines)
             problems.append(DataAnalysisRecipeProblem(
-                name, location, f"wrangling cannot run on this dataset: {exc}",
+                name, location, f"wrangling cannot run on this dataset: {said}", place=place, tip=
                 "Suggestion: compare the declared type of the column with what the wrangling step expects (a text step needs a String column, not a Categorical one).",
                 kind=fault_kind_of(exc) or "wrong_file", table=ds_id, file=reader.file_problem_kind(path.stem, ds_id, spec)[1]))
         except pl.exceptions.PolarsError as exc:
+            said, _, place = _failed_step(exc, reader, ds_id, spec, path.stem, raw, lines)
             problems.append(DataAnalysisRecipeProblem(
-                name, location, f"wrangling cannot run on this dataset: {exc}",
+                name, location, f"wrangling cannot run on this dataset: {said}", place=place, tip=
                 "Suggestion: look at the wrangling step that the message names and at the values of the column it reads, then change the step or correct the data.",
                 kind=fault_kind_of(exc) or "wrong_file", table=ds_id, file=reader.file_problem_kind(path.stem, ds_id, spec)[1]))
     # Item 418: a join or a named place can read a date from text in a column whose type no declaration says; only planning its steps shows it.
     for location, exc in date_from_text_refusals(path.stem, raw, tables):
         tip = getattr(exc, "tip", None)
+        place = lines.suffix(raw, location) if lines is not None else None
         advice = getattr(reader, "copy_advice", "")      # HOME's reader runs its own copy of the recipe; BLUEPRINT's reads the draft itself
-        problems.append(DataAnalysisRecipeProblem(name, location, f"the recipe cannot be built: {exc}", f"{tip} {advice}" if tip and advice else tip))
+        problems.append(DataAnalysisRecipeProblem(name, location, f"the recipe cannot be built: {exc}", f"{tip} {advice}" if tip and advice else tip,
+                                                  place=place))
     # The checks of the ids (D-0581, D-0590): warnings only. A table that could not be read is already a problem above; the checks need every table that takes part.
     ids, ids_error = None, None
     try:

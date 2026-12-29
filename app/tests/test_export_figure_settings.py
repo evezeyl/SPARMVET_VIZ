@@ -185,10 +185,17 @@ def test_an_html_report_of_pdf_figures_says_that_it_shows_png_copies(tmp_path, m
     assert f"The figures in this HTML report are PNG copies at {dpi} dpi, not the PDF files of the plots folders." in _report_source(z)
 
 
-@pytest.mark.parametrize("plot_fmt,report_fmt", [("pdf", "pdf"), ("png", "html"), ("svg", "html"), ("svg", "pdf"), ("pdf", "docx")])
+def test_a_docx_report_of_pdf_figures_says_that_it_shows_svg_copies(tmp_path, monkeypatch):
+    z, _ = _export(tmp_path, monkeypatch, rendered=("docx",), export_plot_format="pdf", export_report_format="docx")
+    source = _report_source(z)
+    assert "The figures in this DOCX report are SVG copies, not the PDF files of the plots folders." in source
+    assert "PNG copies" not in source
+
+
+@pytest.mark.parametrize("plot_fmt,report_fmt", [("pdf", "pdf"), ("png", "html"), ("svg", "html"), ("svg", "pdf"), ("png", "docx"), ("svg", "docx")])
 def test_a_report_that_takes_no_png_copy_of_pdf_figures_does_not_say_it_does(tmp_path, monkeypatch, plot_fmt, report_fmt):
     z, _ = _export(tmp_path, monkeypatch, export_plot_format=plot_fmt, export_report_format=report_fmt)
-    assert "PNG copies" not in _report_source(z)
+    assert " copies, not the PDF files" not in _report_source(z) and "PNG copies" not in _report_source(z)
 
 
 @pytest.mark.parametrize("label,expected", [("Ola Test", "Ola_Test"), ("second", "second"), ("", "user")])

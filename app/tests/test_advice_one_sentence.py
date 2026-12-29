@@ -115,7 +115,7 @@ def test_the_anti_case_word_for_word_on_the_readers(tmp_path):
     result = check_recipe_file(path, "run", catalogs=checker_catalogs())
     assert [p.text() for p in result.advices if p.code == "J12"] == ["joins.AA.tier1.steps[1] : " + what + fix]
     (mine,) = _blueprint(path, "J12")
-    assert mine.endswith(fix) and what[len("[J12] "):] in mine, mine
+    assert mine.split(" File ")[0].endswith(fix) and what[len("[J12] "):] in mine, mine      # after it: where it is written (D-0342)
 
 
 def test_no_reader_builds_the_sentence_itself():

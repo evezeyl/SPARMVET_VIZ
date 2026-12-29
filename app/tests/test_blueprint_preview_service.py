@@ -500,3 +500,10 @@ def test_the_plot_of_a_table_with_no_row_says_so_under_the_figure(tmp_path):
     assert drawn.lines[0] in str(plot_note_ui(drawn))
     with_rows = quiet(PreviewService(session_of(tmp_path / "other", CLEAN)).draw, "p")
     assert isinstance(with_rows, Drawn) and with_rows.lines == (), with_rows
+
+
+def test_a_failing_step_says_the_file_and_line_of_the_draft(tmp_path):
+    """D-0342: the sentence of a failed preview ends with where the step is written in the draft."""
+    session = session_of(tmp_path, dict(CLEAN, c2=[SCORE_AT_LEAST, DROP_NOPE]))
+    failed = quiet(PreviewService(session).preview, Place("c_clean", 2))
+    assert isinstance(failed, PreviewFailed) and f"File {session.recipe_file.name}, line " in failed.text, failed.text

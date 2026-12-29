@@ -833,7 +833,7 @@
        "s2-b67346f7e1b372607f2b2a9fecade435"
       ],
       "s3": [
-       "s3-d0ed7c3a71b045b372c200003251024b"
+       "s3-64d51b9088900349ba7d2fc3a959460c"
       ]
      },
      "hits_by_gene_count": {
@@ -1016,7 +1016,7 @@
        "s2-c62faf2ffb74c3e03c17c251985ceef5"
       ],
       "s3": [
-       "s3-88c4e932fd40fd4be150176192d74756"
+       "s3-c8af79b24c7cb59f806ce49f9f5d6e14"
       ]
      },
      "samples_with_era": {
@@ -1309,7 +1309,7 @@
        "s2-c62faf2ffb74c3e03c17c251985ceef5"
       ],
       "s3": [
-       "s3-88c4e932fd40fd4be150176192d74756"
+       "s3-c8af79b24c7cb59f806ce49f9f5d6e14"
       ]
      },
      "virulence_bar": {
@@ -1343,7 +1343,7 @@
        "s2-b67346f7e1b372607f2b2a9fecade435"
       ],
       "s3": [
-       "s3-d0ed7c3a71b045b372c200003251024b"
+       "s3-64d51b9088900349ba7d2fc3a959460c"
       ]
      },
      "year_distribution": {
@@ -2048,10 +2048,11 @@
        "category_heading:Categorical",
        "share_of_samples_pct:Float64",
        "sequence_type_label:Categorical",
-       "tile_count_label:String"
+       "tile_count_label:String",
+       "sequence_type_unknown:Int8"
       ],
       "rows": 216,
-      "sha256": "f1739f3487eea04b584d029b7ec2022d207d39e387301730a490f755166c2680"
+      "sha256": "53ecf6ec0790f70ced067a1588fc9b13551c130d89eb85479ffa2693e2f13a26"
      },
      "virulence_bar": {
       "columns": [
@@ -2073,10 +2074,11 @@
        "samples_with_gene:Float64",
        "share_of_samples_pct:Float64",
        "tile_count_label:String",
-       "gene_axis_text:String"
+       "gene_axis_text:String",
+       "sequence_type_unknown:Int8"
       ],
       "rows": 216,
-      "sha256": "be661323641f8dc525be2d5e300a14e97b6ae93591bffe67bba75e9896360086"
+      "sha256": "10e7363f2d244814d0f17471b491a0c06c1bc6e5e14fc3a14b3c7e74ec738fc0"
      },
      "year_distribution": {
       "columns": [
@@ -3329,7 +3331,7 @@
     },
     "t1": {
      "Genes_joined": {
-      "error": "TransformationError: T1: Genes (table) cannot be built: step 1 ('polars_select') failed: unable to find column \"phenotype\"; valid columns: [\"sample_id\", \"gene\", \"predicted_phenotype"
+      "error": "TransformationError: T1: Genes (table) cannot be built: step 1 ('polars_select') failed: the column \"phenotype\" is not in the table at this step; the columns there are, the closest "
      }
     },
     "t2": {}

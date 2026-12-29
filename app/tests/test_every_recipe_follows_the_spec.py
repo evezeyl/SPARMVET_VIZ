@@ -131,7 +131,8 @@ def refusal_verdict(errors, entry, recipe_name: str):
     if not errors:
         return "this recipe is declared as refused and the check now accepts it: it no longer shows the refusal it exists for"
     place = f"{recipe_name}: {entry['location']}:"
-    wrong = [e for e in errors if not e.startswith(place) or not all(word in e for word in entry["contains"])]
+    placed = f"({entry['location']}."          # a problem with a file and line holds its path of keys in brackets at the end (D-0342)
+    wrong = [e for e in errors if not (e.startswith(place) or (e.startswith(f"{recipe_name}: ") and placed in e)) or not all(word in e for word in entry["contains"])]
     if wrong:
         return "refused for another reason than the declared one (location " + entry["location"] + ", words " + str(entry["contains"]) + "):\n" + "\n".join(wrong)
     return None
