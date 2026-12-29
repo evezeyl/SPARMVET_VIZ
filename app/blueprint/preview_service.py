@@ -65,6 +65,7 @@ from blueprint_arch.draft_session import PREVIEW_DIR, DraftSession
 from transformer.anchor import read_anchor_if_key
 from utils.links import is_any_link
 from utils.recipe_graph import RecipeGraphError, build_graph
+from utils.recipe_place import RecipeLines, add_place
 from utils.recipe_tiers import join_from, named_place_index, plot_entries
 from utils.id_completion import participants
 from utils import action_names
@@ -622,6 +623,10 @@ class PreviewService:
         if failed_at is not None and failed_at.step and (failed_at.name, failed_at.tier) == (place.name, place.tier):
             shown = self.preview(Place(place.name, place.tier, failed_at.step - 1))
             before = shown if isinstance(shown, Preview) else None
+        try:
+            add_place(exc, RecipeLines(self.session.recipe_file), load_data_analysis_recipe(self.session.recipe_file, require_plot=False).raw)
+        except Exception:      # noqa: BLE001 - the place is an addition: a draft that no longer loads keeps the sentence as it is
+            pass
         return PreviewFailed(place, str(exc), getattr(exc, "tip", None) or "", RECIPE, failed_at, before)
 
 

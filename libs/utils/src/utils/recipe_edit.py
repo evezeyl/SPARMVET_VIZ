@@ -291,8 +291,15 @@ def _one_line(error: Exception) -> str:
     return " ".join(str(error).split())
 
 
+def _counted(part: Any) -> Any:
+    """A position of a list as a person counts it, from 1; a key stays as it is. For words only, never to reach an item."""
+    return part + 1 if isinstance(part, int) and not isinstance(part, bool) else part
+
+
 def _path_words(path: Sequence[PathPart]) -> str:
-    return ".".join(f"[{p}]" if isinstance(p, int) and not isinstance(p, bool) else str(p) for p in path) or "(the whole file)"
+    """A path in words, in the form of every other place the app names: `joins.J.tier1.steps[1]` is the first step."""
+    words = "".join(f"[{_counted(p)}]" if isinstance(p, int) and not isinstance(p, bool) else f".{p}" for p in path)
+    return words.removeprefix(".") or "(the whole file)"
 
 
 # -- positions
@@ -378,7 +385,7 @@ def _chain(doc: _Doc, path: Sequence[PathPart]) -> List[_Step]:
             node = hits[0][1]
         elif isinstance(node, yaml.SequenceNode):
             if isinstance(part, bool) or not isinstance(part, int) or not 0 <= part < len(node.value):
-                raise EditRefused(f"there is no item {part!r} at {_path_words(path[:depth])} ({len(node.value)} items)")
+                raise EditRefused(f"there is no item {_counted(part)!r} at {_path_words(path[:depth])} ({len(node.value)} items)")
             steps.append(_Step(node.value[part], node, None, part))
             node = node.value[part]
         elif node.tag == "!include":
@@ -668,7 +675,7 @@ def insert_item(text: str, path: Sequence[PathPart], index: int, value: Any) -> 
     intended = copy.deepcopy(doc.value)
     items = _get(intended, path)
     if isinstance(index, bool) or not isinstance(index, int) or not 0 <= index <= len(items):
-        raise EditRefused(f"there is no position {index!r} in {_path_words(path)} ({len(items)} items)")
+        raise EditRefused(f"there is no position {_counted(index)!r} in {_path_words(path)} ({len(items)} items)")
     items.insert(index, copy.deepcopy(value))
     flow = _outermost_flow(steps, len(steps))
     if flow is not None:
@@ -690,7 +697,7 @@ def remove_item(text: str, path: Sequence[PathPart], index: int) -> TextEdit:
     intended = copy.deepcopy(doc.value)
     items = _get(intended, path)
     if isinstance(index, bool) or not isinstance(index, int) or not 0 <= index < len(items):
-        raise EditRefused(f"there is no item {index!r} in {_path_words(path)} ({len(items)} items)")
+        raise EditRefused(f"there is no item {_counted(index)!r} in {_path_words(path)} ({len(items)} items)")
     del items[index]
     flow = _outermost_flow(steps, len(steps))
     if flow is not None:
@@ -715,7 +722,7 @@ def move_item(text: str, path: Sequence[PathPart], source: int, target: int) -> 
     items = _get(intended, path)
     for name, i in (("item", source), ("position", target)):
         if isinstance(i, bool) or not isinstance(i, int) or not 0 <= i < len(items):
-            raise EditRefused(f"there is no {name} {i!r} in {_path_words(path)} ({len(items)} items)")
+            raise EditRefused(f"there is no {name} {_counted(i)!r} in {_path_words(path)} ({len(items)} items)")
     items.insert(target, items.pop(source))
     if source == target:
         return TextEdit(doc.text, (0, 0), "unchanged")
@@ -980,11 +987,11 @@ def _chain_from(doc: _Doc, node: yaml.Node, part: PathPart, where: RecipePath) -
     if isinstance(node, yaml.MappingNode):
         hits = [v for k, v in node.value if same_recipe(doc.key_value(k), part)]
         if len(hits) != 1:
-            raise EditRefused(f"there is no single key {part!r} at {_path_words(where)}")
+            raise EditRefused(f"there is no single key {_counted(part)!r} at {_path_words(where)}")
         return hits[0]
     if isinstance(node, yaml.SequenceNode) and isinstance(part, int) and not isinstance(part, bool) and 0 <= part < len(node.value):
         return node.value[part]
-    raise EditRefused(f"there is no {part!r} at {_path_words(where)}")
+    raise EditRefused(f"there is no {_counted(part)!r} at {_path_words(where)}")
 
 
 def _inside(folder: Path, name: str) -> Path:

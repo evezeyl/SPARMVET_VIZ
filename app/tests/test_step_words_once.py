@@ -39,7 +39,7 @@ def test_an_unexpected_error_keeps_its_kind_and_is_named_once(monkeypatch):
 
     monkeypatch.setattr(wrangler, "get_action_function", lambda name: broken)
     sentence = said([CAST])
-    assert sentence.count("failed") == 1 and "unexpected error (RuntimeError): boom" in sentence, sentence
+    assert sentence.count("failed") == 1 and "unexpected error: boom" in sentence, sentence
 
 
 def test_the_words_of_the_join_runner_are_not_said_twice():

@@ -437,7 +437,7 @@ def _differences(original: Any, other: Any, path: str) -> List[str]:
         if len(original) != len(other):
             return [f"{here} was changed in the copy ({len(original)} entries in the original, {len(other)} in the copy)."]
         found = []
-        for i, (a, b) in enumerate(zip(original, other)):
+        for i, (a, b) in enumerate(zip(original, other), start=1):
             found.extend(_differences(a, b, f"{path}[{i}]"))
         return found
     if original != other:

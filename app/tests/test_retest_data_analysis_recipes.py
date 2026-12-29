@@ -190,13 +190,13 @@ def test_a_select_step_with_a_misspelled_column_is_reported_with_the_message_of_
     assert len(problems) == 1
     assert problems[0].location == "data_schemas.Genes"
     text = str(problems[0])
-    assert 'unable to find column "phenotype"' in text, text
+    assert 'the column "phenotype" is not in the table' in text, text
     assert "predicted_phenotype" in text, "the message lists the columns that exist"
 
 
 def test_the_misspelled_select_step_fails_the_build_too(tmp_path):
     """The check and the engine agree: the recipe cannot be built either."""
-    with pytest.raises(Exception, match='unable to find column "phenotype"'):
+    with pytest.raises(Exception, match='the column "phenotype" is not in the table'):
         t1("retest_bad_select_column", "Genes_joined", tmp_path).collect()
 
 
@@ -236,5 +236,5 @@ def test_the_load_gate_refuses_the_two_broken_recipes_and_gives_the_reasons_of_t
     header = " ".join(gate.data_status("retest_broken_header").wrong)
     assert "is refused" in header and "table 'Genes'" in header and "predicted_phenotype" in header
     select = " ".join(gate.data_status("retest_bad_select_column").wrong)
-    assert "is refused" in select and 'unable to find column "phenotype"' in select
+    assert "is refused" in select and 'the column "phenotype" is not in the table' in select
     assert gate.data_status("retest_tier2").usable and gate.data_status("retest_top_n_other").usable

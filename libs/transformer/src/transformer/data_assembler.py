@@ -13,7 +13,7 @@ from polars.exceptions import PanicException
 from transformer.data_wrangler import step_at_fault
 from transformer.registry import get_action_function, unknown_action_fix
 from utils.action_names import CAST, JOIN, JOIN_ASOF
-from transformer.join_diagnosis import JoinCheck
+from transformer.join_diagnosis import JoinCheck, explain_validation_error
 from utils.errors import TransformationError
 from utils import join_keys
 from utils.step_migration import removed_action_catalog
@@ -178,6 +178,17 @@ class DataAssembler:
                 raise TransformationError(pe.problem, tip=pe.fix, pipeline_error=pe)
         return copied
 
+    def _at_fault(self, read: list, frames: list, steps: list, number: int, exc: BaseException) -> tuple:
+        """`step_at_fault`, except for a refused `validate`: a later step that computes the table itself (pivot, sample, describe), or the search for a faulty
+        later step, runs the earlier joins, and the refusal is told as the join's (raised here)."""
+        refused = explain_validation_error(exc, self.join_checks) if isinstance(exc, pl.exceptions.ComputeError) else None
+        if refused is None:
+            problem, found = step_at_fault(read, frames, steps, number, exc)
+            refused = explain_validation_error(Exception(problem), self.join_checks)
+        if refused is not None:
+            raise refused from exc
+        return problem, found
+
     def assemble(self, steps: List[Dict[str, Any]]) -> pl.LazyFrame:
         """
         Executes the assembly steps (joins, filters, renames) sequentially.
@@ -315,7 +326,8 @@ class DataAssembler:
                     self.join_checks.append(JoinCheck(
                         location=f"data analysis recipe '{self.recipe_id}', join '{self.join_id}', assembly step {i + 1}",
                         right_id=right_id, left=plain_lf, right=self.ingredients[right_id], validate=step["validate"],
-                        left_keys=left_keys, right_keys=right_keys, nulls_equal=bool(step.get("nulls_equal")), how=str(step.get("how", "left"))))
+                        left_keys=left_keys, right_keys=right_keys, nulls_equal=bool(step.get("nulls_equal")), how=str(step.get("how", "left")),
+                        join_id=self.join_id, step=i + 1))
 
             # Execute the action via the shared registry (ADR-018).
             # Wrap Polars and registry errors in PipelineError for structured diagnostics
@@ -343,7 +355,7 @@ class DataAssembler:
                     plain_lf = action_func(plain_lf, {k: v for k, v in step.items() if k != "validate"})
                 frames.append(consolidated_lf)
             except pl.exceptions.ColumnNotFoundError as exc:
-                problem, number = step_at_fault(read, frames, steps, i + 1, exc)
+                problem, number = self._at_fault(read, frames, steps, i + 1, exc)
                 pe = PipelineError(
                     component="DataAssembler",
                     problem=problem,
@@ -361,7 +373,7 @@ class DataAssembler:
                 print(pe.format())
                 raise TransformationError(pe.problem, tip=pe.fix, pipeline_error=pe) from exc
             except pl.exceptions.SchemaError as exc:
-                problem, number = step_at_fault(read, frames, steps, i + 1, exc)
+                problem, number = self._at_fault(read, frames, steps, i + 1, exc)
                 pe = PipelineError(
                     component="DataAssembler",
                     problem=problem,
@@ -381,7 +393,7 @@ class DataAssembler:
             except TransformationError as exc:
                 # an action that refuses its step already says why in plain words (a missing parameter, a table that is not sorted):
                 # keep that message and add where it happened, never reduce it to the name of the exception
-                problem, number = step_at_fault(read, frames, steps, i + 1, exc)
+                problem, number = self._at_fault(read, frames, steps, i + 1, exc)
                 pe = PipelineError(
                     component="DataAssembler",
                     problem=problem,
@@ -412,7 +424,7 @@ class DataAssembler:
                 print(pe.format())
                 raise TransformationError(pe.problem, tip=pe.fix, pipeline_error=pe) from exc
             except Exception as exc:
-                problem, number = step_at_fault(read, frames, steps, i + 1, exc)
+                problem, number = self._at_fault(read, frames, steps, i + 1, exc)
                 pe = PipelineError(
                     component="DataAssembler",
                     problem=problem,

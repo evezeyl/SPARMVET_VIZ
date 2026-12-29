@@ -1,6 +1,6 @@
 # libs/utils/src/utils/errors.py
 # @deps
-# provides: class:SPARMVET_Error, class:IngestionError, class:NotUtf8Error, class:TransformationError, class:VisualizationError, class:DataAnalysisRecipeError
+# provides: class:FailedAt, class:SPARMVET_Error, class:IngestionError, class:NotUtf8Error, class:TransformationError, class:VisualizationError, class:DataAnalysisRecipeError
 # consumes: libs/utils/src/utils/pipeline_error.py (PipelineError — type hint + optional carried instance, ADR-079/ADR-094)
 # consumed_by: libs/transformer/src/transformer/data_wrangler.py, libs/transformer/src/transformer/data_assembler.py, libs/viz_factory/src/viz_factory/viz_factory.py, libs/ingestion/src/ingestion/ingestor.py, app/modules/data_import_check.py (NotUtf8Error), app/handlers/home_theater.py (reads .pipeline_error)
 # doc: .claude/knowledge/architecture_decisions.md#ADR-079, .claude/knowledge/architecture_decisions.md#ADR-094
@@ -16,9 +16,19 @@ lost, no new exception type, no change to any existing constructor call that doe
 a Shiny-layer catch point reads `getattr(exc, "pipeline_error", None)` instead of
 `isinstance(exc, PipelineError)`, which can never be true for these library exceptions.
 """
+from dataclasses import dataclass
 from typing import Optional
 
 from utils.pipeline_error import PipelineError
+
+
+@dataclass(frozen=True)
+class FailedAt:
+    """Where a build failed: the table, join or place (`name`), its tier (1, 2 or 3) and the number of the step (1-based; None when no single step could be named).
+    Carried by a plain error as `failed_at`, so that a reader can mark the step or find its line without reading the sentence (BLUEPRINT's preview, BP-S13; D-0342)."""
+    name: str
+    tier: int
+    step: Optional[int]
 
 
 class SPARMVET_Error(Exception):

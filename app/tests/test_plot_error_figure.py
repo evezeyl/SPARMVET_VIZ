@@ -31,7 +31,7 @@ def polars_error():
 
 def test_the_plan_of_the_engine_is_not_shown_and_its_reason_is():
     text = readable_error(polars_error())
-    assert 'unable to find column "L5O_value_of_a_rather_long_column_name"' in text and 'valid columns: ["a", "b"]' in text
+    assert 'the column "L5O_value_of_a_rather_long_column_name" is not in the table' in text and 'the closest names first: "a", "b"' in text
     assert "Resolved plan" not in text and "FAILED HERE" not in text and "WITH_COLUMNS" not in text and "\n" not in text
 
 
@@ -68,7 +68,7 @@ def test_no_line_of_the_error_picture_runs_over_its_edge():
         figure = error_figure("Data error", text)
         _lines_inside(figure)
     shown = " ".join(t.get_text() for t in error_figure("Data error", reason).texts)
-    assert shown.startswith("Data error") and "unable to find column" in shown and "Resolved plan" not in shown
+    assert shown.startswith("Data error") and "the column" in shown and "Resolved plan" not in shown
 
 
 def test_the_first_word_of_a_long_reason_is_on_the_picture_whole():

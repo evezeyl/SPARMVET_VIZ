@@ -449,3 +449,13 @@ def test_in_a_session_copy_the_notice_also_says_how_the_recipe_can_be_corrected(
     archive = exported(tmp_path, monkeypatch, [step("T2:u2", reason="keep the higher scores")])
     text = archive.read("EXPORT_NOT_CREATED.txt").decode()
     assert "recipe is at fault" in text and text.count(SESSION_COPY_ADVICE) == 1
+
+
+@pytest.mark.parametrize("where, place, faulty", [("t1", "T1:T", "data_schemas.T.tier1.steps[1]"), ("join", "T1:C", "joins.C.tier1.steps[1]")])
+def test_the_notice_of_a_recipe_fault_says_the_file_and_the_line(tmp_path, monkeypatch, where, place, faulty):
+    """D-0342 names the check before an audit file is written; the audit step written at the faulty place does not take the line of the step before it away."""
+    text = exported_faulty(tmp_path, monkeypatch, where, [step(place, reason="keep")]).read("EXPORT_NOT_CREATED.txt").decode()
+    recipe = (tmp_path / "data_analysis_recipes" / "tiny.yaml").read_text().splitlines()
+    number = [n for n, line in enumerate(recipe, start=1) if "not_a_column" in line][0]
+    assert f"File tiny.yaml, line {number} ({faulty})" in text, text
+    assert str(tmp_path) not in text

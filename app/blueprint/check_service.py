@@ -31,6 +31,7 @@ from app.shared.gate import (DataAnalysisRecipeProblem, NameCheck, check_data, g
 from utils.fix_text import with_fix
 from utils.recipe_check import check_recipe
 from utils.recipe_loader import load_recipe
+from utils.recipe_place import RecipeLines, with_place
 
 
 @dataclass(frozen=True)
@@ -42,9 +43,11 @@ class Finding:
     message: str
     fix: str = ""
     node: Optional[FormNode] = None
+    place: str = ""                        # "File <name>, line <n> (<path of keys>)", or "": where the problem is written in the draft (D-0342)
 
     def text(self) -> str:
-        return with_fix(f"[{self.code}] {self.message}", self.fix)
+        said = with_fix(f"[{self.code}] {self.message}", self.fix)
+        return with_place(said, self.place) if self.place else said
 
 
 @dataclass(frozen=True)
@@ -116,24 +119,26 @@ class CheckService:
 
     def _profile_check(self, path: Path, profile: str) -> BuildReport:
         raw, read_problems = load_recipe(path)
+        lines = RecipeLines(path)
         findings = [self._finding(p, raw) for p in read_problems]
         if raw is not None:
             kwargs = {"bundle_dir": path.parent} if profile == "gallery" else {}
             result = check_recipe(raw, profile, file_stem=path.stem, catalogs=checker_catalogs(), graph=graph_of(raw), home_gate=False, **kwargs)
-            findings += [self._finding(p, raw) for p in result.problems]
+            findings += [self._finding(p, raw, lines) for p in result.problems]
         return BuildReport(tuple(findings), profile)
 
     @staticmethod
-    def _finding(problem, raw) -> Finding:
+    def _finding(problem, raw, lines: Optional[RecipeLines] = None) -> Finding:
         node = form_node(raw, problem.path) if raw is not None else None
-        return Finding("error" if problem.severity == "E" else "warning", problem.code, problem.path, problem.message, problem.fix, node)
+        return Finding("error" if problem.severity == "E" else "warning", problem.code, problem.path, problem.message, problem.fix, node,
+                       (lines.suffix(raw, problem.path) or "") if lines is not None and raw is not None else "")
 
     # -- on request: what HOME would say ------------------------------------------------------------------------------------------------------------------------
     def home_would_say(self, recipe_file: Union[str, Path]) -> HomeVerdict:
         """HOME's gate on the files of the draft: the same functions HOME uses (`app.shared.gate`), with the draft's example data as the data. A check that cannot
         run counts as a refusal (the one guard of the gate, `validate_data_analysis_recipe`)."""
         path = Path(recipe_file)
-        problems = validate_data_analysis_recipe(path, "run", True, name_check=self.name_check)
+        problems = validate_data_analysis_recipe(path, "run", True, name_check=self.name_check, correctable=path)
         if problems:
             return HomeVerdict(True, tuple(problems))
         try:
@@ -151,5 +156,5 @@ class CheckService:
         path = Path(recipe_file)
         reader = DraftTableReader(path, self.data_folders)
         with reader.look():
-            return check_data(path, reader, with_ids=False)
+            return check_data(path, reader, with_ids=False, correctable=path)
 

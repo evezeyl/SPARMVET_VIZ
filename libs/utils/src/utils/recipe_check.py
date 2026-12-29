@@ -2009,7 +2009,7 @@ class _Check:
                 self.add("P01", f"{path}.figure_remarks", "figure_remarks is a list of sentences, each a text",
                          "write figure_remarks: with one '- <sentence>' per line, or remove it")
                 return
-            for index, item in enumerate(remarks):
+            for index, item in enumerate(remarks, start=1):
                 self.cut_description(f"{path}.figure_remarks[{index}]", item, "remark")
 
     def plot_words(self, plot: dict, pid: str) -> Dict[str, str]:

@@ -78,7 +78,7 @@ def _data_key(p) -> tuple:
 # --- the verdict equals HOME's gate on the same files ---------------------------------------------------------------------------------------------------------
 
 def _home_problems(path: Path):
-    return gate.validate_data_analysis_recipe(path, "run", True, name_check=name_problem)
+    return gate.validate_data_analysis_recipe(path, "run", True, name_check=name_problem, correctable=path)      # HOME says where a problem is written (D-0342)
 
 
 def test_what_home_would_say_is_the_gate_of_home_on_every_recipe(cases, service):

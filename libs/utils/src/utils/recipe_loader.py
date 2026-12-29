@@ -123,7 +123,7 @@ def load_recipe(path: Union[str, Path], *, include_root: Optional[Union[str, Pat
         resolved, refusal = include_refusal(base, name, root)
         if refusal:
             fix = ("use a regular file" if refusal == "not a regular file"
-                   else f"put the fragment inside the project ({root}) and write its path relative to the recipe")
+                   else "put the fragment inside the project folder and write its path relative to the recipe")
             problems.append(_problem("T11", f"!include {name}", f"the include target is {refusal}", fix))
             return {}
         if opened is not None:
@@ -159,7 +159,7 @@ def load_recipe(path: Union[str, Path], *, include_root: Optional[Union[str, Pat
             text = Path(resolved).read_text(encoding="utf-8")
         except OSError:
             problems.append(_problem("T02", f"!include {name}", f"the include target {name!r} was not found",
-                                     f"create {target} or correct the path"))
+                                     f"create {os.path.relpath(target, base)} or correct the path"))
             return {}
         except UnicodeDecodeError:
             problems.append(_problem("T01", f"!include {name}", f"{name} is not UTF-8 text and cannot be read", f"save {name} as UTF-8"))
@@ -181,7 +181,7 @@ def load_recipe(path: Union[str, Path], *, include_root: Optional[Union[str, Pat
     try:
         text = path.read_text(encoding="utf-8")
     except OSError as error:
-        return None, [_problem("T01", str(path), f"the recipe file cannot be read ({error.strerror})", "check the path")]
+        return None, [_problem("T01", path.name, f"the recipe file cannot be read ({error.strerror})", "check the path")]
     except UnicodeDecodeError:
         return None, [_problem("T01", str(path.name), f"{path.name} is not UTF-8 text and cannot be read", f"save {path.name} as UTF-8")]
     try:

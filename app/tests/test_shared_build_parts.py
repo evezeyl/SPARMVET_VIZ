@@ -203,6 +203,11 @@ def _home_error(call):
     return error.value
 
 
+def assert_home_adds_the_place(home, shared):
+    """HOME's error is the shared explanation, then the file and line of the step (D-0342)."""
+    assert str(home).startswith(str(shared)) and "File tiny.yaml, line " in str(home), (str(home), str(shared))
+
+
 def test_a_failed_source_table_is_explained_by_the_shared_code_as_home_explains_it(tmp_path):
     world = World(tmp_path / "w", t1=[KEEP_ALL, CAST_SCORE])
     raw, locate, memo = _blueprint_style(world)
@@ -210,7 +215,8 @@ def test_a_failed_source_table_is_explained_by_the_shared_code_as_home_explains_
     with pytest.raises(pl.exceptions.PolarsError) as raw_error:
         _shared_tier1(raw, locate, memo, "T").collect()
     shared = quiet(explain_table_failure, raw_error.value, "tiny", raw, "T", schemas_of(raw)["T"], locate, memo)
-    assert str(shared) == str(home) and shared.tip == home.tip
+    assert_home_adds_the_place(home, shared)
+    assert shared.tip == home.tip
     assert "T1: T cannot be built" in str(shared) and "step 2 ('polars_cast')" in str(shared)
 
 
@@ -233,7 +239,8 @@ def test_a_failed_join_names_the_source_table_first_then_its_own_step(tmp_path):
         parts.assembler.assemble(parts.steps).collect()
     shared = quiet(explain_join_failure, raw_error.value, "tiny", raw, "C", parts, {"T": lf}, schemas_of(raw), locate, memo)
     home = _home_error(lambda: world.orch.materialize_tier1("tiny", "C", tier1_path_for(world.anchors, "tiny", "C")))
-    assert str(shared) == str(home) and "T1: C cannot be built" in str(shared) and "step 2 ('polars_cast')" in str(shared)
+    assert_home_adds_the_place(home, shared)
+    assert "T1: C cannot be built" in str(shared) and "step 2 ('polars_cast')" in str(shared)
 
 
 def test_a_failed_tier2_is_explained_by_the_shared_code_as_home_explains_it(tmp_path):
@@ -245,7 +252,8 @@ def test_a_failed_tier2_is_explained_by_the_shared_code_as_home_explains_it(tmp_
         engine.wrangler().run(t1, copy.deepcopy(steps)).collect()
     shared = explain_tier2_failure(raw_error.value, "tiny", "C_t2", engine, steps, t1, raw=raw)
     home = _home_error(lambda: world.orch.materialize_tier2("tiny", "C_t2", tier1_path_for(world.anchors, "tiny", "C")))
-    assert str(shared) == str(home) and "T2: C two" in str(shared) and "step 2 ('polars_drop')" in str(shared)
+    assert_home_adds_the_place(home, shared)
+    assert "T2: C two" in str(shared) and "step 2 ('polars_drop')" in str(shared)
 
 
 def test_a_join_with_an_ingredient_that_is_not_a_table_of_the_recipe_is_refused_by_the_shared_check(tmp_path):
@@ -357,7 +365,8 @@ def test_a_tier3_failure_that_depends_on_a_value_is_explained_by_the_shared_code
         last.collect()
     shared = explain_tier3_failure(raw_error.value, "tiny", "P_t3", runner, steps, lf_c, raw=raw)
     home = _home_error(world.tier3)
-    assert str(shared) == str(home) and shared.tip == home.tip
+    assert_home_adds_the_place(home, shared)
+    assert shared.tip == home.tip
     assert "T3: P three" in str(shared) and "step 2 ('polars_cast')" in str(shared) and "abc" in str(shared)
     # a failure no prefix of the steps explains: the plot and the engine's sentence, never a step that does not fail
     without_step = explain_tier3_failure(raw_error.value, "tiny", "P_t3", runner, [KEEP_ALL], lf_c, raw=raw)
