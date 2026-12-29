@@ -1,7 +1,7 @@
 # engine: python-polars (runs the join steps of a collection on Polars LazyFrames)
 # @deps
 # provides: class:DataAssembler, method:assemble
-# consumes: libs/transformer/src/transformer/actions/ (all registered actions via registry)
+# consumes: libs/transformer/src/transformer/actions/ (all registered actions via registry), libs/utils/src/utils/build_failure.py (computed_failure: a refused join before a later fault),
 #           libs/utils/src/utils/pipeline_error.py (PipelineError — DIAG-RUNTIME-ASSEMBLER-1)
 # consumed_by: libs/transformer/src/transformer/engine_python_polars.py (the entry that app/shared/engines.py hands to app/modules/orchestrator.py), libs/transformer/tests/debug_assembler.py
 # doc: .claude/rules/rules_data_analysis_recipe_structure.md#7, .claude/knowledge/architecture_decisions.md#ADR-094
@@ -11,6 +11,7 @@ from typing import Dict, List, Any
 import polars as pl
 from polars.exceptions import PanicException
 from transformer.data_wrangler import step_at_fault
+from utils.build_failure import computed_failure
 from transformer.registry import get_action_function, unknown_action_fix
 from utils.action_names import CAST, JOIN, JOIN_ASOF
 from transformer.join_diagnosis import JoinCheck, explain_validation_error
@@ -182,8 +183,15 @@ class DataAssembler:
         """`step_at_fault`, except for a refused `validate`: a later step that computes the table itself (pivot, sample, describe), or the search for a faulty
         later step, runs the earlier joins, and the refusal is told as the join's (raised here)."""
         refused = explain_validation_error(exc, self.join_checks) if isinstance(exc, pl.exceptions.ComputeError) else None
+        if refused is None and self.join_checks:
+            # step `number` has a fault of its own: a join before it that is also refused (seen only when computed) is told first
+            earlier = computed_failure(frames[number - 1])
+            if isinstance(earlier, pl.exceptions.ComputeError):
+                refused = explain_validation_error(earlier, self.join_checks)
         if refused is None:
-            problem, found = step_at_fault(read, frames, steps, number, exc)
+            problem, found = step_at_fault(
+                read, frames, steps, number, exc,
+                lambda some: DataAssembler(self.ingredients, recipe_id=self.recipe_id, join_id=self.join_id).assemble(some))
             refused = explain_validation_error(Exception(problem), self.join_checks)
         if refused is not None:
             raise refused from exc
