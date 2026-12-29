@@ -30,7 +30,7 @@ def _signal_once(monkeypatch, error):
         in_audit=lambda: False, data_view=reactive.Value("T1"), view_source_table=lambda: None, current_view_key=lambda: None,
         active_home_subtab=reactive.Value("subtab_p"), safe_input=lambda inp, key, default=None: default,
         _resolve_active_spec=lambda p: {"plot": p}, _resolve_active_lf=lf,
-        _spec_discrete_axes=lambda spec: (set(), set()), _table_identity=lambda spec, tier: ("t",))
+        _spec_discrete_axes=lambda spec: (set(), set()), _table_identity=lambda spec, tier: ("t",), chosen_recipe=lambda: None)
     with reactive.isolate():
         effects["_signal_dialog_table"]()
 

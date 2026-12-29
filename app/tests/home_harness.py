@@ -191,6 +191,7 @@ class Home:
             current_app_features=mock.MagicMock(), anchor_path=mock.MagicMock(), tier1_anchor=lambda: pl.DataFrame().lazy(),
             active_cfg=lambda: self.cfg, active_collection_id=lambda: "J",
             safe_input=lambda i, k, d: self.inputs.get(k, recipe if k == "data_analysis_recipe_id" else d),
+            chosen_recipe=lambda: self.inputs.get("data_analysis_recipe_id", recipe) or None,      # server.py's value: what the selector reports, the deployment's recipe until it does
             active_home_subtab=self.subtab, home_mode=self.mode, data_view=self.view, source_table=self.source,
             home_state=self.home_state, session_manager=session_manager or mock.MagicMock(), notification_log=reactive.Value([]), open_recipe=self.open_recipe, session_processing_issues=issues)
         self.filters_applied = self.readers["applied_filters"]

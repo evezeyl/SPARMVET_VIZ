@@ -329,7 +329,7 @@ class Screen:
                                session_import_replace=None, session_import_keep=None, session_import_cancel=None)
         self.session = SimpleNamespace(on_flushed=lambda fn, once=True: fn())
         session_handlers.define_session_server(
-            self.input, lambda fn: fn, self.session, session_manager=self.manager, current_app_features=None,
+            self.input, lambda fn: fn, self.session, chosen_recipe=lambda: None, session_manager=self.manager, current_app_features=None,
             home_state=reactive.Value({}), notification_log=reactive.Value([]),
             session_processing_issues=reactive.Value([]))
 

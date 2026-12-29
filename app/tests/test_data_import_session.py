@@ -250,7 +250,7 @@ class Panel:
         self.trigger = reactive.Value(0)
         handlers.define_data_import_server(
             FakeInput(self.values), lambda fn: fn, SimpleNamespace(), orchestrator=world.orch, active_cfg=lambda: None,
-            safe_input=lambda i, k, d: self.values.get(k, d), data_refresh_trigger=self.trigger, notification_log=reactive.Value([]),
+            chosen_recipe=lambda: self.values.get("data_analysis_recipe_id") or "tiny", safe_input=lambda i, k, d: self.values.get(k, d), data_refresh_trigger=self.trigger, notification_log=reactive.Value([]),
             home_state=self.home_state, session_manager=world.manager, recipe_run_version=self.run_version)
 
     def run(self, name):

@@ -2,7 +2,7 @@
 
 @deps
 provides: function:define_server, output:recipe_run_banner_ui
-consumes: app/modules/recipe_copy.py (run_banner_words), app/modules/orchestrator.py (recipe_run), app/modules/recipe_start.py (recipe_choice); recipe_run_version (reactive value of server.py) is handed in
+consumes: app/modules/recipe_copy.py (run_banner_words), app/modules/orchestrator.py (recipe_run); recipe_run_version (reactive value of server.py) is handed in
 consumed_by: app/src/server.py
 doc: .claude/design/session_workspace.md (W2), .claude/knowledge/decision_ledger.md (D-0954, D-0975, D-0958)
 @end_deps
@@ -16,15 +16,14 @@ from __future__ import annotations
 from shiny import render, ui
 
 from app.modules import recipe_copy
-from app.modules.recipe_start import recipe_choice
 
 BANNER_ID = "recipe_run_banner_ui"
 
 
-def define_server(input, output, session, *, bootloader, orchestrator, safe_input, recipe_run_version, data_refresh_trigger=None, notification_log=None):
+def define_server(input, output, session, *, chosen_recipe, bootloader, orchestrator, safe_input, recipe_run_version, data_refresh_trigger=None, notification_log=None):
 
     def _recipe_id():
-        return recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
+        return chosen_recipe()
 
     @output
     @render.ui

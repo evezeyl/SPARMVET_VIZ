@@ -25,7 +25,6 @@ from app.handlers.export_handlers import blocked_export_zip
 from app.modules.changed_elsewhere import NEWER_DELETED_WORDS, NOT_EXPORTED_WORDS, refusal_words, refuse_if_changed
 from app.modules.export_fault import reader_reason
 from app.shared.machine_text import bundle_text
-from app.modules.recipe_start import recipe_choice
 from app.modules import audit_log
 from app.modules import recipe_copy
 from app.modules import session_data
@@ -110,6 +109,7 @@ _NOT_READ = object()   # a box of the screen that could not be read (does not ex
 
 
 def define_session_server(input, output, session, *,
+                          chosen_recipe,
                           session_manager, current_app_features, home_state,
                           safe_input=None,
                           notification_log=None,
@@ -128,8 +128,7 @@ def define_session_server(input, output, session, *,
     home_state : reactive.Value[dict] | None
         Shared home dashboard state (data_analysis_recipe_sha256, audit_steps, etc.).
     safe_input : callable | None
-        safe_input(input, key, default) — used by the active-session export
-        download to read data_analysis_recipe_id for the filename. Optional for back-compat.
+        safe_input(input, key, default) — reads the boxes of the panel that are not always on the page (the choice in the session list). Optional for back-compat.
     recipe_raw : callable | None
         recipe_raw() -> the resolved dictionary of the open recipe; `split_key_drops` asks the rule of a key drop (`utils.key_drop`, by place, D-0358) about the stored
         drops of a restored session. None: nothing is judged.
@@ -620,9 +619,7 @@ def define_session_server(input, output, session, *,
     def _active_session_export_filename() -> str:
         import datetime
         ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-        data_analysis_recipe_id = ""
-        if safe_input is not None:
-            data_analysis_recipe_id = safe_input(input, "data_analysis_recipe_id", "") or ""
+        data_analysis_recipe_id = _open_recipe_id()      # not the selector: a deployment may hide it, and it reports nothing then
         proj_tag = f"_{data_analysis_recipe_id}" if data_analysis_recipe_id else ""
         return f"{ts}{proj_tag}_session.zip"
 
@@ -1038,10 +1035,8 @@ def define_session_server(input, output, session, *,
             _notify("⚠️ " + notice(what, remedy, item["reason"]), type="warning", duration=12)
 
     def _open_recipe_id() -> str:
-        """The id of the recipe open in this view: the recipe box, or the deployment's default when the box is hidden."""
-        finder = getattr(bootloader, "get_default_data_analysis_recipe", None)
-        reported = safe_input(input, "data_analysis_recipe_id", None) if safe_input is not None else None
-        return recipe_choice(reported, finder() if finder else None) or ""
+        """The id of the recipe open in this view; "" when none is chosen."""
+        return chosen_recipe() or ""
 
     def _copy_run_for(ghost: dict, t3_ghosts: list, session_id: str):
         """`(run, refusal)` for a Restore (W2): a session always runs on its OWN flat copy of its template (D-0954, D-0975), whatever the template on disk is now. `run` is the run on that

@@ -27,7 +27,6 @@ from app.handlers.recipe_gate_handlers import view_data_status
 from shiny import reactive, render, ui
 
 from app.modules.reader_fault import TOLD_BY_THE_TABLE
-from app.modules.recipe_start import recipe_choice
 from utils.table_keys import load_data_analysis_recipe
 from app.shared.build import draw_plot_proof, inputs_changed_during_build_notice, schemas_of
 from utils.errors import IngestionError
@@ -122,7 +121,7 @@ def empty_cell_lines(orchestrator, recipe_id: str, raw: dict, reader_fault) -> l
     return lines
 
 
-def define_server(input, output, session, *, bootloader, orchestrator, viz_factory, safe_input, view_keys, recipe_gate_version, opening_state,
+def define_server(input, output, session, *, chosen_recipe, bootloader, orchestrator, viz_factory, safe_input, view_keys, recipe_gate_version, opening_state,
                   notify, reader_fault, proven: ProvenDrawings | None = None, shown_recipe=None, id_run_state=None, home_state=None, recipe_run_version=None):
     """Registers the effect that opens the recipe HOME shows.
 
@@ -144,7 +143,7 @@ def define_server(input, output, session, *, bootloader, orchestrator, viz_facto
         state = opening_state.get()
         if safe_input(input, "sidebar_nav", "Home") != "Home":
             return ui.div()
-        return opening_problems_view(state, recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe()))
+        return opening_problems_view(state, chosen_recipe())
 
     @reactive.Effect
     def _open_recipe():
@@ -153,7 +152,7 @@ def define_server(input, output, session, *, bootloader, orchestrator, viz_facto
             recipe_run_version.get()      # W4b: after "Continue" the data of the view is usable: the waiting recipe opens now (an equal signature builds nothing)
         if safe_input(input, "sidebar_nav", "Home") != "Home":
             return
-        recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
+        recipe_id = chosen_recipe()
         if not recipe_id or (recipe_id not in bootloader.available_data_analysis_recipes and not orchestrator.is_copy_only(recipe_id)):
             return
         if not view_data_status(bootloader, orchestrator, recipe_id).usable:      # W2: the session's copy of the template and the data this view reads (D-1002)

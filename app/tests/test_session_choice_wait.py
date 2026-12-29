@@ -179,7 +179,7 @@ def _file_list(view, monkeypatch) -> str:
     monkeypatch.setattr(handlers, "bootloader", SimpleNamespace(get_default_data_analysis_recipe=lambda: DEMO, is_enabled=lambda flag: True))
     from app.tests.test_data_import_session import FakeInput
     handlers.define_data_import_server(FakeInput({"data_import_multi_upload": None, "data_import_apply": None, "data_import_new_session_yes": None}), lambda fn: fn, SimpleNamespace(), orchestrator=view, active_cfg=lambda: None,
-                                       safe_input=lambda i, k, d: DEMO if k == "data_analysis_recipe_id" else d)
+                                       chosen_recipe=lambda: DEMO, safe_input=lambda i, k, d: DEMO if k == "data_analysis_recipe_id" else d)
     with reactive.isolate():
         return str(functions["data_import_files_ui"]())
 
