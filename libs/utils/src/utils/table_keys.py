@@ -1,7 +1,7 @@
 # engine: python-polars (puts the installed polars version into every key of a stored table)
 """
 @deps
-provides: function:audit_steps_hash (D-1330), function:load_data_analysis_recipe, function:load_error_text, function:tier1_material, function:tier1_engines, function:place_data_engine, function:place_key, function:tier3_key, function:tier1_key, function:tier2_key, function:table_key_parts, function:table_definition_for_key, function:dataset_file_hashes, function:batch_hash_of, constant:ENGINE_CACHE_VERSION, constant:CACHE_VERSION_META, constant:STORED_TABLES_CHANGES, function:stored_tables_rebuilt_notice, function:data_analysis_recipe_fileset_hash, function:fileset_hash_of, function:data_analysis_recipe_keys, class:LoadedDataAnalysisRecipe, class:DataAnalysisRecipeKeys, class:TableKeyParts, class:ResolvedRecipe, function:loaded_from_resolved, function:tier1_audit_part, function:audit_part, function:audit_operations
+provides: function:audit_steps_hash (D-1330), function:load_data_analysis_recipe, function:load_error_text, function:tier1_material, function:tier1_engines, function:place_data_engine, function:place_key, function:tier3_key, function:tier1_key, function:tier2_key, function:table_key_parts, function:table_definition_for_key, function:dataset_file_hashes, function:batch_hash_of, constant:ENGINE_CACHE_VERSION, constant:CACHE_VERSION_META, constant:STORED_TABLES_CHANGES, function:stored_tables_rebuilt_notice, function:data_analysis_recipe_fileset_hash, function:fileset_hash_of, function:data_analysis_recipe_keys, class:LoadedDataAnalysisRecipe, class:DataAnalysisRecipeKeys, class:TableKeyParts, class:ResolvedRecipe, function:loaded_from_resolved, class:SourceFilteredRecipe, function:loaded_for_source_removal, function:tier1_audit_part, function:audit_part, function:audit_operations
 consumes: libs/utils/src/utils/id_completion.py (plan_material: what the completion of the ids reads of the recipe, part of the key of a table that reads a table that takes part), libs/utils/src/utils/config_loader.py, libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/engines.py (tier_engine: the one reading of the engine of a tier), libs/utils/src/utils/recipe_graph.py (build_graph: lineage_back, source_tables, parents: which definitions and which data files a table depends on, ADR-101), libs/utils/src/utils/audit_copy.py (audit_operation), libs/utils/src/utils/recipe_tiers.py (named_place_index, place_parts, plot_from, without_named_places, audit_steps_of, without_audit_steps, is_audit_step: the audit steps of a copy are the audit parts of a key, not its definition)
 consumed_by: app/modules/data_analysis_recipe_validator.py, app/modules/orchestrator.py, app/modules/session_manager.py, app/src/server.py, app/src/bootloader.py, app/handlers/export_handlers.py, app/tests/test_cache_keys.py, app/tests/test_engine_keys.py, app/tests/test_table_keys.py, app/tests/test_audit_keys.py, app/modules/audit_run.py
 doc: .claude/knowledge/architecture_decisions.md#adr-089, .claude/knowledge/architecture_decisions.md#adr-101, docs/foundations/reproducibility_hash_schema.qmd
@@ -57,6 +57,7 @@ split into files do not force a rebuild.
 The loaded data analysis recipe is kept in memory and revalidated against the content of its files.
 """
 import contextlib
+import copy
 import functools
 import hashlib
 import io
@@ -69,6 +70,7 @@ from pathlib import Path
 from typing import Any, Iterable, Mapping, Optional, Union
 
 from utils.step_texts import without_field_texts, without_recipe_step_texts, without_step_texts
+from utils import action_names
 from utils.audit_copy import audit_operation, integrity_errors
 from utils.errors import IngestionError, RecipeLoadError
 from utils.config_loader import ConfigManager
@@ -78,7 +80,7 @@ from utils.recipe_graph import RecipeGraphError, build_graph
 # The one reading of the tiers and the places of a recipe (issue #77): `utils.recipe_tiers`.
 from utils.recipe_tiers import (
     NAMED_TIERS, PLOT_STEPS, is_audit_step, METADATA_SCHEMA, SCHEMA_SECTIONS, audit_steps_of, collection_bodies, named_place_index, place_kind, place_parts, plot_entries, plot_from, plot_steps_places,
-    without_audit_steps, without_data_engines, without_named_places)
+    step_list, without_audit_steps, without_data_engines, without_named_places)
 
 # Bump when an action's behaviour or these key rules change: it invalidates every stored stage.
 # What the user is told when stored tables are removed (`stored_tables_rebuilt_notice`, below) names what each version changed: add the line of the new version to
@@ -480,6 +482,37 @@ def loaded_from_resolved(original: LoadedDataAnalysisRecipe, raw: dict, plans: O
     return LoadedDataAnalysisRecipe(
         path=original.path, config=ResolvedRecipe(raw, original_raw=original.raw, plans=plans), files=original.files, signature=original.signature,
         data_analysis_recipe_sha256=canonical_hash(raw), table_parts=table_parts, coarse_parts=coarse_parts)
+
+
+# the actions that only take rows out: what a removal done at the start of the lineage is made of
+_REMOVES_ROWS_ONLY = frozenset({action_names.FILTER, action_names.DROP_NULLS, action_names.DROP_NANS})
+
+
+@dataclass
+class SourceFilteredRecipe:
+    """The original recipe with row filters as the FIRST steps of tier 1 of some source tables, to MEASURE whether a value followed a removal (D-2045). It is no audit copy (an audit step is
+    appended, these come first) and no file: only `loaded_for_source_removal` makes it, from the original and those filters, so it cannot differ from the original in anything else."""
+    raw_config: dict
+    loaded_files: tuple = ()
+
+
+def loaded_for_source_removal(original: LoadedDataAnalysisRecipe, prepend: dict) -> LoadedDataAnalysisRecipe:
+    """`original` with `prepend` ({source table: steps}) run first on those tables. ValueError for a step that does more than take rows out, or a table that is no source table. The original is
+    not changed."""
+    raw = copy.deepcopy(original.raw)
+    for table, steps in prepend.items():
+        if table == "metadata_schema":
+            body = raw.get("metadata_schema")
+        else:
+            body = next((raw[key][table] for key in ("data_schemas", "additional_datasets_schemas") if table in (raw.get(key) or {})), None)
+        if body is None:
+            raise ValueError(f"'{table}' is not a source table of the recipe.")
+        if any(step.get("action") not in _REMOVES_ROWS_ONLY for step in steps):
+            raise ValueError("Only steps that take rows out may be run before the steps of a recipe.")
+        body["tier1"] = {**(body.get("tier1") or {}), "steps": [*copy.deepcopy(steps), *step_list(body, "tier1")]}
+    table_parts, coarse_parts = table_key_parts(raw)
+    return LoadedDataAnalysisRecipe(path=original.path, config=SourceFilteredRecipe(raw), files=original.files, signature=original.signature,
+                                    data_analysis_recipe_sha256=canonical_hash(raw), table_parts=table_parts, coarse_parts=coarse_parts)
 
 
 @dataclass(frozen=True)
