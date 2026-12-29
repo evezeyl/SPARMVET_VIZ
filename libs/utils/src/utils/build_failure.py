@@ -138,7 +138,9 @@ def narrowing(run: Callable[[list], pl.LazyFrame], steps: Sequence[Any]) -> Call
 def first_failing_step(build_prefix: Callable[[int], pl.LazyFrame], count: int,
                        narrowed: Optional[Callable[[int, str], Optional[pl.LazyFrame]]] = None) -> Optional[tuple[Optional[int], BaseException]]:
     """(the number of the step to correct, its error), or None when the table after all `count` steps computes. The number is None when the app cannot be sure
-    which step it is; the error is then that of the whole list. A wrong number is never given.
+    which step it is; the error is then that of the whole list. One known case gets a wrong number: a column with bad values is renamed, another column with bad
+    values takes its old name and is converted by a later step, and the renamed column is then dropped. The two errors read the same, so the first conversion
+    can be named although the later one is at fault.
 
     `build_prefix(k)` is the table after the first k steps; `build_prefix(0)` is the table the steps start from. Only runs after a failure.
 
@@ -147,7 +149,8 @@ def first_failing_step(build_prefix: Callable[[int], pl.LazyFrame], count: int,
       one from the longest down, and a step is named only when the start before it computes and every start from that step on gives the error of the whole
       list. A shorter start with another error may hide or show a second fault: no number.
     - A step over several columns with such values in more than one: the engine names another column from run to run. So a start with another error is run again
-      with those steps on the column of the whole list's error alone (`narrowed(k, column)`, see `narrowing`); the same error then counts as the same.
+      with those steps on the column of the whole list's error alone (`narrowed(k, column)`, see `narrowing`); the same error then counts as the same. Only a `columns` list
+      is narrowed: a step with several `named_exprs` with such values in more than one gets a number on some runs and none on others.
     """
     def build(k: int) -> tuple:
         """(the table or None, the error or None, whether the error is one of names and types)."""
