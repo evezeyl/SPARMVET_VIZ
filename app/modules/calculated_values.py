@@ -28,7 +28,7 @@ Pure: no Shiny, no file. The tables are handed in by the caller.
 
 # @deps
 # provides: class:Verdict, class:SourceRemoval, function:source_removal, function:compare_figure, function:compare_plot, function:figure_columns, function:calculated_columns, function:worked_out_after, function:can_calculate, function:blocking_step, function:same_rows, function:apply_conditions, function:removed_elsewhere, function:dropped_line, function:sentence
-# consumes: app/modules/audit_readers.py (row_by_row, computes_over_rows, AGGREGATING_ACTIONS, KEEPS_SOME_ROWS_ACTIONS), libs/utils/src/utils/recipe_graph.py (RecipeGraph), libs/utils/src/utils/action_names.py, libs/utils/src/utils/t3_translator.py (translate_t3_node), libs/utils/src/utils/entity_words.py (EntityWords)
+# consumes: app/modules/audit_readers.py (row_by_row, computes_over_rows, AGGREGATING_ACTIONS, KEEPS_SOME_ROWS_ACTIONS), app/shared/engines.py (data_entry), libs/utils/src/utils/engines.py (DataEngineEntry), libs/utils/src/utils/place_names.py (place_name), libs/utils/src/utils/recipe_graph.py (RecipeGraph), libs/utils/src/utils/action_names.py, libs/utils/src/utils/t3_translator.py (translate_t3_node), libs/utils/src/utils/entity_words.py (EntityWords)
 # consumed_by: app/modules/calculated_run.py, app/handlers/export_handlers.py, app/tests/test_calculated_values.py
 # doc: .claude/design/spaces/HOME.md section 12
 # @end_deps
@@ -45,8 +45,11 @@ from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Seque
 import polars as pl
 
 from app.modules.audit_readers import AGGREGATING_ACTIONS, KEEPS_SOME_ROWS_ACTIONS, computes_over_rows, row_by_row, text_over_rows
+from app.shared.engines import data_entry
 from utils import action_names as A
+from utils.engines import DataEngineEntry
 from utils.entity_words import EntityWords
+from utils.place_names import place_name
 from utils.recipe_graph import RecipeGraph
 from utils.t3_translator import UntranslatableNode, translate_t3_node
 
@@ -253,7 +256,8 @@ def source_removal(raw: Mapping[str, Any], graph: RecipeGraph, removals: Sequenc
             if id_column is None:
                 return SourceRemoval(why=NO_ORIGIN)
             before = table_at(f"T1:{METADATA}")[0].lazy()
-            lost = _lost_ids(before, apply_conditions(before, conditions), id_column)
+            engine = data_entry(raw, schemas[METADATA], "tier1", where=place_name(raw, f"T1:{METADATA}"))      # the engine that runs these filters in the build
+            lost = _lost_ids(before, apply_conditions(before, conditions, engine), id_column)
             if lost is None or not entities_of(lost[0], place):
                 return SourceRemoval(why=NO_ORIGIN)
             continue
@@ -291,10 +295,9 @@ def removed_elsewhere(raw: Mapping[str, Any], graph: RecipeGraph, removal: Sourc
     return prepend if more else None
 
 
-def apply_conditions(lazy: Any, conditions: Sequence[dict]) -> Any:
-    """The translated conditions on a table, with the engine's own actions (registered on import)."""
-    from transformer.data_wrangler import DataWrangler
-    return DataWrangler().run(lazy, [dict(c) for c in conditions])
+def apply_conditions(lazy: Any, conditions: Sequence[dict], engine: DataEngineEntry) -> Any:
+    """The translated conditions on a table, run by `engine`: the data engine of the tier whose table they stand for."""
+    return engine.wrangler().run(lazy, [dict(c) for c in conditions])
 
 
 def blocking_step(graph: RecipeGraph, places: Iterable[str], removal: SourceRemoval, id_columns: Sequence[str]) -> str:
