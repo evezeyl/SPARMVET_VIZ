@@ -10,8 +10,8 @@ from app.blueprint.open_forms import content_mark
 
 def test_each_drawing_of_the_box_keeps_its_own_file_and_text():
     boxes = TextBoxes()
-    first = boxes.draw("draft", "a.yaml", "A")
-    second = boxes.draw("draft", "b.yaml", "B")
+    first = boxes.new_drawing("draft", "a.yaml", "A")
+    second = boxes.new_drawing("draft", "b.yaml", "B")
     assert first != second and boxes.shown == second
     assert boxes.get(first) == ("draft", "a.yaml", "A")          # what arrives late from the first box is still A's
     assert boxes.get(second) == ("draft", "b.yaml", "B")
@@ -19,8 +19,8 @@ def test_each_drawing_of_the_box_keeps_its_own_file_and_text():
 
 def test_the_same_file_drawn_again_is_another_box():
     boxes = TextBoxes()
-    first = boxes.draw("draft", "a.yaml", "before")
-    second = boxes.draw("draft", "a.yaml", "after")
+    first = boxes.new_drawing("draft", "a.yaml", "before")
+    second = boxes.new_drawing("draft", "a.yaml", "after")
     assert first != second
     assert boxes.get(first)[2] == "before"
 
@@ -28,14 +28,14 @@ def test_the_same_file_drawn_again_is_another_box():
 def test_no_box_shown_and_an_unknown_number():
     boxes = TextBoxes()
     assert boxes.shown is None and boxes.get(1) is None and boxes.get(None) is None
-    number = boxes.draw("draft", "a.yaml", "A")
+    number = boxes.new_drawing("draft", "a.yaml", "A")
     boxes.none_shown()
     assert boxes.shown is None and boxes.get(number) is not None
 
 
 def test_only_the_oldest_drawings_are_forgotten():
     boxes = TextBoxes()
-    numbers = [boxes.draw("draft", f"{n}.yaml", "") for n in range(KEPT_BOXES + 1)]
+    numbers = [boxes.new_drawing("draft", f"{n}.yaml", "") for n in range(KEPT_BOXES + 1)]
     assert boxes.get(numbers[0]) is None
     assert boxes.get(numbers[1]) is not None and boxes.get(numbers[-1]) is not None
 

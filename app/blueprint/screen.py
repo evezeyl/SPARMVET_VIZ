@@ -1450,7 +1450,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         text = dict(m.files()).get(name, "")
         if settings.edit_text_enabled and not name.endswith(".data.yaml"):
             value, base = text_drafts.shown(_text_key(m, name), text)
-            number = text_boxes.draw(m, name, base)
+            number = text_boxes.new_drawing(m, name, base)
             area = ui.tags.textarea(value, class_="form-control", rows=22, spellcheck="false", style="width:100%",
                                     **{"data-box": str(number), "aria-label": f"Text of {name}"})       # no id: it is not a Shiny input, it sends its text itself
             apply = ui.tags.button("Apply this text", type="button", id=ns("text_apply"), class_="btn btn-default spv-bp-btn spv-bp-primary",

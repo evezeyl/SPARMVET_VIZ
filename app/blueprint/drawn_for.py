@@ -45,7 +45,7 @@ class TextBoxes:
         self._last = 0
         self.shown: Optional[int] = None      # the newest drawing; None while the tab holds no box
 
-    def draw(self, owner: Any, name: str, base: str) -> int:
+    def new_drawing(self, owner: Any, name: str, base: str) -> int:
         self._last += 1
         self._drawn[self._last] = (owner, name, base)
         while len(self._drawn) > KEPT_BOXES:
