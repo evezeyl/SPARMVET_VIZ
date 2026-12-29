@@ -31,6 +31,7 @@ from app.tests.browser_view import wait_preview_rows
 from app.tests.subprocess_env import app_command, app_env
 from app.tests.test_shiny_smoke import _open_app, _open_filters_panel, _wait_for_fb_col_option, _wait_shiny
 from app.tests.fresh_user_data import ONE_USER
+from app.tests.page_quiet import wait_quiet
 from utils.example_data import example_data_text
 from utils.recipe_factory import minimal_plot, minimal_recipe, minimal_schema
 
@@ -416,7 +417,7 @@ def test_the_line_of_add_stays_when_the_boxes_of_between_arrive_after_the_click(
     page.evaluate("""()=>{const s=document.querySelector('#fb_op'); s.selectize ? s.selectize.setValue('between') : (s.value='between', $(s).trigger('change'));
         document.querySelector('#filter_add_row').click();}""")
     expect(page.locator("#filter_closed_text_ui")).to_contain_text("The range keeps", timeout=20_000)   # the boxes exist and have reported
-    page.wait_for_function("!document.documentElement.classList.contains('shiny-busy')")
+    wait_quiet(page, 30_000)
     expect(page.locator("#fb_add_reason")).to_contain_text("Give both values for 'between'", timeout=10_000)
 
 

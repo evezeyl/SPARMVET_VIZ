@@ -218,6 +218,13 @@ def testlab_server(input, output, session, settings: TestLabSettings):
         if attempt(action) and before is not None:
             reopened.set(model.reopened_step(before))
 
+    def on_card(v, action, ok: Optional[str] = None) -> None:
+        """What was pressed on the card of a file, drawn for one upload (`v["mark"]`): nothing is done when that upload is not the one the model holds."""
+        def act():
+            model.still_shown(v["mark"])
+            return action()
+        attempt(act, ok)
+
     # ------------------------------------------------------------------ the files given
     @reactive.effect
     @reactive.event(input.files)
@@ -263,24 +270,26 @@ def testlab_server(input, output, session, settings: TestLabSettings):
     @reactive.effect
     @reactive.event(input.remove_file)
     def _remove():
-        attempt(lambda: model.remove(str(input.remove_file())), words.REMOVED)
+        v = input.remove_file()
+        on_card(v, lambda: model.remove(v["name"]), words.REMOVED)
 
     @reactive.effect
     @reactive.event(input.format)
     def _format():
         v = input.format()
-        attempt(lambda: model.set_format(v["name"], v["encoding"], v["separator"]), "")
+        on_card(v, lambda: model.set_format(v["name"], v["encoding"], v["separator"]), "")
 
     @reactive.effect
     @reactive.event(input.use_proposal)
     def _use_proposal():
-        attempt(lambda: model.use_proposal(str(input.use_proposal())), "")
+        v = input.use_proposal()
+        on_card(v, lambda: model.use_proposal(v["name"]), "")
 
     @reactive.effect
     @reactive.event(input.sheets)
     def _sheets():
         v = input.sheets()
-        attempt(lambda: model.set_sheets(v["name"], v["sheets"]), "")
+        on_card(v, lambda: model.set_sheets(v["name"], v["sheets"]), "")
 
     @reactive.effect
     @reactive.event(input.read_files)
@@ -291,18 +300,19 @@ def testlab_server(input, output, session, settings: TestLabSettings):
     @reactive.event(input.id_column)
     def _id_column():
         v = input.id_column()
-        attempt(lambda: model.set_id(v["label"], NO_ID if v["id"] == "__none__" else v["id"]), "")
+        on_card(v, lambda: model.set_id(v["label"], NO_ID if v["id"] == "__none__" else v["id"]), "")
 
     @reactive.effect
     @reactive.event(input.affix)
     def _affix():
         v = input.affix()
-        attempt(lambda: model.take_affix(v["table"], v["side"], v["text"], bool(v["taken"])), "")
+        on_card(v, lambda: model.take_affix(v["table"], v["side"], v["text"], bool(v["taken"])), "")
 
     @reactive.effect
     @reactive.event(input.metadata)
     def _metadata():
-        attempt(lambda: model.set_metadata(str(input.metadata())), "")
+        v = input.metadata()
+        on_card(v, lambda: model.set_metadata(v["label"]), "")
 
     @reactive.effect
     @reactive.event(input.check)
@@ -463,8 +473,9 @@ def testlab_server(input, output, session, settings: TestLabSettings):
     # -- step 1
     def _file_card(entry: FileEntry, locked: bool):
         name = entry.name
+        this_file = f"{{name: {json.dumps(name)}, mark: {json.dumps(entry.mark)}}}"
         parts = [ui.div(ui.span(name, class_="spv-tl-file"),
-                        ui.tags.button(words.REMOVE, type="button", class_="spv-tl-btn", onclick=_send(ns("remove_file"), json.dumps(name))) if not locked else ui.span(),
+                        ui.tags.button(words.REMOVE, type="button", class_="spv-tl-btn", onclick=_send(ns("remove_file"), this_file)) if not locked else ui.span(),
                         class_="spv-tl-row")]
         if entry.kind == "text":
             if not locked:
@@ -475,12 +486,12 @@ def testlab_server(input, output, session, settings: TestLabSettings):
                     f'<option value="{_e(e)}"{" selected" if entry.encoding == e else ""}>{_e(words.encoding_label(e))}</option>' for e in ENCODINGS)
                 sep_opts = f'<option value="">{_e(words.CHOOSE_SEPARATOR)}</option>' + "".join(
                     f'<option value="{_e(s)}"{" selected" if entry.separator == s else ""}>{_e(words.SEPARATOR_NAMES[s])}</option>' for s in SEPARATORS)
-                send = _send(ns("format"), f"{{name: {json.dumps(name)}, encoding: this.closest('.spv-tl-filecard').querySelector('[data-f=enc]').value, "
+                send = _send(ns("format"), f"{{name: {json.dumps(name)}, mark: {json.dumps(entry.mark)}, encoding: this.closest('.spv-tl-filecard').querySelector('[data-f=enc]').value, "
                                           f"separator: this.closest('.spv-tl-filecard').querySelector('[data-f=sep]').value}}")
                 parts.append(ui.div(
                     ui.HTML(f'<label class="spv-tl-lab">Encoding <select data-f="enc" class="spv-tl-select" onchange="{_e(send)}">{enc_opts}</select></label>'),
                     ui.HTML(f'<label class="spv-tl-lab">Separator <select data-f="sep" class="spv-tl-select" onchange="{_e(send)}">{sep_opts}</select></label>'),
-                    ui.tags.button(words.USE_PROPOSAL, type="button", class_="spv-tl-btn", onclick=_send(ns("use_proposal"), json.dumps(name))),
+                    ui.tags.button(words.USE_PROPOSAL, type="button", class_="spv-tl-btn", onclick=_send(ns("use_proposal"), this_file)),
                     class_="spv-tl-row"))
             else:
                 parts.append(ui.div(words.encoding_line(entry.encoding, entry.separator), class_="spv-tl-note"))
@@ -491,7 +502,7 @@ def testlab_server(input, output, session, settings: TestLabSettings):
                                                proposed=not (entry.encoding and entry.separator)))
         else:
             boxes = "".join(f'<label class="spv-tl-lab"><input type="checkbox" data-sheet="{_e(t.sheet)}"{" checked" if t.sheet in entry.ticked else ""}'
-                            f'{" disabled" if locked else ""} onchange="{_e(_send(ns("sheets"), "{name: " + json.dumps(name) + ", sheets: Array.from(this.closest(\".spv-tl-filecard\").querySelectorAll(\"[data-sheet]\")).filter(function(b){return b.checked;}).map(function(b){return b.dataset.sheet;})}"))}"> '
+                            f'{" disabled" if locked else ""} onchange="{_e(_send(ns("sheets"), "{name: " + json.dumps(name) + ", mark: " + json.dumps(entry.mark) + ", sheets: Array.from(this.closest(\".spv-tl-filecard\").querySelectorAll(\"[data-sheet]\")).filter(function(b){return b.checked;}).map(function(b){return b.dataset.sheet;})}"))}"> '
                             f'{_e(t.sheet)}</label>' for t in entry.workbook.tables)
             parts.append(ui.div(ui.span(words.SHEETS_TO_READ, class_="spv-tl-note"), ui.HTML(boxes), class_="spv-tl-row"))
             parts.append(ui.div(model.sheet_summary(name), class_="spv-tl-note"))
@@ -506,9 +517,9 @@ def testlab_server(input, output, session, settings: TestLabSettings):
             heads = list(t.read.headers)
             opts = (f'<option value="">{_e(words.CHOOSE_ID)}</option><option value="__none__"' + (" selected" if t.id_choice == NO_ID else "") + f'>{_e(words.NO_ID_OPTION)}</option>'
                     + "".join(f'<option value="{_e(h)}"{" selected" if t.id_choice == h else ""}>{_e(h)}</option>' for h in heads))
-            send_id = _send(ns("id_column"), f"{{label: {json.dumps(t.label)}, id: this.value}}")
+            send_id = _send(ns("id_column"), f"{{label: {json.dumps(t.label)}, mark: {json.dumps(entry.mark)}, id: this.value}}")
             meta = f'<label class="spv-tl-lab"><input type="radio" name="{_e(ns("meta"))}"{" checked" if model.metadata_label() == t.label else ""}{" disabled" if locked else ""} ' \
-                   f'onchange="{_e(_send(ns("metadata"), json.dumps(t.label)))}"> {_e(words.METADATA_FILE)}</label>'
+                   f'onchange="{_e(_send(ns("metadata"), f"{{label: {json.dumps(t.label)}, mark: {json.dumps(entry.mark)}}}"))}"> {_e(words.METADATA_FILE)}</label>'
             parts.append(ui.div(
                 ui.span(words.table_rows(t.label, len(t.read.rows)), class_="spv-tl-note"),
                 ui.HTML(f'<label class="spv-tl-lab">{_e(words.ID_COLUMN)} <select class="spv-tl-select"{" disabled" if locked else ""} onchange="{_e(send_id)}">{opts}</select></label>'),
@@ -519,7 +530,7 @@ def testlab_server(input, output, session, settings: TestLabSettings):
         p = v.proposal
         if p.blocked:
             return ui.div(ui.div(ui.HTML(_md(words.affix_blocked(p))), class_="spv-tl-note"))
-        key = f"table: {json.dumps(p.table)}, side: {json.dumps(p.side)}, text: {json.dumps(p.text)}"
+        key = f"table: {json.dumps(p.table)}, mark: {json.dumps(model.mark_of(p.table))}, side: {json.dumps(p.side)}, text: {json.dumps(p.text)}"
         button = (ui.tags.button(words.AFFIX_DROP, type="button", class_="spv-tl-btn", onclick=_send(ns("affix"), f"{{{key}, taken: false}}")) if v.taken else
                   ui.tags.button(words.AFFIX_TAKE, type="button", class_="spv-tl-btn", onclick=_send(ns("affix"), f"{{{key}, taken: true}}")))
         parts = [ui.div(words.affix_line(p.table, p.side, p.text, p.count, p.total, p.examples, p.gain), class_="spv-tl-note")]

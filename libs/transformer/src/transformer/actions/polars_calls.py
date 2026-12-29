@@ -110,6 +110,15 @@ HINTS: Dict[str, dict] = {
     "column_naming": {"widget": "enum", "options": ["auto", "combine"]},
     "dtype": {"widget": "dtype_picker", "label": "Polars dtype", "options": [name for name in text_dtype_names() if is_cast_type(name)]},   # the types the step can give (ST28; Decimal: ST19)
 }
+# Calls with several boxes of columns: each label says what its box holds (PROVISIONAL words)
+OVERRIDE.update({(action, name): {**LIST_OF_COLUMNS, "label": label} for action, name, label in (
+    ("polars_join", "on", "Key columns (same name in both tables)"), ("polars_join", "left_on", "Key columns of this table"),
+    ("polars_join", "right_on", "Key columns of the second table"),
+    ("polars_pivot", "on", "Columns whose values become new columns"), ("polars_pivot", "index", "Columns that stay, one row for each of their values"),
+    ("polars_pivot", "values", "Columns whose values fill the new columns"),
+    ("polars_unpivot", "on", "Columns turned into rows"), ("polars_unpivot", "index", "Columns kept on every row"))})
+# the form draws what its screen says about the keys of the join under this box (BLUEPRINT: the ids that match)
+OVERRIDE[("polars_join", "right_on")]["slot"] = "join_ids"
 # maintain_order of join is an enum of strings (Polars), of every other call a bool
 JOIN_ORDER = {"widget": "enum", "options": ["none", "left", "right", "left_right", "right_left"]}
 

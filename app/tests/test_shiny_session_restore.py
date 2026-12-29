@@ -22,6 +22,7 @@ from shiny.run import ShinyAppProc
 from app.tests.browser_view import RECORD_NOTICES, set_mode, set_view
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
 
+from app.tests.page_quiet import MIN_TIMEOUT_MS, wait_quiet
 from app.tests.test_shiny_smoke import (_INTERACTIVE_APP_FEATURES, _wait_session_groups_open, _open_app, _choose_recipe, _navigate_to_mlst_plot,
                                         _open_filters_panel, _wait_for_fb_col_option, _choose_fb_op, _wait_shiny)
 
@@ -116,13 +117,13 @@ def _notices(page: Page, step: str, word: str, expected: int, already: int = 0, 
     assert got == expected, f"[{step}] {got} '{word}' notices came after the click, expected {expected}: the click is repeated"
 
 
-def _free(page: Page, step: str, seconds: int = 20) -> None:
+def _free(page: Page, step: str) -> None:
     """The busy flag is clear (a loop keeps the page busy for ever). Called after the notice came, so that a flag that is not yet
     set (the click has not reached the server) is not taken for a free page."""
     try:
-        page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=seconds * 1000)
+        wait_quiet(page, MIN_TIMEOUT_MS)
     except Exception as exc:  # noqa: BLE001
-        raise AssertionError(f"[{step}] the page stayed busy for {seconds} s: the click is repeated without end") from exc
+        raise AssertionError(f"[{step}] the page stayed busy for {MIN_TIMEOUT_MS // 1000} s: the click is repeated without end") from exc
 
 
 def _show_card(page: Page, label: str, button: str) -> None:

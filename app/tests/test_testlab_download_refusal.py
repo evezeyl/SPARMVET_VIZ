@@ -15,7 +15,7 @@ import pytest
 from shiny import reactive, render
 
 from app.handlers import test_lab_handlers
-from app.testlab import outdated, words
+from app.testlab import choices, outdated, words
 
 RUNS = {"dummy": ("tl_dummy_download", "_dummy_result", "tl_dummy_generate", "zip"),
         "anonymise": ("tl_anon_download", "_anon_result", "tl_anon_run", "zip_bytes")}
@@ -71,8 +71,10 @@ def _refused_before_the_answer(download):
 @pytest.mark.parametrize("tool", sorted(RUNS))
 def test_the_download_handler_gives_the_file_and_refuses_after_a_setting_changed(tool, monkeypatch):
     handler, result_name, button, field = RUNS[tool]
-    values = {name: "a" for name in outdated._names(tool, 2)}
-    values[outdated.SETTINGS[tool][0]] = [{"datapath": "/u/1", "name": "a.tsv"}]
+    files = [{"datapath": "/u/1", "name": "a.tsv"}]
+    names = outdated._names(tool, 1, choices.upload_token(files))
+    values = {name: "a" for name in names}
+    values[outdated.SETTINGS[tool][0]] = files
     values[button] = 1
     downloads, results = _handlers(values, monkeypatch)
 
@@ -82,7 +84,7 @@ def test_the_download_handler_gives_the_file_and_refuses_after_a_setting_changed
     with reactive.isolate():
         results[result_name] = {"made_from": outdated.snapshot(tool, value), field: b"the file", "seed": 1, "stem": "a"}
     assert _run(downloads[handler]) == [b"the file"]
-    values[outdated.SETTINGS[tool][1]] = "another"
+    values[names[1]] = "another"
     assert _refused_before_the_answer(downloads[handler]) == words.CHANGED_RUN_AGAIN
 
 

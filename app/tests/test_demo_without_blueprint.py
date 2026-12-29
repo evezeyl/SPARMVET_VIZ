@@ -27,6 +27,7 @@ from playwright.sync_api import Page, expect
 
 from app.modules.app_features_validator import AppFeaturesValidator
 from app.src.bootloader import Bootloader
+from app.tests.page_quiet import wait_quiet
 from app.tests.subprocess_env import app_command, app_env
 
 REPO = Path(__file__).resolve().parents[2]
@@ -116,7 +117,7 @@ def demo_app(tmp_path_factory):
 
 
 def _idle(page: Page, timeout: int = 120_000):
-    page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=timeout)
+    wait_quiet(page, timeout)
 
 
 def test_home_and_gallery_work_and_blueprint_and_test_lab_are_absent(page: Page, demo_app):

@@ -137,7 +137,7 @@ def test_typing_a_reason_neither_ends_the_trial_nor_draws_the_entry_again(monkey
 def test_the_buttons_are_disabled_until_a_reason_is_typed_and_a_line_says_why(monkeypatch):
     w = _setup(monkeypatch)
     off = _out(w, "trial_places_ui")
-    assert off.count("disabled") >= 3 and "Write a reason to add this step" in off and off.count("Confirm and add") == 3
+    assert off.count("disabled") >= 3 and "Write a reason to add this step" in off and off.count('id="place_add_0_') == 3
     w.live.set("trial_reason_0", "   ")
     _flush()
     assert "disabled" in _out(w, "trial_places_ui"), "only spaces is no reason"
@@ -497,3 +497,36 @@ def test_a_log_that_cannot_be_written_is_told_and_no_step_is_added(monkeypatch, 
     _click(w, 0, 0)
     assert _nodes(w) == [] and w.saved == [] and w.modals, "item 577: no line, no step; the app asks"
     assert any("The audit log could not be written" in n for n in w.notes)
+
+
+# -- the initials of a step: what stood in the box at the click, then what the person typed last (D-0677, D-0815) --------------------------------------------
+def test_the_step_gets_the_initials_that_stood_in_the_box_when_the_app_hears_them_together_with_the_click(monkeypatch):
+    w = _setup(monkeypatch)
+    w.live.set("trial_initials_0", "AB")
+    w.live.set("trial_reason_0", "poor sequencing quality")
+    _flush()
+    w.live.set("trial_initials_0", "JD")      # no round in between: the add runs before the tracker of the box
+    _click(w, 0, 0)
+    assert [n["verified_by"] for n in _nodes(w)] == ["JD"]
+
+
+def test_the_first_report_of_a_box_drawn_again_does_not_put_back_the_older_initials(monkeypatch):
+    w = _setup(monkeypatch)
+    w.live.set("trial_initials_0", "AB")
+    w.live.set("trial_reason_0", "poor sequencing quality")
+    _flush()
+    _click(w, 0, 0)
+    assert 'value="AB"' in _out(w, "trial_entry_ui"), "the new box is drawn before the app has heard what was typed during the add"
+    w.live.set("place_add_initials", "JD")      # sent by the page at the answer
+    _flush()
+    w.live.set("trial_initials_1", "AB")      # the new box reports the value it was drawn with
+    _flush()
+    _click(w, 1, 0)
+    assert [n["verified_by"] for n in _nodes(w)] == ["AB", "JD"]
+    assert 'value="JD"' in _out(w, "trial_entry_ui")
+    w.live.set("trial_initials_2", "JD")      # the next box, as drawn
+    _flush()
+    w.live.set("trial_initials_2", "")      # a change in that box afterwards is the person's
+    _flush()
+    _click(w, 2, 0)
+    assert [n["verified_by"] for n in _nodes(w)][-1] == ""

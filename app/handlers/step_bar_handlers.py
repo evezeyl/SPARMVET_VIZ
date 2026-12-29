@@ -28,7 +28,7 @@ staged rows, the chooser and the place shown and mount the button only, never an
 
 # @deps
 # provides: function:define_step_bar_server, output:step_bar_ui, output:step_bar_condition_ui, output:step_bar_drop_ui, output:step_bar_drop_actions_ui, output:step_try_ui, output:step_try_why_ui, output:step_reach_ui, output:step_reach_line_ui, input:step_reach, button:step_try, button:step_try_drop
-# consumes: app/modules/step_reach.py (the choice and the sentence), app/modules/step_bar.py, app/modules/audit_try.py (COUNTING, drops_from_selection), app/handlers/trial_handlers.py (trial_panel_ui, mounted by id)
+# consumes: app/modules/step_reach.py (the choice and the sentence), app/modules/step_bar.py, app/modules/audit_try.py (COUNTING, COUNTING_DROP, drops_from_selection), app/handlers/trial_handlers.py (trial_panel_ui, mounted by id)
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/design/spaces/HOME.md sections 2 to 14, .claude/rules/ui_implementation_contract.md#14, .claude/knowledge/decision_ledger.md (D-0663, D-0672)
 # @end_deps
@@ -39,7 +39,7 @@ from typing import Callable, Optional
 
 from shiny import reactive, render, ui
 
-from app.modules.audit_try import COUNTING, KIND_DROP, KIND_FILTER, condition_lines
+from app.modules.audit_try import COUNTING, COUNTING_DROP, KIND_DROP, KIND_FILTER, condition_lines
 from app.modules import step_reach
 from app.modules.reader_fault import TOLD_BY_THE_TABLE, reader_fault_for
 from app.modules.step_bar import CONDITION_EDIT_HINT, CONDITION_HINT, STEP_BAR_LABEL, TRY_BUTTON, drop_words, try_state
@@ -127,7 +127,8 @@ def define_step_bar_server(input, output, session, *, rows_shown: Callable[[], b
                 class_="spv-stepbar-info", role="status",
             ),
             ui.output_ui("step_bar_drop_actions_ui"),
-            ui.div(COUNTING, class_="spv-try-counting", role="status"),
+            *[ui.div(class_="spv-try-counting", role="status", **{"data-spv-try": button, "data-spv-say": words})      # empty until the click: a screen reader hears what is put in
+              for button, words in (("step_try", COUNTING), ("step_try_drop", COUNTING_DROP))],
             ui.output_ui("trial_panel_ui"),
             class_="spv-stepbar spv-stepbar-inner",
             role="region",

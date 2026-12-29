@@ -48,11 +48,12 @@ def define_server(
     # All the logic is `test_lab.dummy` (pure, seeded). Here: the files and the choices go in, the plan and the zip come out; nothing is kept between runs.
 
     group_slots = choices.GROUP_SLOTS
+    absent = object()      # "the control has not reached the app", which is not the same as a control that holds nothing (an empty list, an empty box)
 
     def _closed_download(label, why):
         return ui.div(ui.tags.button(label, type="button", class_="btn btn-default spv-tl-btn spv-tl-primary", disabled=True), ui.p(why, class_="text-muted small mt-1"), class_="mt-1 spv-tl-closed-download")
 
-    def _dummy_value(name, default=None):
+    def _control_value(name, default=None):
         try:
             return input[name]()
         except Exception:
@@ -127,18 +128,19 @@ def define_server(
         if error:
             return ui.p(error, class_="text-warning small")
         cards = []
+        u = choices.upload_token(input.tl_dummy_files())      # every control of a file is named for this upload
         for i, t in enumerate(tables):
             heads = {str(j): h for j, h in enumerate(t.headers) if h != ""}
             cards.append(ui.div(
                 ui.strong(t.name), ui.span(f"  ({len(t.rows)} lines, {len(t.headers)} columns)", class_="text-muted small"),
                 first_lines.box(t.name, t.headers, t.rows, encoding=words.encoding_label("utf-8"), separator=words.SEPARATOR_NAMES[t.separator]),
-                ui.input_select(f"tl_dummy_id_{i}", "Id column (optional; never guessed from its name)", choices={"": "(none: made column by column)", **heads}),
-                ui.input_selectize(f"tl_dummy_inv_{i}", "Columns to invent from their type (no real value is copied)", choices=heads, multiple=True),
-                ui.input_text(f"tl_dummy_lines_{i}", f"Lines to make (empty: {len(t.rows)}, as many as the file has)", value=""),
+                ui.input_select(f"tl_dummy_id_{u}_{i}", "Id column (optional; never guessed from its name)", choices={"": "(none: made column by column)", **heads}),
+                ui.input_selectize(f"tl_dummy_inv_{u}_{i}", "Columns to invent from their type (no real value is copied)", choices=heads, multiple=True),
+                ui.input_text(f"tl_dummy_lines_{u}_{i}", f"Lines to make (empty: {len(t.rows)}, as many as the file has)", value=""),
                 ui.tags.details(
                     ui.tags.summary("Columns that belong together (linked)"),
                     ui.p("A linked group is picked as one unit from the real combinations of its columns.", class_="text-muted small"),
-                    *[ui.input_selectize(f"tl_dummy_g_{i}_{k}", f"Group {k + 1}", choices=heads, multiple=True) for k in range(group_slots)],
+                    *[ui.input_selectize(f"tl_dummy_g_{u}_{i}_{k}", f"Group {k + 1}", choices=heads, multiple=True) for k in range(group_slots)],
                 ),
                 class_="border rounded p-2 mb-2",
             ))
@@ -152,13 +154,14 @@ def define_server(
         if error:
             return [], error
         out = []
+        u = choices.upload_token(input.tl_dummy_files())
         for i, t in enumerate(tables):
             def header_of(v, t=t):
                 return t.headers[int(v)]
-            idv = _dummy_value(f"tl_dummy_id_{i}", "")
-            inv = tuple(header_of(v) for v in (_dummy_value(f"tl_dummy_inv_{i}", ()) or ()))
-            groups = tuple(g for g in (tuple(header_of(v) for v in (_dummy_value(f"tl_dummy_g_{i}_{k}", ()) or ())) for k in range(group_slots)) if g)
-            raw = (_dummy_value(f"tl_dummy_lines_{i}", "") or "").strip()
+            idv = _control_value(f"tl_dummy_id_{u}_{i}", "")
+            inv = tuple(header_of(v) for v in (_control_value(f"tl_dummy_inv_{u}_{i}", ()) or ()))
+            groups = tuple(g for g in (tuple(header_of(v) for v in (_control_value(f"tl_dummy_g_{u}_{i}_{k}", ()) or ())) for k in range(group_slots)) if g)
+            raw = (_control_value(f"tl_dummy_lines_{u}_{i}", "") or "").strip()
             if raw and not raw.isdigit():
                 return [], f"{t.name}: the number of lines must be a whole number, zero or more (or empty)."
             out.append(dataclasses.replace(t, id_column=header_of(idv) if idv != "" else None, invented=inv, groups=groups, lines=int(raw) if raw else None))
@@ -207,7 +210,7 @@ def define_server(
     _changed_run = {"dummy": reactive.Value(0), "anonymise": reactive.Value(0)}      # the number of the run that a change closed
 
     def _settings(tool):
-        return outdated.snapshot(tool, _dummy_value)
+        return outdated.snapshot(tool, _control_value)
 
     def _is_outdated(tool, button, result):
         run = input[button]()
@@ -215,6 +218,14 @@ def define_server(
             return False
         differs = result()["made_from"] != _settings(tool)      # also before the effect below has run: a download request that arrives now is refused
         return _changed_run[tool].get() == run or differs
+
+    def _not_drawn(tool, button, result):
+        """The line of a run that was asked before the controls of the file on the screen had reached the app (nothing was made); None for any other run, and when another file is on the screen now."""
+        if input[button]() == 0:
+            return None
+        r = result()
+        current = choices.upload_token(input[outdated.SETTINGS[tool][0]]())
+        return r["error"] if r.get("not_drawn") and r["not_drawn"] == current else None
 
     def _dummy_outdated():
         return _is_outdated("dummy", "tl_dummy_generate", _dummy_result)
@@ -243,6 +254,11 @@ def define_server(
         tables, error = _dummy_tables()
         if error or not tables:
             return {"error": error or "Upload the files first."}
+        u = choices.upload_token(input.tl_dummy_files())
+        controls = [f"tl_dummy_{kind}_{u}_{i}" for i in range(len(tables)) for kind in ("id", "inv", "lines")]
+        controls += [f"tl_dummy_g_{u}_{i}_{k}" for i in range(len(tables)) for k in range(group_slots)]
+        if any(_control_value(name, absent) is absent for name in controls):      # one that is missing would be taken as "none chosen": real values would be copied
+            return {"error": words.CHOICES_NOT_SHOWN_DUMMY, "not_drawn": u}
         seed = dummy.parse_seed(input.tl_dummy_seed())
         if seed is None:
             return {"error": "The seed must be a whole number."}
@@ -270,6 +286,8 @@ def define_server(
     def tl_dummy_status_ui():
         if input.tl_dummy_generate() == 0:
             return ui.p("Choose the id columns, then click Generate.", class_="text-muted small mt-1")
+        if (line := _not_drawn("dummy", "tl_dummy_generate", _dummy_result)) is not None:
+            return ui.p(line, class_="text-warning small mt-1")
         if _dummy_outdated():
             return ui.div()      # one line only, at the closed download
         r = _dummy_result()
@@ -291,6 +309,8 @@ def define_server(
         """The download is open only when Generate gave files; until then it is shown closed, with the reason (D-1799)."""
         if input.tl_dummy_generate() == 0:
             return _closed_download(words.DOWNLOAD_DUMMY, words.DOWNLOAD_CLOSED_DUMMY)
+        if _not_drawn("dummy", "tl_dummy_generate", _dummy_result) is not None:
+            return _closed_download(words.DOWNLOAD_DUMMY, words.DOWNLOAD_CLOSED_FAILED)
         if _dummy_outdated():
             return _closed_download(words.DOWNLOAD_DUMMY, words.CHANGED_RUN_AGAIN)
         if "error" in _dummy_result():
@@ -378,16 +398,17 @@ def define_server(
         if not cols:
             return ui.p(_not_utf8(info) or "Could not read columns.", class_="text-muted small")
         from test_lab.anonymiser import separator_of
+        u = choices.upload_token(input.tl_anon_file())      # the two controls are named for this upload
         return ui.div(
             first_lines.from_file(info["datapath"], info["name"], "utf-8", separator_of(info["name"])),
             ui.input_select(
-                "tl_anon_id_column",
+                f"tl_anon_id_column_{u}",
                 "ID column to anonymise",
                 choices=cols,
                 selected=cols[0],
             ),
             ui.input_checkbox_group(
-                "tl_anon_personal_cols",
+                f"tl_anon_personal_cols_{u}",
                 "Personal columns to strip (moved to mapping TSV)",
                 choices=cols,
                 selected=[],
@@ -416,12 +437,13 @@ def define_server(
             return None
         if not _anon_columns():
             return {"error": _not_utf8(info) or words.ANON_COLUMNS_UNREAD}
+        u = choices.upload_token(input.tl_anon_file())
+        id_col = _control_value(f"tl_anon_id_column_{u}")
+        ticked = _control_value(f"tl_anon_personal_cols_{u}", absent)
+        if id_col is None or ticked is absent:      # without either control nothing is made (a file would look safe with its personal columns in it); no tick is a choice
+            return {"error": words.CHOICES_NOT_SHOWN_ANON, "not_drawn": u}
         try:
-            id_col = input.tl_anon_id_column()
-        except Exception:
-            return None
-        try:
-            personal = list(input.tl_anon_personal_cols() or [])
+            personal = list(ticked or [])
         except Exception:
             return {"error": words.ANON_PERSONAL_UNREAD}    # never go on without them: the file would look safe with them in it
 
@@ -486,6 +508,8 @@ def define_server(
     def tl_anon_status_ui():
         if input.tl_anon_run() == 0:
             return ui.p("Upload a file and click Anonymise.", class_="text-muted small mt-1")
+        if (line := _not_drawn("anonymise", "tl_anon_run", _anon_result)) is not None:
+            return ui.p(line, class_="text-warning small mt-1")
         if _anon_outdated():
             return ui.div()      # one line only, at the closed download
         result = _anon_result()
@@ -521,6 +545,8 @@ def define_server(
         """The download is open only when Anonymise gave files; until then it is shown closed, with the reason (D-1799)."""
         if input.tl_anon_run() == 0:
             return _closed_download(words.DOWNLOAD_ANON, words.DOWNLOAD_CLOSED_ANON)
+        if _not_drawn("anonymise", "tl_anon_run", _anon_result) is not None:
+            return _closed_download(words.DOWNLOAD_ANON, words.DOWNLOAD_CLOSED_FAILED)
         if _anon_outdated():
             return _closed_download(words.DOWNLOAD_ANON, words.CHANGED_RUN_AGAIN)
         result = _anon_result()

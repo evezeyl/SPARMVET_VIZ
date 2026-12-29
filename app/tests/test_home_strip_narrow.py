@@ -15,6 +15,7 @@ from app.tests.example_data_page import auto_continue
 
 from app.tests import gate_stage as g
 from app.tests.browser_view import open_plot
+from app.tests.page_quiet import wait_quiet
 
 CONTROLS = """() => {
   const strip = document.querySelector('.theater-header-strip');
@@ -43,11 +44,11 @@ def _measure(browser: Browser, url: str, width: int, plot: str | None = None) ->
     try:
         page.goto(url)
         page.wait_for_selector(".nav-link:has-text('Quality Control')", timeout=240_000)
-        page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=120_000)
+        wait_quiet(page, 120_000)
         page.wait_for_selector("#data_view", timeout=60_000)
         if plot:
             open_plot(page, plot)
-            page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=120_000)
+            wait_quiet(page, 120_000)
             page.wait_for_selector("#data_view", timeout=60_000)
         page.screenshot(path=str(g.WORK / f"strip_{plot or 'first'}_{width}.png"))
         return page.evaluate(CONTROLS)

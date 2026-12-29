@@ -27,6 +27,7 @@ from shiny.run import ShinyAppProc
 
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
 from app.tests.browser_view import panel_title
+from app.tests.page_quiet import wait_quiet
 from app.tests.test_shiny_smoke import _open_app, _wait_shiny
 from app.tests.testlab_samples import write_example
 
@@ -40,7 +41,7 @@ PREPARE_LINE = "Prepare and check files for HOME"          # the grey line of th
 
 def _wait(page: Page) -> None:
     page.wait_for_timeout(300)
-    page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=30_000)
+    wait_quiet(page, 30_000)
     page.wait_for_timeout(300)
 
 
@@ -252,7 +253,7 @@ def test_anonymise_gives_a_folder_to_share_and_a_folder_to_keep(page: Page, shin
     expect(centre).to_contain_text("Do not send the mapping file. Keep it safely.")
     page.set_input_files("#tl_anon_file", str(source))
     _wait(page)
-    page.locator("input[name=tl_anon_personal_cols][value=farmer]").check()
+    page.locator("input[name^=tl_anon_personal_cols_][value=farmer]").check()
     page.click("#tl_anon_run")
     _wait(page)
     expect(page.locator("#tl_anon_status_ui")).to_contain_text("Share only the folder `to_share`. Do not send the mapping file. Keep it safely")

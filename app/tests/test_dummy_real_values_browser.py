@@ -17,6 +17,7 @@ from shiny.run import ShinyAppProc
 
 from app.testlab import words
 from app.tests.conftest import shiny_app  # noqa: F401 -- re-exports fixture
+from app.tests.page_quiet import wait_quiet
 
 _LAUNCH_APP_FEATURES = os.environ.get("SPARMVET_APP_FEATURES", "developer")
 
@@ -47,7 +48,7 @@ def _meta_text() -> str:
 
 
 def _wait_shiny(page: Page, timeout: int = 60_000) -> None:
-    page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=timeout)
+    wait_quiet(page, timeout)
 
 
 def _open_tool(page: Page, app: ShinyAppProc, tool: str, ready: str) -> None:
@@ -94,8 +95,8 @@ def _upload_dummy(page: Page, app: ShinyAppProc, tmp_path) -> None:
     _open_tool(page, app, "Dummy data", "#tl_dummy_files")
     page.set_input_files("#tl_dummy_files", [str(data), str(meta)])
     expect(page.locator("#tl_dummy_options_ui")).to_contain_text("meta.csv", timeout=60_000)
-    page.select_option("#tl_dummy_id_0", label="sample")
-    page.select_option("#tl_dummy_id_1", label="Isolate ID")
+    page.select_option("[id^=tl_dummy_id_][id$=_0]", label="sample")
+    page.select_option("[id^=tl_dummy_id_][id$=_1]", label="Isolate ID")
 
 
 def _generate(page: Page, seed: int) -> dict:
@@ -107,9 +108,9 @@ def _generate(page: Page, seed: int) -> dict:
     return _zip_of_download(page, "#tl_dummy_download")
 
 
-def _pick(page: Page, input_id: str, label: str) -> None:
+def _pick(page: Page, input_id: str, label: str) -> None:      # `input_id` is a CSS selector: the name of a control holds a mark of its upload
     """Pick one option of a multiple selectize by clicking it."""
-    control = page.locator(f"#{input_id} + .selectize-control")
+    control = page.locator(f"{input_id} + .selectize-control")
     control.locator(".selectize-input").click()
     control.locator(".selectize-dropdown-content [data-value]", has_text=re.compile(f"^{re.escape(label)}$")).click()
     expect(control.locator(".selectize-input .item", has_text=label)).to_have_count(1, timeout=30_000)
@@ -140,8 +141,8 @@ def test_the_id_map_tick_decides_whether_a_real_id_is_anywhere_in_the_zip(page: 
 
 def test_an_invented_column_holds_no_real_value_and_the_others_only_real_ones(page: Page, shiny_app: ShinyAppProc, tmp_path):
     _upload_dummy(page, shiny_app, tmp_path)
-    _pick(page, "tl_dummy_inv_0", "species")
-    _pick(page, "tl_dummy_inv_0", "count")
+    _pick(page, "[id^=tl_dummy_inv_][id$=_0]", "species")
+    _pick(page, "[id^=tl_dummy_inv_][id$=_0]", "count")
     files = _generate(page, 21)
     species = _column(files["data_dummy.tsv"], "species")
     counts = _column(files["data_dummy.tsv"], "count")
@@ -153,10 +154,10 @@ def test_an_invented_column_holds_no_real_value_and_the_others_only_real_ones(pa
 def test_what_is_chosen_for_the_second_file_is_done_to_the_second_file(page: Page, shiny_app: ShinyAppProc, tmp_path):
     """Invented, linked and picked, each on a column of the SECOND file: a choice read for the first file only would send real values out."""
     _upload_dummy(page, shiny_app, tmp_path)
-    _pick(page, "tl_dummy_inv_1", "owner")
+    _pick(page, "[id^=tl_dummy_inv_][id$=_1]", "owner")
     page.locator("#tl_dummy_options_ui details summary", has_text="belong together").nth(1).click()
-    _pick(page, "tl_dummy_g_1_0", "farm")
-    _pick(page, "tl_dummy_g_1_0", "county")
+    _pick(page, "[id^=tl_dummy_g_][id$=_1_0]", "farm")
+    _pick(page, "[id^=tl_dummy_g_][id$=_1_0]", "county")
     meta = _generate(page, 22)["meta_dummy.tsv"]
     owners = _column(meta, "owner")
     assert len(owners) == 30 and not set(owners) & set(OWNERS_OF_FARMS)                        # invented: no real value
@@ -169,8 +170,8 @@ def test_linked_columns_keep_the_real_combinations(page: Page, shiny_app: ShinyA
     _upload_dummy(page, shiny_app, tmp_path)
     if linked:
         page.locator("#tl_dummy_options_ui details summary", has_text="belong together").first.click()
-        _pick(page, "tl_dummy_g_0_0", "species")
-        _pick(page, "tl_dummy_g_0_0", "genus")
+        _pick(page, "[id^=tl_dummy_g_][id$=_0_0]", "species")
+        _pick(page, "[id^=tl_dummy_g_][id$=_0_0]", "genus")
     files = _generate(page, 31)
     made = set(zip(_column(files["data_dummy.tsv"], "species"), _column(files["data_dummy.tsv"], "genus")))
     if linked:
@@ -233,7 +234,7 @@ def test_the_name_of_the_file_of_the_user_is_not_in_the_files_and_the_screen_say
     source.write_text(_anon_text(), encoding="utf-8")
     _open_tool(page, shiny_app, "Anonymise", "#tl_anon_file")
     page.set_input_files("#tl_anon_file", str(source))
-    expect(page.locator("#tl_anon_id_column")).to_be_attached(timeout=60_000)
+    expect(page.locator("select[id^=tl_anon_id_column_]")).to_be_attached(timeout=60_000)
     files = _anonymise(page, "ANON_0001")
     assert [n for n in files if n.startswith("to_share/")] == ["to_share/anonymised_data.tsv"]
     assert not [n for n in files if "_lab" in n] and not [n for n, d in files.items() if f"{REAL_IDS[0]}_lab".encode() in d]
@@ -246,10 +247,10 @@ def test_anonymise_replaces_the_chosen_column_and_keeps_personal_values_out_of_t
     source.write_text(_anon_text(), encoding="utf-8")
     _open_tool(page, shiny_app, "Anonymise", "#tl_anon_file")
     page.set_input_files("#tl_anon_file", str(source))
-    expect(page.locator("#tl_anon_id_column")).to_be_attached(timeout=60_000)
-    page.select_option("#tl_anon_id_column", "animal")                              # not the first column
-    page.check("input[name=tl_anon_personal_cols][value=owner]")
-    page.check("input[name=tl_anon_personal_cols][value=sample]")
+    expect(page.locator("select[id^=tl_anon_id_column_]")).to_be_attached(timeout=60_000)
+    page.select_option("select[id^=tl_anon_id_column_]", "animal")                              # not the first column
+    page.check("input[name^=tl_anon_personal_cols_][value=owner]")
+    page.check("input[name^=tl_anon_personal_cols_][value=sample]")
     page.fill("#tl_anon_prefix", "BEAST")
 
     files = _anonymise(page, "BEAST_0001")
@@ -273,7 +274,7 @@ def test_the_anonymise_pattern_shapes_the_codes(page: Page, shiny_app: ShinyAppP
     source.write_text("sample\tresult\n" + "".join(f"{sid}\tpos\n" for sid in REAL_IDS[:8]), encoding="utf-8")
     _open_tool(page, shiny_app, "Anonymise", "#tl_anon_file")
     page.set_input_files("#tl_anon_file", str(source))
-    expect(page.locator("#tl_anon_id_column")).to_be_attached(timeout=60_000)
+    expect(page.locator("select[id^=tl_anon_id_column_]")).to_be_attached(timeout=60_000)
     page.select_option("#tl_anon_pattern", pattern)
     if pattern == "hash":
         page.fill("#tl_anon_prefix", "HX")
@@ -296,7 +297,7 @@ def test_the_result_line_says_the_value_used_for_an_emptied_box(page: Page, shin
     source.write_text(_anon_text(), encoding="utf-8")
     _open_tool(page, shiny_app, "Anonymise", "#tl_anon_file")
     page.set_input_files("#tl_anon_file", str(source))
-    expect(page.locator("#tl_anon_id_column")).to_be_attached(timeout=60_000)
+    expect(page.locator("select[id^=tl_anon_id_column_]")).to_be_attached(timeout=60_000)
     page.select_option("#tl_anon_pattern", pattern)
     page.fill(box, "")
     _anonymise(page, value.split("_")[0] + "_")
@@ -308,7 +309,7 @@ def test_changing_the_anonymise_pattern_keeps_what_was_typed(page: Page, shiny_a
     source.write_text(_anon_text(), encoding="utf-8")
     _open_tool(page, shiny_app, "Anonymise", "#tl_anon_file")
     page.set_input_files("#tl_anon_file", str(source))
-    expect(page.locator("#tl_anon_id_column")).to_be_attached(timeout=60_000)
+    expect(page.locator("select[id^=tl_anon_id_column_]")).to_be_attached(timeout=60_000)
     page.fill("#tl_anon_prefix", "BEAST")
     page.select_option("#tl_anon_pattern", "custom")
     page.fill("#tl_anon_custom_fmt", "K{:03d}x")
@@ -329,9 +330,10 @@ def test_anonymise_refuses_when_the_chosen_personal_columns_cannot_be_read(page:
     source.write_text(_anon_text(), encoding="utf-8")
     _open_tool(page, shiny_app, "Anonymise", "#tl_anon_file")
     page.set_input_files("#tl_anon_file", str(source))
-    expect(page.locator("#tl_anon_id_column")).to_be_attached(timeout=60_000)
+    expect(page.locator("select[id^=tl_anon_id_column_]")).to_be_attached(timeout=60_000)
     _wait_shiny(page)
-    page.evaluate("Shiny.setInputValue('tl_anon_personal_cols', 5, {priority: 'event'})")
+    name = page.locator("input[name^=tl_anon_personal_cols_]").first.get_attribute("name")        # the control of this upload
+    page.evaluate("name => Shiny.setInputValue(name, 5, {priority: 'event'})", name)
     _wait_shiny(page)
     page.click("#tl_anon_run")
     expect(page.locator("#tl_anon_status_ui")).to_contain_text("Nothing was anonymised", timeout=60_000)
@@ -351,7 +353,7 @@ def test_anonymise_download_is_closed_before_the_run_and_after_an_unexpected_err
     expect(closed).to_contain_text("Nothing to download yet: click Anonymise first.", timeout=60_000)
     expect(closed.locator("button")).to_be_disabled()
     page.set_input_files("#tl_anon_file", str(source))
-    expect(page.locator("#tl_anon_id_column")).to_be_attached(timeout=60_000)
+    expect(page.locator("select[id^=tl_anon_id_column_]")).to_be_attached(timeout=60_000)
     _wait_shiny(page)
     page.select_option("#tl_anon_pattern", "custom")
     page.fill("#tl_anon_custom_fmt", "{nope}")                             # a format that cannot be used: the run fails

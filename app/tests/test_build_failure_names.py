@@ -11,14 +11,19 @@ What is proved, on a staged recipe built in the test (a table T, a join C that r
 - the same cast written in the join: the error names the join;
 - a tier-3 step: the plot, the step; and nothing is stored for a table that failed (no file, no key that could be served);
 - the engine's plan ("Resolved plan") is left out of every message; a build that works is not run twice (the prefixes are tried only after a failure);
-- `first_failing_step` finds the first step by halving: with N steps it builds a few prefixes, not N.
+- `first_failing_step` names the step to correct, also when a later step drops the column of an earlier value that does not fit; when it cannot be sure (two
+  such faults) it gives no number, and the sentence names the table and the tier only.
 
 Mutation index (each seen failing): MUTATION F1 the orchestrator re-raises the bare engine error (no explanation) -> the first four tests fail;
 MUTATION F2 `first_failing_step` returns the last step -> the step numbers fail.
+MUTATION F3 `first_failing_step` searches by halving -> the dropped-column tests fail.
+MUTATION F4 `first_failing_step` walks on past a start with another error -> the "no number" tests fail.
+MUTATION F5 the start is not run again on the column of the error -> the several-columns tests give more than one answer.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_build_failure_names.py -q
 """
 import json
+import re
 from pathlib import Path
 
 import polars as pl
@@ -28,7 +33,7 @@ from utils.build_failure import first_failing_step, short_engine_text
 from utils.table_keys import clear_data_analysis_recipe_cache
 from app.tests.listed_data import list_data
 from app.modules.orchestrator import DataOrchestrator
-from utils.errors import TransformationError
+from utils.errors import IngestionError, TransformationError
 
 DATA = "sample_id\tgroup\tscore\ns1\tA\t1\ns2\tA\t2\ns3\tB\t3\ns4\tB\t4\ns5\tB\tabc\n"   # the last score is not a number
 CAST_SCORE = {"action": "polars_cast", "columns": ["score"], "dtype": "Float64"}
@@ -160,18 +165,95 @@ def test_a_recipe_that_works_is_not_explained_or_run_twice(tmp_path, monkeypatch
     assert calls == [], "the steps are tried again only after a failure"
 
 
-def test_first_failing_step_finds_the_first_step_by_halving():
+def _rows(k, bad_from):
+    """A table of texts that are cast to numbers; from step `bad_from` on, one value does not fit."""
+    return pl.LazyFrame({"x": ["1", "abc" if k >= bad_from else "2"]}).select(pl.col("x").cast(pl.Int64))
+
+
+def test_a_value_that_does_not_fit_is_searched_from_the_longest_start_down():
     built = []
 
     def prefix(k):
         built.append(k)
-        return pl.LazyFrame({"x": [1, 2]}).with_columns(pl.col("x").cast(pl.String).cast(pl.Int64) if k < 7 else pl.col("x").cast(pl.Int64).cast(pl.String).cast(pl.Int64) * pl.col("missing"))
+        return _rows(k, 7)
 
     found = first_failing_step(prefix, 12)
     assert found is not None and found[0] == 7
-    assert len(built) <= 6, f"halving, not one build per step: {built}"
+    assert built == [12, 11, 10, 9, 8, 7, 6]
     assert first_failing_step(lambda k: pl.LazyFrame({"x": [1]}), 5) is None, "no step fails: no answer"
     assert first_failing_step(lambda k: pl.LazyFrame({"x": [1]}), 0) is None, "no steps: no answer"
+
+
+def test_a_missing_column_is_found_without_computing_the_starts():
+    def prefix(k):
+        lf = pl.LazyFrame({"x": [1]})
+        return lf.select("x") if k < 4 else lf.select("nope")
+
+    assert first_failing_step(prefix, 9)[0] == 4
+
+
+@pytest.mark.parametrize("count", [1, 3], ids=["one step", "three steps"])
+def test_no_number_when_the_table_the_steps_start_from_cannot_be_computed(count):
+    number, error = first_failing_step(lambda k: _rows(k, 0), count)
+    assert number is None and "abc" in str(error)
+
+
+# a cast that fails only when computed, a later step that drops its column (the cast is then never computed), and a step that really fails
+DROP_SCORE = {"action": "polars_drop", "columns": ["score"]}
+CAST_GROUP = {"action": "polars_cast", "columns": ["group"], "dtype": "Float64"}
+DROP_GROUP = {"action": "polars_drop", "columns": ["group"]}
+SELECT_NOPE = {"action": "polars_select", "exprs": ["sample_id", "nope"]}
+PIVOT = {"action": "polars_pivot", "on": ["group"], "index": ["sample_id"], "values": ["score"], "aggregate_function": "first"}
+
+
+@pytest.mark.parametrize("where", ["t1", "c1"], ids=["source table", "join"])
+@pytest.mark.parametrize("steps, number", [
+    ([CAST_SCORE, KEEP_ALL, DROP_SCORE, DROP_NOPE, KEEP_ALL], 4),
+    ([CAST_SCORE, DROP_SCORE, KEEP_ALL, DROP_NOPE], 4),
+    ([CAST_SCORE, KEEP_ALL, DROP_NOPE, DROP_SCORE], 3),
+    ([KEEP_ALL, CAST_SCORE, KEEP_ALL, DROP_NOPE, KEEP_ALL, DROP_SCORE], 4),
+    ([CAST_SCORE, SELECT_NOPE], 2),
+    ([CAST_SCORE, KEEP_ALL, KEEP_ALL], 1),
+    ([KEEP_ALL, CAST_SCORE], 2),
+    ([CAST_SCORE, PIVOT], 1),
+], ids=["dropped column, then a fault, then a step", "the fault is the last step", "the fault before the drop", "the fault in the middle",
+        "a missing column after a value that does not fit", "the column stays", "the fault is the cast", "a step that computes after the cast"])
+def test_the_step_number_when_a_later_step_drops_the_failing_column(tmp_path, where, steps, number):
+    world = World(tmp_path, **{where: steps})
+    with pytest.raises((IngestionError, TransformationError)) as error:
+        world.tier1()
+    assert f"step {number} (" in str(error.value), str(error.value)
+
+
+@pytest.mark.parametrize("where, table", [("t1", "T1: T"), ("c1", "T1: C")], ids=["source table", "join"])
+@pytest.mark.parametrize("steps", [[CAST_SCORE, CAST_GROUP, DROP_SCORE], [CAST_GROUP, CAST_SCORE, DROP_GROUP]], ids=["score first", "group first"])
+def test_two_values_that_do_not_fit_get_no_number_rather_than_a_wrong_one(tmp_path, where, table, steps):
+    world = World(tmp_path, **{where: steps})
+    with pytest.raises(TransformationError) as error:
+        world.tier1()
+    text = str(error.value)
+    assert f"{table} cannot be built (the app cannot tell which step is at fault): " in text, text
+    assert not re.search(r"step \d", text) and "None" not in text and "conversion" in text, text
+    assert "step the message names" not in error.value.tip and "Check the steps" in error.value.tip
+    assert error.value.failed_at.step is None
+
+
+CAST_BOTH = {"action": "polars_cast", "columns": ["score", "group"], "dtype": "Float64"}
+
+
+@pytest.mark.parametrize("where", ["t1", "c1"], ids=["source table", "join"])
+@pytest.mark.parametrize("steps", [[CAST_BOTH, KEEP_ALL], [CAST_BOTH, KEEP_ALL, KEEP_ALL], [CAST_BOTH, PIVOT]],
+                         ids=["one step after", "two steps after", "a step that computes after"])
+def test_one_step_with_bad_values_in_two_columns_gets_the_same_answer_every_time(tmp_path, where, steps):
+    world = World(tmp_path, **{where: steps})
+    said = set()
+    for _ in range(30):      # the engine names one column or the other from run to run
+        with pytest.raises((IngestionError, TransformationError)) as error:
+            world.tier1()
+        text = str(error.value)
+        assert "step 1 ('polars_cast')" in text, text
+        said.add(re.sub(r"column '\w+'.*", "", text))
+    assert len(said) == 1, said
 
 
 def test_the_engine_sentence_loses_its_plan_and_stays_short():

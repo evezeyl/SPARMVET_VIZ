@@ -4,7 +4,7 @@
 # consumes: app/src/www/guide_window.js (the movable guide window), app/handlers/recipe_guide_handlers.py (guide_window_ui)
 # consumes: app/src/www/export_ready.js (D-0270, included via ui.tags.script)
 # consumes: app/src/www/gallery_select_all.js (GALLERY-CHECK-1, included via ui.tags.script, only with gallery_enabled)
-# consumes: app/src/www/lineage_view.js (the lineage panel of HOME's Audit mode), app/src/www/trial_counting.js (the line of the count at the click on Try), app/src/www/guide_fold.js (the fold of the recipe guide panel), app/src/www/result_lines.js (a new result line stays when the old one is fading), app/src/www/audit_folds.js (the boxes of the right panel of Audit mode), app/src/www/tab_reclick.js (a click on the open plot tab ends the pick of a table, D-1415), app/src/www/preview_switch.js (the "All rows" switch of the data preview does not fold the data panel), app/src/www/column_notes.js (the explanation of a column on hover and focus)
+# consumes: app/src/www/lineage_view.js (the lineage panel of HOME's Audit mode), app/src/www/trial_counting.js (the line of the count at the click on Try), app/src/www/adding_step.js ("Confirm and add" is off and says so while the step is added), app/src/www/guide_fold.js (the fold of the recipe guide panel), app/src/www/result_lines.js (a new result line stays when the old one is fading), app/src/www/audit_folds.js (the boxes of the right panel of Audit mode), app/src/www/tab_reclick.js (a click on the open plot tab ends the pick of a table, D-1415), app/src/www/preview_switch.js (the "All rows" switch of the data preview does not fold the data panel), app/src/www/column_notes.js (the explanation of a column on hover and focus)
 # consumes: app/src/www/panel_widths.js (D-0381, D-0382, D-0384: the drag of the side panels), app/modules/frame_widths.py (the widths) , app/modules/home_return.py + app/src/www/return_state.js (HOME-RETURN-STATE: the page forgets the last draw of the outputs that mount a control, when HOME is left), app/src/www/keep_click.js (STRIP-CLICK-1: a click made while a control of HOME is drawn again is kept), app/src/www/button_count.js (RESTORE-CLICK-STALL: a button drawn again keeps its click count), app/src/www/scroll_keep.js (D-1488: the scroll position of the centre column stays on a switch of Exploration and Audit)
 # consumes: app/handlers/recipe_guide_handlers.py (the slot recipe_guide_panel_ui of the right panel; D-1655)
 # consumes: app/src/www/drawing_sign.js (the sign while a figure is drawn or a click waits), app/shared/drawing_note.py (note_holder; item 657)
@@ -202,6 +202,8 @@ app_ui = ui.page_fillable(
         ui.tags.script(src=_versioned("/lineage_view.js")),
         # the line "Counting the rows each place loses..." at the click on Try (FLOW-1): the server cannot show a line while it works
         ui.tags.script(src=_versioned("/trial_counting.js")),
+        # from the click on "Confirm and add" until the app has answered, the buttons are off and the page says that it works
+        ui.tags.script(src=_versioned("/adding_step.js")),
         # HOME comes back as it was after a visit to another user space: the page forgets the last draw of the outputs that mount a control from an isolated choice (HOME-RETURN-STATE)
         ui.tags.script(home_return.data_script(frame_widths.HOME)),
         ui.tags.script(src=_versioned("/return_state.js")),

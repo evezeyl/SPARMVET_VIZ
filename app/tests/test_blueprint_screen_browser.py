@@ -14,6 +14,7 @@ import os
 from pathlib import Path
 
 from app.tests.conftest import own_run_folder
+from app.tests.page_quiet import wait_quiet
 import pytest
 from playwright.sync_api import Page, expect
 from shiny.pytest import create_app_fixture
@@ -26,7 +27,7 @@ screen_app = create_app_fixture(str(Path(__file__).parent / "blueprint_screen_ap
 
 
 def _wait(page: Page) -> None:
-    page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=30000)
+    wait_quiet(page, 30000)
     page.wait_for_timeout(300)
 
 
@@ -146,7 +147,7 @@ def test_the_recipe_text_is_read_only_without_the_flag(bp_page: Page):
     page.click("a[data-value='Recipe text']")
     _wait(page)
     expect(page.locator("#bp-recipe_text")).to_contain_text("iso")
-    assert page.locator("#bp-text_edit").count() == 0
+    assert page.locator(".spv-bp-textbox textarea").count() == 0
 
 
 def test_import_a_recipe_and_a_shared_file_is_asked_before_it_changes_two_places(bp_page: Page):

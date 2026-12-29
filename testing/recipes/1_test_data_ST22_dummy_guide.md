@@ -1,4 +1,4 @@
-Written for recipe version: 1.28
+Written for recipe version: 1.29
 
 This guide describes the recipe as its author wrote it. It does not describe the steps you add in Audit mode. You choose those steps, and you are responsible for them.
 
@@ -86,6 +86,45 @@ In ResFinder (T1) and PlasmidFinder (T1) the column `ResFinder_not_in_original_d
 **Which samples are counted in the multidrug and plasmid figures.** n is the number of samples in the list of samples: the MLST table, which holds one line for every sample that the metadata or any result file names (the app adds the lines that are missing there, column `MLST_not_in_original_data`). This list is taken as the list of the samples that were **tested** for resistance and for plasmids. The result files have no column that says that a tool ran on a sample: if a sample was not tested, it is counted all the same, as **not** predicted multidrug-resistant or with `no plasmid reported`. Check this with the person who ran the tools. A line of ResFinder or PlasmidFinder without a sample name belongs to no sample and is not in these two tables.
 
 **Where to remove hits so that n stays.** A condition on a column that describes a gene, a plasmid or a drug also takes away the lines that stand for the samples without any, so at a joined table n becomes smaller (and a heatmap loses their rows), unless the box "Keep the rows with no value in this column" is ticked. These columns are `gene`, `gene_kind`, `predicted_phenotype`, `cge_predicted_phenotype`, `amr_category`, `drug_kind`, `category_note`, `countable`, `counted_category`, `identity`, `overlap`, `accession`, `plasmid_name` and `Selected_Virulence_Genes`. For `status` the box does not help: a sample line says `sample line` there, which is a value, so a condition that keeps only some values ("equals", "any of") removes the sample lines, ticked or not. The box starts ticked for "not equal" and "none of". It starts **unticked** for every other condition, "equals" and "any of" included (keep only a gene, a drug or a category), and the conditions on a number. Tick it, or the sample lines are removed, and a sample with no line left is gone, also from n. To keep every sample in n, remove hits at the table they come from, **ResFinder (T1)** or **PlasmidFinder (T1)**. At a joined table (ResFinder with metadata (T1), PlasmidFinder with metadata (T1), Samples, their sequence type and ResFinder genes (T1)) a sample stays in n as long as its sample line stays. The MLST (T1) table is the list itself: a sample you remove there is gone from n of both figures.
+
+### Your metadata
+
+The metadata is your own table about the samples: one tab-separated text file (`.tsv`, saved as UTF-8). The first line holds the column names, spelled exactly as below (capitals count), in any order. Other columns may be there; they are not read.
+
+| Column, as in the file | Type | Must the column be there | May a cell be empty | What it is |
+|---|---|---|---|---|
+| `sample_id` | text | yes | yes: the file is accepted, but that line belongs to no sample | the sample; it links the metadata to the result files |
+| `Source` | text | yes | yes | Biological Source. Any text: the recipe sets no list |
+| `Year` | number | yes | yes | Collection Year. Write a whole year, such as 2024 |
+| `Country` | text | yes | yes | Origin Country. Any text: the recipe sets no list |
+
+**Years:** only 2023 to 2025 are shown in the MLST Bar and the Year Distribution. A sample with no year, or with another year, is not in these two figures; it stays in the other figures.
+
+There must be no empty line at the end of the file.
+
+- **The link:** write each `sample_id` exactly as the result files write it (capitals and leading zeros count; spaces at the start and end are removed).
+- **One line per sample.**
+- **Empty cell:** it means "no value". Leave it empty; do not write `NA` or `-`. In `Source` and `Country` those are read as names, and in `Year` they are refused.
+- **What no value does:** the sample stays. In the multidrug and plasmid figures it is in the group `no source` or `no country`.
+
+**The app refuses the file** when a column above is missing or spelled differently; a `Year` is not a number (`2024,0` is not); a `sample_id` is there twice; a line has too few or too many fields; it is not a `.tsv` file; or it is exactly the file already in use. When you replace only the metadata, it also refuses a `sample_id` that is not among the samples of your analysis.
+
+**The app accepts it and warns** when you replace only the metadata and some samples are not described: the metadata is then not complete, and the app adds a line for each of them. It does not ask you to confirm the ids.
+
+**Check the ids.** When you upload the metadata together with new result files, the app asks nothing about the ids. It accepts a `sample_id` that no result file has (that sample is counted in n of the multidrug and plasmid figures), a sample of your result files with no metadata line, and a line with an empty `sample_id`.
+
+1. Before the upload: check that the ids in the metadata are those of your result files.
+2. After the upload: open "Show the log of the ids" in the red block above the tabs. The block gives counts for each table; the ids are in the log. A line with an empty `sample_id` is counted as a line with no usable id. The block can be there after a correct upload too, for example when a result file has no line for a sample.
+3. If the metadata holds a wrong id: a corrected metadata file uploaded alone is refused, because it lacks the wrong id. Open the app again, choose this recipe, press "Start a new session with data I choose" when HOME lists your sessions, and upload all files together.
+
+Example of three lines (invented values), with a tab between the columns:
+
+```text
+sample_id	Source	Year	Country
+sample_A	Layer	2024	Norway
+sample_B	Broiler	2023	Germany
+sample_C	Parent		France
+```
 
 ### The steps and places, and what happens there
 

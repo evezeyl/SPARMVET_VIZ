@@ -5,8 +5,8 @@ from pathlib import Path
 import pytest
 
 import transformer.actions  # noqa: F401
-from app.blueprint.open_forms import Drawn, Held, mark, is_there
-from app.blueprint.screen_model import Done, ScreenModel
+from app.blueprint.open_forms import CHANGED_MEANWHILE, Drawn, Held, mark, mark_at, is_there, unmoved
+from app.blueprint.screen_model import Done, Refused, ScreenModel
 from app.tests.blueprint_recipe_fixture import CLEAN, write_source
 from app.tests.test_blueprint_column_offers import _model
 
@@ -112,3 +112,69 @@ def test_what_a_form_was_drawn_from_is_the_values_it_writes():
     assert Drawn.of({"data_schemas": {"T": {"ui_label": "T", "description": None}}}, paths) != drawn      # an empty value is written; nothing was
     assert Drawn.of(raw, paths[:1]) != drawn                                                              # a form with other boxes is another form
     assert is_there(raw, ("data_schemas", "T")) and not is_there(raw, ("data_schemas", "U")) and not is_there(None, ("data_schemas",))
+
+
+@pytest.mark.parametrize("now, to, expected", [
+    ([A, B, C], None, True),
+    ([A, B], None, True),                             # another element changed: Edit and Delete do not mind
+    ([C, B, C], None, True),
+    ([A, C, B], None, False),                         # mine is not at its number
+    ([A, B, C], 0, True),                             # Up: the neighbour is the one shown
+    ([C, B, C], 0, False),                            # replaced
+    ([{"action": "a", "n": 2}, B, C], 0, False),      # changed
+    ([B, C], 0, False),                               # removed
+    ([A, B, C], 2, True),                             # Down
+    ([A, B, A], 2, False),
+    ([A, B], 2, False),
+])
+def test_up_and_down_compare_the_element_and_the_one_it_changes_places_with(now, to, expected):
+    shown = [A, B, C]
+    beside = None if to is None else mark_at(shown, to)
+    assert unmoved(now, 1, mark(B), to, beside) is expected
+
+
+def test_down_on_the_last_element_is_old_when_one_was_put_after_it():
+    assert unmoved([A, B], 1, mark(B), 2, mark_at([A, B], 2))
+    assert not unmoved([A, B, C], 1, mark(B), 2, mark_at([A, B], 2))
+    assert not unmoved([A], 1, mark(B))
+
+
+# --- what only adds is refused when what it adds to is gone -----------------------------------------------------------------------------------------------------------
+
+def _chosen(model, kind):
+    return model.selection(next(node.key for node in model.tree() if node.kind == kind))
+
+
+ADDS = {
+    "layer": ("plot", lambda m, sel: m.add_layer(sel, "plotnine_geom_point")),
+    "mapping entry": ("plot", lambda m, sel: m.add_entry(sel, "mapping", "fill", "group")),
+    "field": ("fields", lambda m, sel: m.add_field(sel, "extra", "String")),
+    "proposed fields": ("fields", lambda m, sel: m.propose_fields(sel)),
+    "step": ("tier", lambda m, sel: m.add_step(sel, {"action": "polars_head", "n": 2})),
+}
+
+
+@pytest.mark.parametrize("add", ADDS)
+def test_nothing_is_added_to_an_element_that_is_gone(tmp_path, add):
+    model = _model(tmp_path, write_source(tmp_path / "src", CLEAN))
+    kind, run = ADDS[add]
+    sel = _chosen(model, kind)
+    model.remove_key_at(sel.path, "Delete it")        # another writer
+    files = model.files()
+    assert run(model, sel) == Refused(CHANGED_MEANWHILE)
+    assert model.files() == files
+
+
+def test_a_change_inside_the_element_does_not_refuse_an_add(tmp_path):
+    model = _model(tmp_path, write_source(tmp_path / "src", CLEAN))
+    plot, fields = _chosen(model, "plot"), _chosen(model, "fields")
+    model.write_values([(plot.path + ("ui_label",), "other"), (fields.path + ("ui_label",), "other")], "Change")
+    assert isinstance(model.add_layer(plot, "plotnine_geom_point"), Done)
+    assert isinstance(model.add_field(fields, "extra", "String"), Done)
+
+
+def test_a_layer_is_added_to_plot_defaults_that_are_not_written_yet(tmp_path):
+    model = _model(tmp_path, write_source(tmp_path / "src", CLEAN))
+    sel = model.selection("defaults")
+    assert "plot_defaults" not in model.raw()
+    assert isinstance(model.add_layer(sel, "plotnine_geom_point"), Done)

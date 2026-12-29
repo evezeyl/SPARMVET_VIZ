@@ -7,7 +7,7 @@ What a key allows comes from the recipe specification and the registries (`utils
 
 # @deps
 # provides: class:FormParts, class:Part, class:Row, const:REMOVE, const:KEYS_WITH_A_PART, function:element_value
-# consumes: app/blueprint/form_text.py, libs/utils/src/utils/recipe_forms.py, libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/recipe_edit.py, libs/utils/src/utils/recipe_check.py (spec)
+# consumes: app/blueprint/form_text.py, app/blueprint/open_forms.py (CHANGED_MEANWHILE), libs/utils/src/utils/recipe_forms.py, libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/recipe_edit.py, libs/utils/src/utils/recipe_check.py (spec)
 # consumed_by: app/blueprint/screen_model.py, app/blueprint/form_panels.py, app/tests/test_blueprint_form_parts.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 2.2, 2.5)
 # @end_deps
@@ -18,6 +18,7 @@ import copy
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
+from app.blueprint.open_forms import CHANGED_MEANWHILE
 from app.blueprint.form_text import NOT_SET, Control, element_control, param_control, param_value, parse_lines, parse_list, untouched
 from app.blueprint.preview_service import Place, Preview
 from utils import recipe_tiers
@@ -63,6 +64,10 @@ class Part:
     note: str = ""
     add: str = ""
     add_choices: Optional[Mapping[str, Sequence[str]]] = None
+
+    def written(self) -> List[Tuple[Any, ...]]:
+        """The places of the recipe the boxes and buttons of the part can write: what its form compares."""
+        return [row.path for row in self.rows if row.control is not None or row.remove]
 
 
 def element_value(kind: str, control: Control, got: Any, *, required: bool = False) -> Any:
@@ -333,6 +338,8 @@ class FormParts:
         from app.blueprint.screen_model import Refused
         if name not in self.component_names():
             return Refused("Choose a component. Nothing was changed.")
+        if self.gone(sel):
+            return Refused(CHANGED_MEANWHILE)
         base = sel.path + ("layers",)
         what = f"Add the layer {name} to {sel.label[0].lower() + sel.label[1:]}"
         held = _at(self.raw(), base)
@@ -359,6 +366,8 @@ class FormParts:
         key, value = str(key or "").strip(), str(value or "").strip()
         if not key or not value:
             return Refused("Choose both boxes. Nothing was changed.")
+        if self.gone(sel):
+            return Refused(CHANGED_MEANWHILE)
         path = sel.path + (kind, key)
         if _at(self.raw(), path) is not None:
             return Refused(f"{key} is written already; change its box. Nothing was changed.")
@@ -386,6 +395,8 @@ class FormParts:
             return Refused("Write the name of the column. Nothing was changed.")
         if type_name not in self.type_names():
             return Refused("Choose the type of the column (the app does not guess it). Nothing was changed.")
+        if self.gone(sel):
+            return Refused(CHANGED_MEANWHILE)
         fields = _at(self.raw(), sel.path + ("input_fields",))
         if isinstance(fields, dict) and name in fields:
             return Refused(f"The table {sel.ident} has a field {name} already. Nothing was changed.")

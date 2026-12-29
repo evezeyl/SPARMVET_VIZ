@@ -22,6 +22,8 @@ from app.tests.test_home_no_recipe_at_start_browser import _App
 from app.tests.test_shiny_smoke import OPENING_WAIT_MS, _open_app, _wait_shiny
 
 ANSWERS_THE_SESSION_LIST = True      # D-1058: HOME lists the sessions of a template and opens none by itself; this module clicks the list by hand (example_data_page.py)
+# the first columns of each source table, as the recipe names them (testing/recipes/cgmlst_hamming.yaml); no two tables share the first one
+COLUMNS = {"hamming": ["isolate1", "isolate2", "hamming"], "additional_information": ["species", "schema", "schema_origin"]}
 pytestmark = pytest.mark.skipif(not (SMALL / HAMMING).is_file() or not (SMALL / INFO).is_file(), reason="the owner's small cgMLST files are not on this machine")
 
 
@@ -75,6 +77,17 @@ def _preview_text(page: Page) -> str:
     return page.locator("#home_data_preview").inner_text(timeout=30_000)
 
 
+def _expect_table(page: Page, table: str) -> None:
+    """Wait until the preview shows the rows of `table`: its first columns (another table has others), at least one row, no error."""
+    columns = COLUMNS[table]
+    page.wait_for_function(
+        "(want) => { const got = Array.from(document.querySelectorAll('#home_data_preview thead th')).map(t => t.textContent.trim());"
+        " return want.every((c, i) => got[i] === c) && !!document.querySelector('#home_data_preview tbody tr'); }",
+        arg=columns, timeout=60_000)
+    text = _preview_text(page)
+    assert "no file" not in text.lower() and "error" not in text.lower() and "could not" not in text.lower(), (table, text[:300])
+
+
 def _exploration_source(page: Page) -> None:
     set_mode(page, "exploration")
     page.locator("#data_view input[value=SRC]").check(force=True)
@@ -82,27 +95,22 @@ def _exploration_source(page: Page) -> None:
     # a state, not a time: the list is drawn after the choice reaches the server (measured 2026-12-20: Source checked, the list empty at first, drawn seconds later)
     page.wait_for_function("() => document.querySelectorAll('#source_table option').length >= 2", timeout=60_000)
     tables = page.evaluate("() => Array.from(document.querySelectorAll('#source_table option')).map(o => o.value)")
-    assert set(tables) >= {"hamming", "additional_information"}, tables
-    for t in ("hamming", "additional_information"):
+    assert set(tables) >= set(COLUMNS), tables
+    for t in COLUMNS:
         page.locator("#source_table").select_option(t)
-        wait_shiny(page, 30_000)
-        text = _preview_text(page)
-        assert "no file" not in text.lower() and "error" not in text.lower() and "could not" not in text.lower(), (t, text[:300])
-        assert page.locator("#home_data_preview table tbody tr, #home_data_preview [role=row]").count() >= 1 and "schema" in text or "hamming" in text.lower() or len(text) > 40, (t, text[:300])
+        _expect_table(page, t)
 
 
 def _audit_source(page: Page) -> None:
     set_mode(page, "audit")
     page.wait_for_selector("#lineage_root .spv-lin-line", timeout=30_000)
-    for t in ("hamming", "additional_information"):
+    for t in COLUMNS:
         line = page.locator(f"#lineage_root .spv-lin-line[data-id='DS:{t}']")
         expect(line).to_have_count(1)
         assert "error" not in line.inner_text().lower() and "no file" not in line.inner_text().lower(), line.inner_text()
         line.locator(".spv-lin-show").click()
-        wait_shiny(page, 30_000)
-        text = _preview_text(page)
-        assert "no file" not in text.lower() and "could not" not in text.lower() and "error" not in text.lower(), (t, text[:300])
-        assert page.locator("#home_data_preview table tbody tr, #home_data_preview [role=row]").count() >= 1 and "schema" in text or "hamming" in text.lower() or len(text) > 40, (t, text[:300])
+        expect(page.locator("#home_data_preview_title")).to_contain_text(f"Data Preview: {t} (", timeout=60_000)
+        _expect_table(page, t)
 
 
 def test_every_plot_tab_lists_its_source_tables(page: Page, app):
@@ -110,7 +118,6 @@ def test_every_plot_tab_lists_its_source_tables(page: Page, app):
     set_mode(page, "exploration")
     page.locator("#data_view input[value=SRC]").check(force=True)
     wait_shiny(page, 30_000)
-    seen = {}
     for group in ("Typing QC", "Hamming distances"):
         page.locator(f".nav-link:has-text('{group}')").first.click()
         wait_shiny(page, 30_000)
@@ -121,11 +128,8 @@ def test_every_plot_tab_lists_its_source_tables(page: Page, app):
                 page.locator(f".nav-underline .nav-link:has-text('{n}')").first.click()
                 wait_shiny(page, 30_000)
             opts = page.evaluate("() => Array.from(document.querySelectorAll('#source_table option')).map(o => o.value)")
-            seen[(group, n)] = (opts, _preview_text(page)[:120])
-    print("SEEN>>", seen)
-    for key, (opts, text) in seen.items():
-        assert opts, (key, text)
-        assert "no file" not in text.lower() and "error" not in text.lower(), (key, text)
+            assert opts, (group, n)
+            _expect_table(page, page.locator("#source_table").input_value())      # the rows of the table the list names, not of the one before
 
 
 def test_source_tables_show_the_uploaded_files_in_both_modes_and_after_a_switch(page: Page, app):

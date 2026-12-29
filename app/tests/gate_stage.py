@@ -23,6 +23,7 @@ import yaml
 
 from app.tests.conftest import own_run_folder
 from app.tests.fresh_user_data import ONE_USER
+from app.tests.page_quiet import wait_quiet
 from app.tests.subprocess_env import app_command, app_env
 
 REPO = Path(__file__).resolve().parents[2]
@@ -217,7 +218,7 @@ def running_app(tmp_path, features: str = "qa", recipe: str | None = None, bluep
 
 
 def wait_shiny(page, timeout: int = 20_000) -> None:
-    page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=timeout)
+    wait_quiet(page, timeout)
 
 
 def selector_options(page) -> list[str]:

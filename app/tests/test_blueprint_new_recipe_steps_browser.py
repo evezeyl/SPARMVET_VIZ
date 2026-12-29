@@ -18,6 +18,7 @@ from playwright.sync_api import Page, expect
 from shiny.pytest import create_app_fixture
 
 from app.tests.conftest import own_run_folder
+from app.tests.page_quiet import wait_quiet
 
 FOLDER = own_run_folder("blueprint_state")
 BLUEPRINT_FOLDER = FOLDER      # conftest sets SPARMVET_TEST_BLUEPRINT_FOLDER to it for this module only
@@ -26,7 +27,7 @@ screen_app = create_app_fixture(str(Path(__file__).parent / "blueprint_screen_ap
 
 
 def _wait(page: Page) -> None:
-    page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=30000)
+    wait_quiet(page, 30000)
     page.wait_for_timeout(300)
 
 

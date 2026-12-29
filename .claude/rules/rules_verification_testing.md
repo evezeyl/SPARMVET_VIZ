@@ -146,8 +146,10 @@ There are no known broken tests or libs.
 
 Headless baseline (everything but the browser tests; `-n 3` at most (PROVISIONAL: it was `-n 4` until 2026-12-19, Eve has not been asked about the change), and only while the 1-minute load is below 10). **Every test run goes through the runner `assets/scripts/run_capped.py`** (2026-12-18: two heavy runs at the same time used all 30 GB of memory and swap, the kernel killed a process of VS Code, and every editor and Claude session stopped with it). The runner puts the command in a memory-limited group of its own (default 8 GB memory, 1 GB swap, outside VS Code's), and refuses to start when less than the limit plus 3 GB of memory is free. A heavy run (the headless suite, the browser files of a merge, the full browser run, the recipe-edit gate) is started with `--heavy`: there is ONE heavy run at a time on the machine, over all worktrees and sessions, held by a lock; a second one waits (at most `--wait-minutes`, default 120) and says who holds the lock, then exits with code 75. Do not look for another run with `pgrep` (it matches its own command line). Every other test run (one file, a few files) goes through the runner without `--heavy`. Never put a worktree or a large file in /tmp: it is memory.
 
+Problem: a long run shows only an `F` and names the failed test at its end. So that work on a failure can start at once, set `SPARMVET_TEST_FAILURE_LOG` to a file (under `tmpAI/`): each failed or broken test is added there when it happens, with the time, the name, the stage and the first line of its error (root `conftest.py`; the file is not emptied between runs; test: `app/tests/test_early_failure_log.py`). After a crash of the whole pytest process the lines written before stay; only the test that was running is missing. With `-n` the crash of one worker is written.
+
 ```bash
-PYTHONPATH=. ./.venv/bin/python assets/scripts/run_capped.py --heavy -- ./.venv/bin/python -m pytest libs app/tests \
+SPARMVET_TEST_FAILURE_LOG=tmpAI/test_failures.log PYTHONPATH=. ./.venv/bin/python assets/scripts/run_capped.py --heavy -- ./.venv/bin/python -m pytest libs app/tests \
   $(./.venv/bin/python assets/scripts/list_browser_tests.py --headless-ignores) -n 3 -q
 ```
 

@@ -49,6 +49,7 @@ class Field:
     multi: bool = False
     applies_to: Optional[Tuple[str, ...]] = None
     problems: Tuple[Problem, ...] = ()
+    slot: str = ""      # a parameter whose box is followed by something of the screen that draws the form: its name (the `slot` of the registry)
 
 
 @dataclass(frozen=True)
@@ -245,7 +246,7 @@ def _param_fields(params: Mapping[str, dict], value: Mapping[str, Any], path: st
         options = definition.get("options")
         fields.append(Field(key=key, kind="param", required=bool(definition.get("required")), help=definition.get("help", ""),
                             label=definition.get("label", key), value=value.get(key), present=key in value, widget=widget,
-                            multi=bool(definition.get("multi")), choices=tuple(options) if options else None,
+                            multi=bool(definition.get("multi")), choices=tuple(options) if options else None, slot=definition.get("slot", ""),
                             problems=_problems_at(problems, _join(path, key))))
     return fields
 
