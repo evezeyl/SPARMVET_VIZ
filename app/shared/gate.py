@@ -325,6 +325,7 @@ class DataCheck:
     ids: Optional[object] = None
     ids_error: Optional[str] = None
     warnings: list = field(default_factory=list)   # plain sentences, never a refusal: a table with no rows (D-0745), lines that are there more than once (D-0747)
+    incomplete: bool = False      # one of the checks behind the warnings could not be made (its warning says why): the result is never kept for a later ask
 
 
 def zero_rows_warning(table: str) -> str:
@@ -423,6 +424,7 @@ def check_data(path: Union[str, Path], reader: TableReader, with_ids: bool = Tru
 
     problems: list[DataAnalysisRecipeProblem] = []
     warnings: list[str] = []
+    incomplete = False
     tables: dict = {}
     lines = RecipeLines(correctable) if correctable is not None else None
     for location, ds_id, spec in schemas:
@@ -463,6 +465,7 @@ def check_data(path: Union[str, Path], reader: TableReader, with_ids: bool = Tru
                 said = reader.repeated_lines_of(ds_id, spec, path.stem)
             except Exception as exc:  # noqa: BLE001 - the table was read a moment ago; what stops this check is said, never skipped
                 said = f"The table '{ds_id}' could not be checked for lines that are there more than once: {type(exc).__name__}: {exc}"
+                incomplete = True
             if said:
                 warnings.append(said)
         # D-1855: empty cells that stayed empty texts are named. A warning, never a refusal.
@@ -470,6 +473,7 @@ def check_data(path: Union[str, Path], reader: TableReader, with_ids: bool = Tru
             said = reader.empty_cells_of(ds_id, spec, path.stem)
         except Exception as exc:  # noqa: BLE001 - the table was read a moment ago; what stops this check is said, never skipped
             said = f"The table '{ds_id}' could not be checked for empty cells: {type(exc).__name__}: {exc}"
+            incomplete = True
         if said:
             warnings.append(said)
         # The steps this check runs are the tier-1 steps the engine reads (the same reader as `prepare_ingredient`): every step
@@ -511,4 +515,4 @@ def check_data(path: Union[str, Path], reader: TableReader, with_ids: bool = Tru
         ids = reader.id_report(path.stem, raw) if with_ids else None
     except Exception as exc:   # the checks never refuse a recipe: what stops them is said (a table that cannot be read is also a problem above)
         ids_error = f"the checks of the ids could not be made: {exc}"
-    return DataCheck(problems, ids, ids_error, warnings)
+    return DataCheck(problems, ids, ids_error, warnings, incomplete)

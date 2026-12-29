@@ -171,7 +171,8 @@ def view_data_status(bootloader, orchestrator, recipe_id):
         return DataStatus(other=(f"{TEMPLATE_PROBLEM} {exc}",))
     except Exception as exc:      # noqa: BLE001 - `recipe_copy.CopyError`, `DuplicateSessions`: the reason is told in HOME's place of the theater
         return DataStatus(other=(f"{COPY_PROBLEM} {exc}",))
-    return bootloader.data_status(recipe_id, orchestrator.session_files(recipe_id), path, session_only=orchestrator.reads_only_session(recipe_id))
+    return bootloader.data_status(recipe_id, orchestrator.session_files(recipe_id), path, session_only=orchestrator.reads_only_session(recipe_id),
+                                  kept_for=orchestrator)      # the checks that passed are kept for this browser session, by content
 
 
 def usable_config(bootloader, recipe_id, load, orchestrator):

@@ -1,6 +1,6 @@
 # @deps
 # provides: Bootloader (class), bootloader (global singleton instance), SidebarConfig (dataclass), method:get_palettes, method:get_contact, method:get_session_import_limits (D-0283), method:get_session_growth_limits, attr:available_data_analysis_recipes, attr:rejected_data_analysis_recipes (ADR-094 HOME load gate, structure check only since D1), method:data_status (the data check of one chosen recipe, D-0760/D-0768), method:named_recipe_failure (D-0767), property:recipe_named, method:recipe_selector_choices (D2), method:recheck_changed_data_analysis_recipes + attr:data_analysis_recipe_gate_version + attr:discovered_data_analysis_recipes (GATE-GAP-1), method:get_default_data_analysis_recipe (None = no recipe chosen, D2), attr:has_usable_data_analysis_recipe (issue #38 empty-state gate), attr:rejected_gallery_examples, attr:stale_gallery_pictures (D-0400), attr:gallery_index_status (gallery check at start, DEC48), method:take_stored_tables_notice (the one notice of the cache version sweep)
-# consumes: libs/utils/src/utils/portable_names.py (nfc, collision_groups: the recipe id is the file name in NFC, two names that are one id are refused), app/modules/app_root.py (build_app_root, app_root, app_folder), yaml, os, pathlib, typing, dataclasses, connector (get_connector), utils.config_loader (project_root_of, inside_root), utils.recipe_loader (load_recipe: the list of the files the loader reads, for the watch list of recipes), utils.table_keys (CACHE_VERSION_META, ENGINE_CACHE_VERSION, stored_tables_rebuilt_notice: the sweep of stored tables of another cache version at start, D-0240), libs/transformer/src/transformer/anchor.py (remove_tables_of_other_version, deferred import), app.modules.steps_effect (clean_trials: the trial folders of tried audit steps are removed at start, deferred import), app.modules.deployment_error, app.shared.gate (validate_data_analysis_recipe, checker_advices — HOME's gate, with name_check=name_problem of app.modules.name_budget), app.modules.home_data_check (check_data_analysis_recipe_data, data_paths_of), app.modules.data_analysis_recipe_validator (read_data_analysis_recipe_header, resolve_contact, DataStatus — ADR-094), app.modules.gallery_examples (check_gallery_at_start, deferred import), app.modules.renamed_keys, app.modules.session_manager (session_import_limits_from, deferred import), utils.path_expansion, utils.recipe_guide (max_kb_from, set_max_kb: the limit of a shown guide, D-1768), app/shared/build.py (STORED_SEPARATOR), app/shared/helper_deployment.py (helper_off_reason, D-1300)
+# consumes: libs/utils/src/utils/portable_names.py (nfc, collision_groups: the recipe id is the file name in NFC, two names that are one id are refused), app/modules/app_root.py (build_app_root, app_root, app_folder), yaml, os, pathlib, typing, dataclasses, connector (get_connector), utils.config_loader (project_root_of, inside_root), utils.recipe_loader (load_recipe: the list of the files the loader reads, for the watch list of recipes), utils.table_keys (CACHE_VERSION_META, ENGINE_CACHE_VERSION, stored_tables_rebuilt_notice: the sweep of stored tables of another cache version at start, D-0240), libs/transformer/src/transformer/anchor.py (remove_tables_of_other_version, deferred import), app.modules.steps_effect (clean_trials: the trial folders of tried audit steps are removed at start, deferred import), app.modules.deployment_error, app/modules/check_key.py (recipe_key, data_files_key), app/shared/reuse.py (kept_result), app.shared.gate (validate_data_analysis_recipe, checker_advices — HOME's gate, with name_check=name_problem of app.modules.name_budget), app.modules.home_data_check (check_data_analysis_recipe_data, data_paths_of), app.modules.data_analysis_recipe_validator (read_data_analysis_recipe_header, resolve_contact, DataStatus — ADR-094), app.modules.gallery_examples (check_gallery_at_start, deferred import), app.modules.renamed_keys, app.modules.session_manager (session_import_limits_from, deferred import), utils.path_expansion, utils.recipe_guide (max_kb_from, set_max_kb: the limit of a shown guide, D-1768), app/shared/build.py (STORED_SEPARATOR), app/shared/helper_deployment.py (helper_off_reason, D-1300)
 # consumed_by: app.src.server, app.src.ui, app.handlers.home_theater, app.handlers.gallery_handlers, app.modules.sidebar_registry
 # doc: ADR-031, ADR-026, ADR-048, ADR-073, ADR-076, ADR-078, ADR-087, ADR-094 (issue #38 closure note), project_conventions.md §"Deployment Resolution"
 # @end_deps
@@ -33,6 +33,8 @@ from app.shared.helper_deployment import helper_off_reason
 from app.shared.gate import validate_data_analysis_recipe
 from app.modules.name_budget import name_problem
 from app.modules.home_data_check import check_data_analysis_recipe_data, data_paths_of
+from app.modules.check_key import data_files_key, recipe_key
+from app.shared.reuse import kept_result
 from utils.config_loader import inside_root, project_root_of
 from utils.example_data import example_data_file_of
 from utils.size_limits import size_limits_from
@@ -94,6 +96,9 @@ _RESOLUTION_LEVEL_LABELS = {
     3: "/etc/sparmvet/deployment.yaml (system-level)",
     4: "testing/deployments/local.yaml (dev fallback)",
 }
+
+
+_KEPT_CHECKS = 4      # checks that passed kept per browser session, of each kind
 
 
 class Bootloader:
@@ -704,16 +709,23 @@ class Bootloader:
             return
         available[name] = path
 
-    def copy_gate(self, path: str, template: str | None = None) -> list[str]:
+    def copy_gate(self, path: str, template: str | None = None, kept_for=None) -> list[str]:
         """The STRUCTURE check of the HOME load gate on the run file of a session's flat copy of its template (W2, D-1002): the plain problems, empty when it passes. The same function as for a recipe on disk
-        (`_gate_one`); kept while the files of the copy keep their size and modification time, because HOME asks on every draw."""
+        (`_gate_one`); kept while the files of the copy keep their size and modification time, because HOME asks on every draw.
+
+        `kept_for` (the orchestrator of one browser session): a copy whose bytes are those of a copy that passed the whole check is not checked again (`app.modules.check_key`).
+        Only a pass is kept: a refusal is made again each time, so that it names the lines of the files it is about."""
         _, copy_signature, _ = self._recipe_scan(f"copygate:{path}", path, data=False)
         signature = (copy_signature, self._template_signature(template))      # a message says a line of the template: it is made again when the template changes
         key = (path, template)
         held = self._copy_gate_cache.get(key)
         if held is not None and held[0] == signature:
             return held[1]
-        problems, _contact = self._gate_one(path, template)      # the user corrects the template, not the copy: a line is said only where the two hold the same
+        def check() -> list:
+            return self._gate_one(path, template)[0]      # the user corrects the template, not the copy: a line is said only where the two hold the same
+
+        problems = check() if kept_for is None else kept_result(
+            kept_for, "_kept_structure_checks", _KEPT_CHECKS, lambda: recipe_key(path, self._recipe_files(path)), check, lambda found: not found)
         result = [str(p) for p in problems]
         self._copy_gate_cache = {**self._copy_gate_cache, key: (signature, result)}
         return result
@@ -722,18 +734,24 @@ class Bootloader:
         """The content signature of every file of the template (its included files too), None without a template."""
         return None if template is None else self._recipe_scan(f"template:{template}", template, data=False)[1]
 
-    def data_status(self, name: str, session_files: dict | None = None, recipe_path: str | None = None, session_only: bool = False) -> DataStatus:
+    def data_status(self, name: str, session_files: dict | None = None, recipe_path: str | None = None, session_only: bool = False, kept_for=None) -> DataStatus:
         """The data check of ONE recipe, made when the user chooses it (D-0768: no periodic check, nothing at start).
 
         The result is kept while the files of the recipe and its data files keep their size and modification time (only `stat` is read to know),
         so HOME can ask on every draw. A recipe that is not listed has no data status (usable, empty): its own reason is shown instead.
         `session_files` (S5): the per-session mapping of the view that asks (`DataOrchestrator.session_files`): the tables of an upload are checked in the copy
         the app kept, as that view reads them, so a recipe whose own file is missing is usable in a view that uploaded it. `session_only` (W4b): the view reads this recipe
-        only from the session (`DataOrchestrator.reads_only_session`): a table with no file in `session_files` is missing, never read at the recipe's path (D-0968)."""
+        only from the session (`DataOrchestrator.reads_only_session`): a table with no file in `session_files` is missing, never read at the recipe's path (D-0968).
+
+        `kept_for` (the orchestrator of one browser session): a session's copy of a template that is read only from the session is not checked again when a check of the SAME
+        BYTES passed in this browser session, at another place (the view's intake folder, then the session's own folder). What that answer rests on: the hashes of the recipe
+        file and of every data file of the mapping are read from the disk at this call, so it proves that the files the view reads now hold the bytes that passed the whole
+        check; with the same recipe file name, settings of the check and names of the data files. Only a check that found no problem and made every check is kept, so a
+        refused or a faulty file is always read and checked again and named as it is."""
         if recipe_path is not None:
             # W2: the view runs the session's flat copy of its template: the check is made on THAT file (its structure first, then its data), whatever the recipe on disk is
             template = self._all_data_analysis_recipes.get(name)
-            problems = self.copy_gate(str(recipe_path), template)
+            problems = self.copy_gate(str(recipe_path), template, kept_for=kept_for)
             if problems:
                 return DataStatus(other=tuple(f"the session's copy of the template does not pass its checks: {p}" for p in problems))
             path = str(recipe_path)
@@ -751,12 +769,25 @@ class Bootloader:
         held = self._data_status_cache.get(cache_key)
         if held is not None and held[0] == signature:
             return held[1]
+        uploads, session_panel = Uploads.of_setup(self.is_enabled), self.is_enabled("session_management_enabled")
+
+        def make_check():
+            return check_data_analysis_recipe_data(path, with_ids=False, session_files=session_files or None,
+                                                   session_only=bool(session_only), allowed_data_folders=self.allowed_data_folders,
+                                                   uploads=uploads, session_copy=recipe_path is not None, session_panel=session_panel,
+                                                   correctable=self._all_data_analysis_recipes.get(name))
+
+        def key_of() -> tuple | None:
+            recipe, files = recipe_key(path, self._recipe_files(path)), data_files_key(session_files or {})
+            return None if recipe is None or files is None else (recipe, files, uploads, session_panel, tuple(map(str, self.allowed_data_folders or ())))
+
         try:
-            check = check_data_analysis_recipe_data(path, with_ids=False, session_files=session_files or None,
-                                                    session_only=bool(session_only), allowed_data_folders=self.allowed_data_folders,
-                                                    uploads=Uploads.of_setup(self.is_enabled), session_copy=recipe_path is not None,
-                                                    session_panel=self.is_enabled("session_management_enabled"),
-                                                    correctable=self._all_data_analysis_recipes.get(name))
+            # Kept only where every file that is read is in the key: a session's copy, read only from the session.
+            if kept_for is not None and recipe_path is not None and session_only:
+                check = kept_result(kept_for, "_kept_data_checks", _KEPT_CHECKS, key_of, make_check,
+                                    lambda found: not found.problems and not found.incomplete)
+            else:
+                check = make_check()
             status = data_status_of(check)
         except Exception as e:
             status = DataStatus(other=(f"the check of the data could not run: {e}",))
