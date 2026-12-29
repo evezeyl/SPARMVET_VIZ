@@ -3618,7 +3618,7 @@
      "problem": "[T02] the include target 'no_such_folder/plots/FastP_reads_horizontal_barplot.yaml' was not found",
      "recipe": "v_missing_include.yaml",
      "table": null,
-     "tip": "create <TMP>/variants/base/no_such_folder/plots/FastP_reads_horizontal_barplot.yaml or correct the path"
+     "tip": "create no_such_folder/plots/FastP_reads_horizontal_barplot.yaml or correct the path"
     },
     {
      "file": null,
@@ -3660,7 +3660,7 @@
      "problem": "[T02] the include target 'no_such_folder/plots/FastP_reads_horizontal_barplot.yaml' was not found",
      "recipe": "v_missing_include.yaml",
      "table": null,
-     "tip": "create <TMP>/variants/base/no_such_folder/plots/FastP_reads_horizontal_barplot.yaml or correct the path"
+     "tip": "create no_such_folder/plots/FastP_reads_horizontal_barplot.yaml or correct the path"
     },
     {
      "file": null,
@@ -3702,7 +3702,7 @@
      "problem": "[T02] the include target 'no_such_folder/plots/FastP_reads_horizontal_barplot.yaml' was not found",
      "recipe": "v_missing_include.yaml",
      "table": null,
-     "tip": "create <TMP>/variants/base/no_such_folder/plots/FastP_reads_horizontal_barplot.yaml or correct the path"
+     "tip": "create no_such_folder/plots/FastP_reads_horizontal_barplot.yaml or correct the path"
     },
     {
      "file": null,
@@ -3831,7 +3831,7 @@
      "problem": "[T02] the include target 'no_such_folder/plots/FastP_reads_horizontal_barplot.yaml' was not found",
      "recipe": "v_missing_include.yaml",
      "table": null,
-     "tip": "create <TMP>/variants/base/no_such_folder/plots/FastP_reads_horizontal_barplot.yaml or correct the path"
+     "tip": "create no_such_folder/plots/FastP_reads_horizontal_barplot.yaml or correct the path"
     },
     {
      "file": null,
@@ -3885,7 +3885,7 @@
      "problem": "[T02] the include target 'no_such_folder/plots/FastP_reads_horizontal_barplot.yaml' was not found",
      "recipe": "v_missing_include.yaml",
      "table": null,
-     "tip": "create <TMP>/variants/base/no_such_folder/plots/FastP_reads_horizontal_barplot.yaml or correct the path"
+     "tip": "create no_such_folder/plots/FastP_reads_horizontal_barplot.yaml or correct the path"
     },
     {
      "file": null,
