@@ -255,7 +255,7 @@ def _explain_refusal(error: IngestionError, path: Optional[Path], dataset_name: 
         layout = file_faults.layout_fault(path, headers)
         if layout:
             _reword(error, f"The file '{file_name}' (table '{dataset_name}') is not read: {layout[0]} "
-                           f"(expected file headers: {sorted(headers)}).", layout[1])
+                           f"(expected file headers: {[file_faults.shown(h) for h in sorted(headers)]}).", layout[1])
             error.pipeline_error = None      # WHY: the panel would else advise to respell the headers
     if not layout and error.__cause__ is None:
         # A line with too few fields is read as empty cells (D-1855), so the type refusal would name a cell the person never wrote: the short line is the fault

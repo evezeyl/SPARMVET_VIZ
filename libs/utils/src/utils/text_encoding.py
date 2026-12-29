@@ -338,9 +338,27 @@ def only_cr_line_ends(path) -> bool:
     return carriage
 
 
+_LONE_CR = re.compile(rb"\r(?!\n)")
+
+
+def _holds_lone_carriage_return(path) -> bool:
+    """A cheap look, by blocks: is there any carriage return that no line feed follows, quoted or not?"""
+    held = False                 # the block before ended with a carriage return
+    with open(path, "rb") as handle:
+        while data := handle.read(CHUNK):
+            if held and not data.startswith(b"\n"):
+                return True
+            held = data.endswith(b"\r")
+            if _LONE_CR.search(data, 0, len(data) - held):
+                return True
+    return held
+
+
 def bare_carriage_return_line(path) -> Optional[int]:
     """The line (counted by line feeds, the first is 1) of the first carriage return outside quotes that no line feed follows, in a file whose other lines end with a
     line feed; None when there is none, or when the file has carriage returns only (`only_cr_line_ends`)."""
+    if not _holds_lone_carriage_return(path):
+        return None              # WHY: the look at the quotes below takes seconds on a large file
     pending = bare = None       # a carriage return not yet followed; the first one that stayed alone
     feeds = False
     for at, mark in _marks_outside_quotes(path):

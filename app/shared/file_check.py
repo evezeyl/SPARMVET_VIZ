@@ -60,7 +60,7 @@ UTF8_GUIDE_POINTER = (" The steps for Excel, Notepad and LibreOffice are in the 
 # PROVISIONAL wording (Eve, 2026-12-23, item 348): where TEST_LAB is offered, a screen that refuses a file by its name (BLUEPRINT) says which Test Lab tool converts it. One sentence, shared.
 TEST_LAB_CONVERT_POINTER = (" Test Lab, \"Prepare and check files\", converts a file to a UTF-8 tab-separated copy: use it, then upload the copy.")
 
-_COMMA = {".csv": "a comma-separated file"}
+_COMMA = {".csv": "a .csv file"}
 _EXCEL = {".xlsx": "an Excel file", ".xls": "an Excel file"}
 _KINDS = {"local_tsv": "tsv", "local_parquet": "parquet"}
 
@@ -91,7 +91,7 @@ def _format_refusal(name: str, kind: str, reader: str = "This dataset", converte
                    "Upload a Parquet file for this dataset.")
     kinds = {**_COMMA, **_EXCEL}
     if suffix in kinds:
-        # a .csv that holds semicolons is not told to be comma-separated
+        # the name alone says nothing of the separator; semicolons are named when the first line shows them
         held = f"a .csv file whose fields are separated by {separator}" if separator == "semicolons" and suffix == ".csv" else kinds[suffix]
         return say(f"'{name}' is {held}. {reader} is read from a tab-separated file (.tsv), and {converter}.",
                    "Convert it to a tab-separated file (.tsv) first, then upload it again.")
@@ -209,7 +209,9 @@ def check_file(path: Path, shown_name: str, tables: Mapping[str, dict], *, test_
     if not kind:
         return FileCheck("", say(f"The data analysis recipe does not say the format of the dataset '{ds_id}' (its source.type).",
                                  "Write source: {type: local_tsv} (or local_parquet) for this dataset in the data analysis recipe."))
-    separator = separator_of(path, wanted_headers(schema)) if Path(shown_name).suffix.lower() == ".csv" else None
+    # a file that is too large to be read is not looked into for its separator either
+    look = Path(shown_name).suffix.lower() == ".csv" and size_refusal(path, shown_name) is None
+    separator = separator_of(path, wanted_headers(schema)) if look else None
     wrong_format = _format_refusal(shown_name, kind, separator=separator)
     if wrong_format:
         converts = test_lab_offered and kind == "tsv" and Path(shown_name).suffix.lower() in {**_COMMA, **_EXCEL}

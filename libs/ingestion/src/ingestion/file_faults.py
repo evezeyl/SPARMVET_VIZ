@@ -1,13 +1,13 @@
 """Words that say where the fault of a refused data file is (D-0763: the FILE is refused, and the report says what to correct in it).
 
 Nothing here accepts or refuses a file: the reader does (`ingestion.ingestor`, `ingestion.declared`). These functions are asked only after a refusal, so that a good
-file is never read a second time. One place for each rule: the upload check of HOME and the data check at the opening of a recipe both read through `ingestor`.
+file is never read a second time. A hint is given only when the app is sure of it: a person follows it, so a wrong one is worse than none. One place for each rule: the upload check of HOME and the data check at the opening of a recipe both read through `ingestor`.
 
 Consumed by: `ingestion.ingestor` (the refusals), `app/shared/file_check.py` (the separator of a `.csv`). If deleted: a refused file is told in the reader's words
 alone, which point elsewhere for a wrong header, title lines, another separator or mixed line ends.
 
 # @deps
-# provides: function:numbered_rows, function:wanted_headers, function:header_hints, function:title_line_fault, function:separator_of, function:layout_fault, function:value_places, function:decimal_comma_hint, function:line_end_fault
+# provides: function:shown, function:numbered_rows, function:wanted_headers, function:header_hints, function:title_line_fault, function:separator_of, function:layout_fault, function:value_places, function:decimal_comma_hint, function:line_end_fault
 # consumes: libs/utils/src/utils/value_variants.py (near_miss, spelled), libs/utils/src/utils/text_encoding.py (bare_carriage_return_line)
 # consumed_by: libs/ingestion/src/ingestion/ingestor.py, app/shared/file_check.py
 # doc: .claude/knowledge/decision_ledger.md (D-0763, D-1289)
@@ -16,6 +16,7 @@ alone, which point elsewhere for a wrong header, title lines, another separator 
 from __future__ import annotations
 
 import csv
+import io
 import re
 from itertools import islice
 from pathlib import Path
@@ -25,11 +26,29 @@ from utils import text_encoding
 from utils.value_variants import near_miss, spelled
 
 LOOKED_AT = 50       # lines searched for the column names under title lines
+HEAD_CHARS = 64 * 1024   # the most of a file that is read to see how it is laid out
+SHOWN = 80           # the most characters of a cell or a header that a message writes out
 PLACES = 3           # lines named for one column
 SEPARATORS = {";": "semicolons", ",": "commas"}
-# a number written with a comma, with or without a sign of comparison or a percent sign
-_COMMA_NUMBER = re.compile(r"^\s*[<>]?=?\s*[+-]?\d+(\.\d+)?,\d+\s*%?\s*$")
+# a number written with commas or dots between its digits, with or without a sign of comparison or a percent sign
+_MARKED_NUMBER = re.compile(r"^\s*[<>]?=?\s*[+-]?\d+([.,]\d+)*\s*%?\s*$")
 _NUMBER_TYPES = ("Int", "UInt", "Float", "Decimal")
+
+
+def shown(text: str) -> str:
+    """A cell or a header of a file as a message writes it: unusual characters written out, a long one cut, with its full length."""
+    if len(text) <= SHOWN:
+        return spelled(text)
+    return f"{spelled(text[:SHOWN])}... ({len(text)} characters)"
+
+
+def _rows(handle):
+    reader = csv.reader(handle, delimiter="\t", quotechar='"')
+    previous_end = 0
+    for row in reader:
+        start = previous_end + 1
+        previous_end = reader.line_num
+        yield start, row
 
 
 def numbered_rows(path: Path):
@@ -38,20 +57,20 @@ def numbered_rows(path: Path):
     # WHY replace is safe: the whole file was already checked as strict UTF-8 before it is read; only field counts, line numbers, header texts and the
     # comparison of rows with rows of the same file leave here
     with open(path, newline="", encoding="utf-8", errors="replace") as handle:
-        reader = csv.reader(handle, delimiter="\t", quotechar='"')
-        previous_end = 0
-        for row in reader:
-            start = previous_end + 1
-            previous_end = reader.line_num
-            yield start, row
+        yield from _rows(handle)
 
 
 def _head(path: Path) -> list:
-    """The first lines of the file as (line, fields); empty when they cannot be read (the refusal then keeps the reader's words)."""
+    """The first lines of the file as (line, fields), from a bounded head of it; empty when they cannot be read (the refusal then keeps the reader's words)."""
     try:
-        rows = list(islice(numbered_rows(path), LOOKED_AT))
+        with open(path, newline="", encoding="utf-8", errors="replace") as handle:
+            text = handle.read(HEAD_CHARS)
+        rows = list(islice(_rows(io.StringIO(text, newline="")), LOOKED_AT + 1))
     except (OSError, csv.Error):
         return []
+    if len(text) == HEAD_CHARS and len(rows) <= LOOKED_AT:
+        rows = rows[:-1]          # the last one is cut off
+    rows = rows[:LOOKED_AT]
     if rows and rows[0][1]:
         rows[0][1][0] = rows[0][1][0].removeprefix("\ufeff")
     return rows
@@ -69,8 +88,10 @@ def _differences(header: str, wanted: str) -> str:
         extra = len(header) - len(strip(header))
         if extra != len(wanted) - len(strip(wanted)):
             found.append(f"spaces at the {end}" if extra > 1 else f"a space at the {end}" if extra else f"no space at the {end}")
-    if "  " in header.strip() and "  " not in wanted:
-        found.append("doubled spaces")
+    held, asked = ([len(run) for run in re.findall(" +", v.strip())] for v in (header, wanted))
+    if len(held) == len(asked) and held != asked:
+        have, want = next((a, b) for a, b in zip(held, asked) if a != b)
+        found.append(f"the number of spaces between two words ({have} in the file, {want} in the wanted name)")
     if spelled(header) != header:
         found.append("a character that cannot be seen or is unusual, written out between < and >")
     plain = [" ".join(v.split()) for v in (header, wanted)]
@@ -82,7 +103,7 @@ def _differences(header: str, wanted: str) -> str:
 def header_hints(absent: List[str], available: List[str], wanted: List[str]) -> str:
     """For each wanted header that the file lacks, the header of the file that is nearly it, as it stands in the file, and what differs; "" when there is none.
     A header of the file that is another wanted header is never offered."""
-    sentences = [f" The file has the header '{spelled(header)}' for the wanted '{name}': it differs by {_differences(header, name)}."
+    sentences = [f" The file has the header '{shown(header)}' for the wanted '{shown(name)}': it differs by {_differences(header, name)}."
                  for name in absent for header in available if header not in wanted and near_miss(header, name)]
     return "".join(sentences)
 
@@ -96,23 +117,34 @@ def _holds_any(cells: List[str], wanted: List[str]) -> bool:
 
 
 def separator_of(path: Path, wanted: List[str]) -> Optional[str]:
-    """"semicolons" or "commas" when the first line of the file holds all the wanted headers once it is cut at that character, else None."""
+    """"semicolons" or "commas" when cutting the first line of the file at that character gives all the wanted headers, else None."""
     rows = _head(path)
-    if not wanted or not rows:
-        return None
-    line = "\t".join(rows[0][1])
+    if len(wanted) < 2 or not rows:
+        return None          # one name among the pieces of a line says too little: "MIC, value" may be the header of one column
+    filled = [cell for cell in rows[0][1] if cell]
+    if len(filled) != 1:
+        return None          # tabs cut the line into columns, so it is a tab-separated file whose headers hold the character
     for mark, name in SEPARATORS.items():
-        if mark in line and _holds_all([cell.strip('"') for cell in line.split(mark)], wanted):
+        if mark in filled[0] and _holds_all([cell.strip('"') for cell in filled[0].split(mark)], wanted):
             return name
     return None
 
 
+def _filled(cells: List[str]) -> int:
+    return sum(1 for cell in cells if cell.strip())
+
+
 def title_line_fault(path: Path, wanted: List[str]) -> Optional[int]:
-    """The line on which the column names stand when lines above them hold none of them, else None."""
+    """The line on which all the column names stand when the lines above it cannot be the table, else None."""
     rows = _head(path)
     if not wanted or not rows or _holds_any(rows[0][1], wanted):
         return None          # the first line is the header line (perhaps a wrong one): no title lines
-    return next((line for line, cells in rows[1:] if all(name in cells for name in wanted)), None)
+    for at, (line, cells) in enumerate(rows[1:], start=1):
+        if all(name in cells for name in wanted):
+            # WHY: a line of data may hold the words of the names. The lines above cannot be the table when the line of the names has several filled cells and
+            # none of them has more than one: the first line would else be the header of a table of several columns. Otherwise it is not sure: no hint.
+            return line if _filled(cells) > 1 and all(_filled(above) <= 1 for _, above in rows[:at]) else None
+    return None
 
 
 def layout_fault(path: Path, wanted: List[str]) -> Optional[tuple[str, str]]:
@@ -125,7 +157,7 @@ def layout_fault(path: Path, wanted: List[str]) -> Optional[tuple[str, str]]:
     line = title_line_fault(path, wanted)
     if line:
         return (f"the column names stand in line {line}, below other lines",
-                f"Remove the lines above line {line}, so that the column names are the first line, and upload the file again.")
+                f"Look at the lines above line {line}: the column names must be the first line of the file. Correct the file and upload it again.")
     return None
 
 
@@ -147,7 +179,8 @@ def value_places(path: Path, values: Mapping[str, List[str]], headers: Mapping[s
                 text = cells[at].strip() if strips[slug] else cells[at]
                 if text in waiting[slug]:
                     waiting[slug].remove(text)
-                    places[slug].append(f"line {line}, column '{headers[slug]}': {repr(text) if text else 'an empty cell'}")
+                    cell = f"'{shown(text)}'" if text else "an empty cell"
+                    places[slug].append(f"line {line}, column '{shown(headers[slug])}': {cell}")
             if not any(waiting[slug] for slug in columns):
                 break
     except (OSError, csv.Error):
@@ -157,9 +190,10 @@ def value_places(path: Path, values: Mapping[str, List[str]], headers: Mapping[s
 
 
 def decimal_comma_hint(values: Mapping[str, List[str]], types: Mapping[str, str]) -> str:
-    """The sentence about the decimal mark when a refused value of a number column is written with a comma (D-1289), else ""."""
-    if any(_COMMA_NUMBER.match(value) for slug, found in values.items() if types[slug].startswith(_NUMBER_TYPES) for value in found):
-        return " HOME reads a dot as the decimal mark, not a comma."
+    """The sentence about the decimal mark when a refused value of a number column is written with a comma (D-1289), else "". A comma may be meant as the mark of
+    thousands, so the sentence never leads to writing a dot in its place."""
+    if any("," in value and _MARKED_NUMBER.match(value) for slug, found in values.items() if types[slug].startswith(_NUMBER_TYPES) for value in found):
+        return " The comma is what cannot be read: HOME reads a dot as the decimal mark, so a thousand is written 1024, without any mark."
     return ""
 
 
