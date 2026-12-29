@@ -36,6 +36,11 @@ def _wait(page: Page) -> None:
     page.wait_for_timeout(300)
 
 
+def _box(page: Page, file_name: str):
+    """The box of the tab "Recipe text" that holds `file_name`: the box of the file shown before can still be on the page while the next one is drawn."""
+    return page.locator(f".spv-bp-textbox[data-file$='/{file_name}'] textarea")
+
+
 def _dot(page: Page, place: str):
     return page.locator(f".spv-bp-map .spv-lin-dot[data-id='{place}']")
 
@@ -141,7 +146,7 @@ def test_the_recipe_text_is_a_text_box_with_the_flag_and_apply_is_one_edit(demo_
     page = demo_page
     page.click("a[data-value='Recipe text']")
     _wait(page)
-    box = page.locator("#bp-text_edit")
+    box = page.locator(".spv-bp-textbox textarea")
     expect(box).to_be_visible()
     original = box.input_value()
     changed = original.replace("id:", "id:", 1) + "\n# a note written in the text box\n"
@@ -149,10 +154,10 @@ def test_the_recipe_text_is_a_text_box_with_the_flag_and_apply_is_one_edit(demo_
     page.click("#bp-text_apply")
     _wait(page)
     expect(page.locator("#bp-check_line")).to_contain_text("errors")
-    expect(page.locator("#bp-text_edit")).to_have_value(changed, timeout=15000)
+    expect(page.locator(".spv-bp-textbox textarea")).to_have_value(changed, timeout=15000)
     page.click("#bp-undo")
     expect(page.locator("#bp-message_text")).to_contain_text("Undone", timeout=60000)      # the Apply before it and the Undo each take seconds on the demo recipe
-    expect(page.locator("#bp-text_edit")).to_have_value(original, timeout=30000)
+    expect(page.locator(".spv-bp-textbox textarea")).to_have_value(original, timeout=30000)
 
 
 def test_a_draft_with_no_join_and_no_plot_has_a_map(browser, map_app, tmp_path):
@@ -183,7 +188,7 @@ def _make_an_advice(page: Page) -> None:
     page.locator(".spv-bp-mapmenu button[data-menu='text']").click()
     _wait(page)
     expect(page.locator("#bp-shared_text, .spv-bp-right h5").first).to_contain_text("MLST")
-    box = page.locator("#bp-text_edit")
+    box = _box(page, "MLST_wrangling.yaml")
     expect(box).to_have_value(re.compile("sequence_type"), timeout=15000)
     box.fill(box.input_value().rstrip() + "\n  - action: polars_top_k\n    k: 1000\n    by: [sample_id]\n")
     page.click("#bp-text_apply")
@@ -198,11 +203,11 @@ def test_a_place_with_a_problem_is_marked_on_the_map_and_the_mark_goes_with_undo
     _wait(page)
     page.locator(".spv-bp-mapmenu button[data-menu='text']").click()
     _wait(page)
-    box = page.locator("#bp-text_edit")
+    box = _box(page, "Summary_wrangling.yaml")
     expect(box).to_be_visible(timeout=15000)
     text = box.input_value()
     assert "action: " in text
-    page.locator("#bp-text_edit").fill(re.sub(r"action: \S+", "action: polars_no_such_action", text, count=1))
+    box.fill(re.sub(r"action: \S+", "action: polars_no_such_action", text, count=1))
     page.click("#bp-text_apply")
     _wait(page)
     expect(page.locator("#bp-check_line")).to_contain_text("1 error", timeout=30000)
@@ -260,7 +265,7 @@ def test_the_problems_of_the_check_follow_the_alerts_lines(demo_page: Page):
     _wait(page)
     page.locator(".spv-bp-mapmenu button[data-menu='text']").click()
     _wait(page)
-    box = page.locator("#bp-text_edit")
+    box = _box(page, "Summary_wrangling.yaml")
     expect(box).to_be_visible(timeout=15000)
     original = box.input_value()
     bad = re.sub(r"action: \S+", "action: polars_no_such_action", original, count=1)
@@ -285,7 +290,7 @@ def _make_a_problem(page: Page) -> str:
     _wait(page)
     page.locator(".spv-bp-mapmenu button[data-menu='text']").click()
     _wait(page)
-    box = page.locator("#bp-text_edit")
+    box = _box(page, "Summary_wrangling.yaml")
     expect(box).to_be_visible(timeout=15000)
     box.fill(re.sub(r"action: \S+", "action: polars_no_such_action", box.input_value(), count=1))
     page.click("#bp-text_apply")

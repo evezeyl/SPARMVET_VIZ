@@ -1,0 +1,89 @@
+"""What a text box or a form of BLUEPRINT was drawn for, carried back by the browser with what the user does in it. Shiny-free but for the script tag.
+
+Purpose: a recipe is the method, so the app never puts text into a file or a part other than the one it was shown for. The names of the boxes and buttons stay the same
+while the file or the part they stand for changes, and the server can have drawn the next one before the browser shows it. So:
+
+- the box of the tab "Recipe text" carries the number of its drawing (`TextBoxes`): what is typed and "Apply this text" come back with that number, and the server
+  knows the draft, the file and the file's text of that drawing;
+- every other form carries a `data-drawn` value (`stamp`) on its wrapper: a click or a change inside it sends that value first, and the server writes only when it is
+  still the value of the form it would draw now.
+
+# @deps
+# provides: class:TextBoxes, function:stamp, function:kind_of, function:script
+# consumes: app/blueprint/open_forms.py (mark)
+# consumed_by: app/blueprint/screen.py, app/tests/test_blueprint_drawn_for.py
+# doc: .claude/design/spaces/BLUEPRINT.md (section 2.2)
+# @end_deps
+"""
+from __future__ import annotations
+
+import json
+from collections import OrderedDict
+from typing import Any, Optional, Tuple
+
+from shiny import ui
+
+from app.blueprint.open_forms import mark
+
+KEPT_BOXES = 200      # how many drawings of the text box are remembered; only one that is older than this cannot be told any more
+
+
+def stamp(kind: str, *what: Any) -> str:
+    """The `data-drawn` value of a form of kind `kind` that stands for `what`."""
+    return f"{kind}:{mark(list(what))}"
+
+
+def kind_of(value: str) -> str:
+    return value.partition(":")[0]
+
+
+class TextBoxes:
+    """The drawings of the box of the tab "Recipe text": the number of a drawing -> (the draft, the file, the file's text the box was drawn with). Plain memory."""
+
+    def __init__(self) -> None:
+        self._drawn: "OrderedDict[int, Tuple[Any, str, str]]" = OrderedDict()
+        self._last = 0
+        self.shown: Optional[int] = None      # the newest drawing; None while the tab holds no box
+
+    def draw(self, owner: Any, name: str, base: str) -> int:
+        self._last += 1
+        self._drawn[self._last] = (owner, name, base)
+        while len(self._drawn) > KEPT_BOXES:
+            self._drawn.popitem(last=False)
+        self.shown = self._last
+        return self._last
+
+    def none_shown(self) -> None:
+        self.shown = None
+
+    def get(self, number: Any) -> Optional[Tuple[Any, str, str]]:
+        return self._drawn.get(number)
+
+
+def script(typed_text_id: str, drawn_id: str, typed_in_id: str, file_id: str) -> Any:
+    """The script of the screen. The ids are those of the inputs that receive: what is typed in the text box (with its number), the `data-drawn` value of the form
+    clicked or changed, that of the form typed in, and that of the form whose file box took a file."""
+    names = json.dumps({"text": typed_text_id, "drawn": drawn_id, "typed": typed_in_id, "file": file_id})
+    return ui.tags.script(f"""(function () {{
+  var ids = {names};
+  function send(id, value) {{ if (window.Shiny && Shiny.setInputValue) Shiny.setInputValue(id, value, {{priority: 'event'}}); }}
+  function drawnOf(node) {{ var form = node && node.closest ? node.closest('[data-drawn]') : null; return form ? form.getAttribute('data-drawn') : null; }}
+  ['click', 'change', 'focusin', 'input', 'drop'].forEach(function (type) {{
+    document.addEventListener(type, function (event) {{
+      var target = event.target;
+      if (type === 'input' && target.matches && target.matches('textarea[data-box]')) {{
+        send(ids.text, {{box: Number(target.getAttribute('data-box')), text: target.value}});
+        return;
+      }}
+      var value = drawnOf(target);
+      if (value === null) return;
+      var isFile = target.matches && target.matches('input[type=file]');
+      if (type === 'input') {{ send(ids.typed, value); }}
+      else if (type === 'drop' || (isFile && type === 'change')) {{ send(ids.file, value); }}
+      else {{ send(ids.drawn, value); }}
+    }}, true);
+  }});
+}})();""")
+
+
+__all__ = ["KEPT_BOXES", "TextBoxes", "kind_of", "script", "stamp"]

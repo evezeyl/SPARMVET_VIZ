@@ -42,9 +42,10 @@ class FormPanels:
     """One per screen. `current`, `sel_of`, `val`, `finish`, `say`, `changed` are the screen's; `box` is its way to make an input from a `Control`."""
 
     def __init__(self, input: Any, ns: Callable[[str], str], *, current: Callable, sel_of: Callable, val: Callable, finish: Callable, say: Callable,
-                 changed: Callable, box: Callable, typed: Any) -> None:
+                 changed: Callable, box: Callable, typed: Any, from_another_form: Callable[[str], bool]) -> None:
         self.input, self.ns, self.current, self.sel_of = input, ns, current, sel_of
         self.val, self.finish, self.say, self.changed, self.box, self.typed = val, finish, say, changed, box, typed
+        self.from_another_form = from_another_form      # the screen's: True (and said) when a click came from a form of another part (`drawn_for.py`)
         self.layer = reactive.value(None)        # `Held`: the layer whose arguments are shown
         self.field = reactive.value(None)        # (selection key, name of the field whose keys are shown)
         self.drawn = {}                          # (selection key, form) -> `Drawn`: plain memory, written while a form is drawn
@@ -233,7 +234,7 @@ class FormPanels:
         @reactive.event(input.part_save)
         def _part_save():
             m, sel = chosen()
-            if m is None:
+            if m is None or self.from_another_form("panel"):
                 return
             ident = str(input.part_save())
             held = self.layer.get() if ident == "layer" else None
@@ -272,7 +273,7 @@ class FormPanels:
         @reactive.event(input.part_remove)
         def _part_remove():
             m, sel = chosen()
-            if m is None:
+            if m is None or self.from_another_form("panel"):
                 return
             act = input.part_remove()
             unchanged = self.guard(m, sel, act["part"], self.part_paths(m, sel, act["part"]))
@@ -289,7 +290,7 @@ class FormPanels:
         @reactive.event(input.part_add)
         def _part_add():
             m, sel = chosen()
-            if m is None:
+            if m is None or self.from_another_form("panel"):
                 return
             part = str(input.part_add())
             key, value = (self.val(self.box_id(sel, part, f"add {end}"), "") for end in ("key", "value"))
@@ -299,7 +300,7 @@ class FormPanels:
         @reactive.event(input.layer_act)
         def _layer_act():
             m, sel = chosen()
-            if m is None:
+            if m is None or self.from_another_form("panel"):
                 return
             act = input.layer_act()
             kind, i = act["act"], int(act["i"])
@@ -344,7 +345,7 @@ class FormPanels:
         @reactive.event(input.field_add)
         def _field_add():
             m, sel = chosen()
-            if m is None:
+            if m is None or self.from_another_form("panel"):
                 return
             name = str(self.val(self.box_id(sel, "new field", "name"), "") or "")
             type_name = str(self.val(self.box_id(sel, "new field", "type"), "") or "")
