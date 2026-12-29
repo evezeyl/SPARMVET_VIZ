@@ -5,7 +5,7 @@ while the file or the part they stand for changes, and the server can have drawn
 
 - the box of the tab "Recipe text" carries the number of its drawing (`TextBoxes`): what is typed and "Apply this text" come back with that number, and the server
   knows the draft, the file and the file's text of that drawing;
-- every other form carries a `data-drawn` value (`stamp`, then the content of its part) on its wrapper: a click or a change inside it sends that value first, and the
+- every other form carries a `data-drawn` value (`stamp`; a form of the right panel adds the content of what it writes) on its wrapper: a click or a change inside it sends that value first, and the
   server writes only when the form is still the one it would draw now and its part was changed by nobody else since (writes made from the screen itself are no change).
 
 # @deps
