@@ -119,3 +119,28 @@ def test_a_key_that_a_merge_brings_in_is_marked_where_it_is_written(tmp_path):
     recipe.write_text("a: &x\n  type: String\nb:\n  <<: *x\n  note: 1\n", encoding="utf-8")
     got = value_lines(recipe, ("b", "type"))
     assert (got.first, got.last, got.found) == (2, 2, 2)
+
+
+@pytest.mark.parametrize("text, path, line", [
+    ("a:\n  on: [id]\n  how: left\n", ("a", "on"), 2),
+    ("a:\n  'on': [x]\n  on: [id]\n", ("a", "on"), 3),          # the loader renames the unquoted one "on", over the quoted one
+    ("a:\n  on: [id]\n  'on': [x]\n", ("a", "on"), 2),
+    ("a: &x\n  how: left\nb:\n  <<: *x\n  how: inner\n", ("b", "how"), 5),
+    ("a: &x\n  how: left\nb:\n  how: inner\n  <<: *x\n", ("b", "how"), 4),
+    ("a:\n  k: 1\n  k: 2\n", ("a", "k"), 3),
+])
+def test_a_key_is_marked_where_the_loader_takes_it_from(tmp_path, text, path, line):
+    recipe = tmp_path / "r.yaml"
+    recipe.write_text(text, encoding="utf-8")
+    got = value_lines(recipe, path)
+    assert (got.first, got.last, got.found) == (line, line, len(path))
+
+
+@pytest.mark.parametrize("include", ["../out.yaml", "r/../../out.yaml"])
+@pytest.mark.parametrize("path", [("a",), ("a", "k")])
+def test_a_file_outside_the_recipe_folder_is_refused(tmp_path, include, path):
+    (tmp_path / "folder").mkdir()
+    (tmp_path / "out.yaml").write_text("k: 1\n", encoding="utf-8")
+    (tmp_path / "folder" / "r.yaml").write_text(f"a: !include {include}\n", encoding="utf-8")
+    with pytest.raises(EditRefused):
+        value_lines(tmp_path / "folder" / "r.yaml", path)

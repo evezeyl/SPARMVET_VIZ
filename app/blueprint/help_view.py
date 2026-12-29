@@ -58,9 +58,10 @@ def _content(kind: str, name: str) -> List[Any]:
     return out
 
 
-def help_parts(kind: str, name: str, dom_id: str) -> Tuple[Any, Any]:
-    """(the "?" button, the closed box of the help it opens) for the action or component `name`; `dom_id` is one of the page, made by the app."""
-    label = words.HELP_ON.format(name=name)
+def help_parts(kind: str, name: str, dom_id: str, place: str) -> Tuple[Any, Any]:
+    """(the "?" button, the closed box of the help it opens) for the action or component `name`; `dom_id` is one of the page, made by the app; `place` says in words which step or layer it is,
+    so that two of the same name are told apart."""
+    label = words.HELP_ON.format(place=place, name=name)
     button = ui.tags.button("?", type="button", class_="spv-bp-btn", onclick=_TOGGLE, title=label,
                             **{"aria-label": label, "aria-expanded": "false", "aria-controls": dom_id, "data-aside": "help"})
     box = ui.tags.div(*_content(kind, name), id=dom_id, class_="spv-bp-helptext", hidden="", role="region", **{"aria-label": label, "data-aside": "help"})

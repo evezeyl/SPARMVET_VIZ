@@ -18,6 +18,7 @@ from typing import Any, Callable, List, Optional
 
 from shiny import reactive, ui
 
+from app.blueprint import words
 from app.blueprint.field_mark import NEW_ENTRY, tagged
 from app.blueprint.form_model import Advice
 from app.blueprint.form_text import LIST_HELP, NOT_SET
@@ -177,7 +178,7 @@ class FormPanels:
             said = ", ".join(f"{k}: {v}" for k, v in args.items())
             buttons = [_button(label, self.ns("layer_act"), {"act": act, "i": i, "mark": mark(layer)})
                        for label, act in (("Arguments", "open"), ("Up", "up"), ("Down", "down"), ("Remove", "remove"))]
-            asked, told = help_parts("component", str(held.get("name", "(no name)")), self.ns(f"help_layer_{i}"))
+            asked, told = help_parts("component", str(held.get("name", "(no name)")), self.ns(f"help_layer_{i}"), words.HELP_LAYER.format(number=i + 1))
             out.append(ui.div(ui.div(ui.strong(f"{i + 1}. {held.get('name', '(no name)')}"), ui.span(f" {said}" if said else "", class_="spv-bp-nodenote")),
                               ui.div(*buttons, asked, class_="spv-bp-layerbuttons"), told, **{"data-layer": str(i), "data-open": "true" if i == chosen else "false"}))
         if not layers:

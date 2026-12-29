@@ -131,7 +131,7 @@ def _work_layout(helper=None):
         ui.div(map_ui(), ui.navset_tab(
             ui.nav_panel("Table", ui.output_ui("after_select"), ui.output_ui("table_body")),
             ui.nav_panel("Plot", ui.output_plot("plot_figure", height="380px"), ui.output_ui("plot_note"), ui.output_ui("plot_rows")),
-            ui.nav_panel("Recipe text", ui.output_ui("text_files"), ui.output_ui("text_mark"), ui.output_ui("text_body")),
+            ui.nav_panel("Recipe text", ui.output_ui("text_files"), ui.output_ui("text_waiting"), ui.output_ui("text_mark"), ui.output_ui("text_body")),
             ui.nav_panel(words.GUIDE_TAB, ui.output_ui("guide_body")),
             *([helper.tab_ui()] if helper is not None else []),      # the Claude helper: the last tab, only when the deployment offers it (BP-S20, D-1364)
             id="centre_tab"), ui.output_ui("home_view"), ui.output_ui(into_view.OUTPUT), class_="spv-bp-centre"),
@@ -1225,6 +1225,11 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     # ------------------------------------------------------------------ the lines of the box a person works in (D-1154, field_mark.py)
     worked_in: reactive.Value[Optional[tuple]] = reactive.Value(None)      # (model, chosen part, path, the list item the path goes through as it was)
 
+    def written_elsewhere(m: ScreenModel) -> bool:
+        """True when the draft was changed since the page was drawn (another window): the boxes of the page may then stand for other lines, so no mark is shown."""
+        held = drawn_as.get("history")
+        return held is not None and held[0] is m and held[1] != m.history()
+
     def found_lines(m: ScreenModel, path: tuple):
         m.session.reread()                          # another window of the app may have written the draft
         return field_mark.find(m.session.recipe_file, m.session.recipe_folder, path)
@@ -1235,9 +1240,11 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         m, got = current(), field_mark.read(input.field_at())
         if m is None or got is None or got[0] != selected.get():
             return
-        held = (m, got[0], got[1], field_mark.list_item_mark(m.raw(), got[1]))
+        held = (m, got[0], got[1], field_mark.list_item_mark(m.raw(), got[1]), m.history())
         if held != worked_in.get():
             worked_in.set(held)
+        if written_elsewhere(m):
+            return
         try:
             name = found_lines(m, got[1]).name
         except EditRefused:
@@ -1247,17 +1254,30 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
 
     @reactive.calc
     def mark_now():
-        """(the found lines, None) or (None, why they cannot be found) or (None, None): no box, another part chosen, or another step or layer stands where it was."""
+        """(the found lines, None) or (None, why they cannot be found) or (None, None): no box, another part chosen, another step or layer stands where it was, or
+        the draft was changed elsewhere since the page was drawn."""
         rev.get()
+        val("text_file")          # another file shown is drawn from the files as they are now: the lines are looked up again
         m, held = model.get(), worked_in.get()
         if m is None or held is None or held[0] is not m or held[1] != selected.get():
             return None, None
-        if field_mark.list_item_mark(m.raw(), held[2]) != held[3]:
+        if written_elsewhere(m) or field_mark.list_item_mark(m.raw(), held[2]) != held[3]:
             return None, None
         try:
             return found_lines(m, held[2]), None
         except EditRefused as refusal:
             return None, refusal.reason
+
+    @render.ui
+    def text_waiting():
+        """The files other than the one shown whose box holds text that is not applied."""
+        text_tick.get()
+        rev.get()
+        m, shown = model.get(), val("text_file")
+        if m is None:
+            return ui.div()
+        names = [n for n, _ in m.files() if n != shown and text_drafts.holds(_text_key(m, n))]
+        return ui.div(words.TEXT_WAITING.format(names=", ".join(names)), class_="spv-bp-nodenote", role="status", id=ns("text_waits")) if names else ui.div()
 
     @render.ui
     def text_mark():
@@ -1570,7 +1590,8 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             return
         if got["text"].replace("\r\n", "\n") == dict(m.files()).get(name, "").replace("\r\n", "\n"):
             text_drafts.forget(key)          # what was typed is what the file holds
-            return
+        if text_drafts.holds(key) != before:
+            _text_note_changed()             # the line that names the files with waiting text
         if not text_drafts.holds(key):
             return
         say(words.TEXT_LATE.format(name=name))
@@ -1777,7 +1798,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
 
         items = []
         for i, step in enumerate(steps):
-            asked, told = help_parts("action", str(step.get("action", "?")), ns(f"help_step_{i}"))
+            asked, told = help_parts("action", str(step.get("action", "?")), ns(f"help_step_{i}"), words.HELP_STEP.format(number=i + 1))
             items.append(ui.div(ui.span(f"{i + 1}  {step.get('action', '?')}", class_="spv-bp-step"), asked,
                                 act("Edit", "edit", i, step),
                                 act("Up", "up", i, step, disabled=None if i else True),
@@ -1863,7 +1884,9 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         action = chosen_action.get()
         if not action:
             return ui.div()
-        asked, told = help_parts("action", action, ns("help_step_chosen"))
+        index = step_index()
+        place = words.HELP_STEP_NEW if index is None else words.HELP_STEP_CHANGED.format(number=index + 1)
+        asked, told = help_parts("action", action, ns("help_step_chosen"), place)
         return ui.div(asked, told, class_="spv-bp-row")
 
     @render.ui
@@ -2420,7 +2443,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         name = str(val(panels.box_id(sel, "layers", "new"), "") or "") if sel is not None else ""
         if not name:
             return ui.div()
-        asked, told = help_parts("component", name, ns("help_layer_new"))
+        asked, told = help_parts("component", name, ns("help_layer_new"), words.HELP_LAYER_NEW)
         return ui.div(asked, told, class_="spv-bp-row")
 
 

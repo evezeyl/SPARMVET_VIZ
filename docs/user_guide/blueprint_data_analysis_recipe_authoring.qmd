@@ -408,7 +408,7 @@ The forms are generated from the recipe specification, so they only offer what a
 
 The **?** beside a step or a layer opens what it does, how it differs from the engine, and, folded, the help of the engine's own function.
 
-To see where a value is written, click in its box (or reach it with the Tab key) and open **Recipe text** with **?Recipe** or **Show in the recipe text**: its lines are marked and named in words. A value that is not written yet marks the part it belongs to. If the text can be edited, the marked lines are shown above the box, so that what you typed there is not touched.
+To see where a value is written, click in its box (or reach it with the Tab key) and open **Recipe text** with **?Recipe** or **Show in the recipe text**: its lines are marked and named in words. A value that is not written yet marks the part it belongs to. If the text can be edited, the marked lines are shown above the box, so that what you typed there is not touched. When text you typed for another file is not applied, a line names that file: choose it in the box "File" to see your text again.
 
 When a step is stored in a file that other places read too, BLUEPRINT asks before it changes it: **Add to both**, **Give this place its own copy first**, or **Cancel**.
 

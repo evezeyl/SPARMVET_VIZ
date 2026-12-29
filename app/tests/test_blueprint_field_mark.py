@@ -13,6 +13,7 @@ from shiny import ui
 
 from app.blueprint import field_mark, words
 from app.shared.recipe_text_view import MARKED_CLASS, recipe_text_ui
+from utils.recipe_edit import EditRefused
 
 MAIN = """id: r
 data_schemas:
@@ -49,6 +50,14 @@ def sentence(folder: Path, path: tuple) -> str:
 ])
 def test_the_words_name_the_lines_and_the_file_and_say_when_it_is_not_written(folder, path, expected):
     assert sentence(folder, path) == expected
+
+
+def test_an_include_outside_the_folder_is_refused_so_the_screen_says_it_cannot_mark(tmp_path):
+    (tmp_path / "folder").mkdir()
+    (tmp_path / "out.yaml").write_text("k: 1\n")
+    (tmp_path / "folder" / "r.yaml").write_text("a: !include ../out.yaml\n")
+    with pytest.raises(EditRefused, match="outside the recipe's folder"):
+        field_mark.find(tmp_path / "folder" / "r.yaml", tmp_path / "folder", ("a", "k"))
 
 
 def test_a_box_carries_its_part_and_the_browser_sends_it_back(folder):

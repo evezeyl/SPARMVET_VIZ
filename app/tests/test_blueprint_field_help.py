@@ -17,7 +17,7 @@ ENTRIES = [("action", n) for n in sorted(AVAILABLE_WRANGLING_ACTIONS)] + [("comp
 
 
 def rendered(kind: str, name: str) -> tuple:
-    button, box = help_view.help_parts(kind, name, "h1")
+    button, box = help_view.help_parts(kind, name, "h1", "step 2")
     return str(button), str(box)
 
 
@@ -32,7 +32,7 @@ def test_the_registries_are_loaded():
 @pytest.mark.parametrize("kind, name", ENTRIES, ids=[n for _, n in ENTRIES])
 def test_every_action_and_component_has_a_help_text(kind, name):
     button, box = rendered(kind, name)
-    assert f'aria-label="{words.HELP_ON.format(name=name)}"' in button and 'aria-expanded="false"' in button and 'type="button"' in button
+    assert f'aria-label="{words.HELP_ON.format(place="step 2", name=name)}"' in button and 'aria-expanded="false"' in button and 'type="button"' in button
     assert "hidden" in box and 'id="h1"' in box
     found = help_view._help_of(kind, name)
     assert (found["summary"] or found["description"]).strip()                                    # our own words

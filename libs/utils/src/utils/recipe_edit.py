@@ -995,7 +995,9 @@ class ValueLines:
 
 def value_lines(recipe_file: Union[str, Path], path: RecipePath, texts: Optional[Mapping[Path, str]] = None) -> ValueLines:
     """The lines of the value at `path` of the resolved recipe, in the file that holds it (an `!include` is followed, also when the value itself is one). The key
-    of the value and the dash of a list item belong to its lines. Reading only: a file with anchors and aliases is read too."""
+    of the value and the dash of a list item belong to its lines. Reading only: a file with anchors and aliases is read too. A key is found as the loader reads it:
+    an unquoted `on:` is the key "on", and of a key written twice (also one brought in by `<<`) the one the loader takes is marked. Raises `EditRefused` for an
+    included file outside the recipe's folder: its place cannot be shown."""
     recipe_file = Path(os.path.normpath(Path(recipe_file).absolute()))
     texts = {Path(os.path.normpath(Path(p).absolute())): t for p, t in (texts or {}).items()}
     text = _read_file(recipe_file, texts)
@@ -1009,6 +1011,8 @@ def value_lines(recipe_file: Union[str, Path], path: RecipePath, texts: Optional
         nonlocal file, doc, node, key, holder
         while isinstance(node, yaml.ScalarNode) and node.tag == "!include":
             target = _include_target(recipe_file, node.value)
+            if not target.is_relative_to(recipe_file.parent):
+                raise EditRefused(f"{node.value} is outside the recipe's folder")
             target_text = None if target in seen else _read_file(target, texts)
             if target_text is None:
                 return
@@ -1019,10 +1023,10 @@ def value_lines(recipe_file: Union[str, Path], path: RecipePath, texts: Optional
     for part in path:
         follow()
         if isinstance(node, yaml.MappingNode):
-            hits = [(k, v) for k, v in node.value if same_recipe(doc.key_value(k), part)]
-            if len(hits) != 1:
+            hit = _pair_the_loader_takes(doc, node, part)
+            if hit is None:
                 break
-            holder, (key, node) = node, hits[0]
+            holder, (key, node) = node, hit
         elif isinstance(node, yaml.SequenceNode) and isinstance(part, int) and not isinstance(part, bool) and 0 <= part < len(node.value):
             holder, key, node = node, None, node.value[part]
         else:
@@ -1043,6 +1047,17 @@ def value_lines(recipe_file: Union[str, Path], path: RecipePath, texts: Optional
     from utils.recipe_flat_text import as_yaml_lines      # here: that module imports this one
     lines = as_yaml_lines(doc.text)
     return ValueLines(file, lines.count("\n", 0, start) + 1, lines.count("\n", 0, end - 1) + 1, found)
+
+
+def _pair_the_loader_takes(doc: _Doc, node: yaml.MappingNode, part: PathPart) -> Optional[Tuple[yaml.Node, yaml.Node]]:
+    """The (key, value) pair whose value the loader gives for the key `part`, None when there is none. The last pair counts (a `<<` merge is put before the keys
+    written beside it); an unquoted `on:` is read as True and renamed "on" by the loader (`utils.config_loader`), where it then wins over a quoted one."""
+    if part == "on":
+        unquoted = [(k, v) for k, v in node.value if doc.key_value(k) is True]
+        if unquoted:
+            return unquoted[-1]
+    hits = [(k, v) for k, v in node.value if same_recipe(doc.key_value(k), part)]
+    return hits[-1] if hits else None
 
 
 def _chain_from(doc: _Doc, node: yaml.Node, part: PathPart, where: RecipePath) -> yaml.Node:
