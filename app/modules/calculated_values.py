@@ -3,32 +3,39 @@
 
 The problem: a recipe works out a value over many rows (a mean, a share, a count of a whole country) and the user removes rows at a place after that step. The rows go, the value still counts them,
 and the figure looks right. Reading the formulas can say too much or too little. So the app measures: the same removal is done at the START of the lineage (the lines are taken out of the source
-tables as read, the recipe is run again, `audit_run.reference_plot`) and the table of the figure is compared with the table the audit steps give. The same recipe on the same data is
-deterministic, so a difference comes from the place of the removal and from nothing else, once the cases below are told as "cannot tell".
+tables as read, the recipe is run again, `audit_run.reference_plot`) and the table of the figure is compared with the table the audit steps give.
+
+The two ways are the same removal only when they take the same lines. A recipe may write a column again, choose rows or add rows before the place, so this is CHECKED and not assumed: at each
+place a row step is written at, the two tables hold the same rows, each as often, on the columns that are not worked out over rows. Otherwise the app cannot tell.
 
 WHICH LINES ARE TAKEN OUT AT THE START (`source_removal`), for each row step:
 - a condition on the id column, or on a column of the metadata (one line per entity): a removal of ENTITIES. Their lines are taken out of every source table the place is built from;
 - a condition on a column read from the file of one table, that no step before the place writes, and whose table is the base of every join on the way: the same condition on that table as read;
 - any other condition, when every entity that lost a line at the place lost all of them: a removal of entities;
-- otherwise it cannot be told. A column drop takes no line, so there is nothing to measure for it (a value worked out from the dropped column is not looked at).
+- otherwise it cannot be told. A column drop takes no line, so there is nothing to measure for it: the figure says that values worked out from the dropped column were not checked.
 The filters are the first steps of tier 1, so they run after the completion of the ids: an entity that is taken out gets no added line.
 
 "CANNOT TELL" as well when a step keeps only some rows (head, sample, a unique that the removal can change): the other way of the removal would choose other rows, which is not a value that
 did not follow. Nothing is said when no step on the way can work a value out over rows.
 
-A NEUTRAL SENTENCE, one for a figure (`sentence`); it blocks nothing and asks nothing, and it names no entity.
+DECIMAL NUMBERS are equal when they differ by no more than a different order of adding makes (`_TIGHT`); whole numbers are compared exactly. Values that are not equal and are within the last
+digits of the largest value of their column (a difference of two large numbers that cancel) cannot be told.
+
+A NEUTRAL SENTENCE, one for a figure and a fact (`sentence`, `dropped_line`); it blocks nothing and asks nothing, and it names no entity.
 
 Pure: no Shiny, no file. The tables are handed in by the caller.
 
 # @deps
-# provides: class:Verdict, class:SourceRemoval, function:source_removal, function:compare_figure, function:figure_columns, function:calculated_columns, function:worked_out_after, function:can_calculate, function:blocking_step, function:sentence
-# consumes: app/modules/audit_readers.py (row_by_row, computes_over_rows, AGGREGATING_ACTIONS, KEEPS_SOME_ROWS_ACTIONS), libs/utils/src/utils/recipe_graph.py (RecipeGraph), libs/utils/src/utils/action_names.py, libs/utils/src/utils/entity_words.py (EntityWords), libs/utils/src/utils/t3_translator.py (translate_t3_node)
+# provides: class:Verdict, class:SourceRemoval, function:source_removal, function:compare_figure, function:figure_columns, function:calculated_columns, function:worked_out_after, function:can_calculate, function:blocking_step, function:same_rows, function:apply_conditions, function:removed_elsewhere, function:dropped_line, function:sentence
+# consumes: app/modules/audit_readers.py (row_by_row, computes_over_rows, AGGREGATING_ACTIONS, KEEPS_SOME_ROWS_ACTIONS), libs/utils/src/utils/recipe_graph.py (RecipeGraph), libs/utils/src/utils/action_names.py, libs/utils/src/utils/t3_translator.py (translate_t3_node)
 # consumed_by: app/modules/calculated_run.py, app/handlers/export_handlers.py, app/tests/test_calculated_values.py
 # doc: .claude/design/spaces/HOME.md section 12
 # @end_deps
 """
 from __future__ import annotations
 
+import ast
+import math
 import re
 from collections import Counter
 from dataclasses import dataclass, field
@@ -36,9 +43,8 @@ from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Seque
 
 import polars as pl
 
-from app.modules.audit_readers import AGGREGATING_ACTIONS, KEEPS_SOME_ROWS_ACTIONS, computes_over_rows, row_by_row
+from app.modules.audit_readers import AGGREGATING_ACTIONS, KEEPS_SOME_ROWS_ACTIONS, computes_over_rows, row_by_row, text_over_rows
 from utils import action_names as A
-from utils.entity_words import EntityWords
 from utils.recipe_graph import RecipeGraph
 from utils.t3_translator import UntranslatableNode, translate_t3_node
 
@@ -53,6 +59,15 @@ KEEPS_SOME = "a step of the recipe keeps only some of the rows"
 NOT_SAME_ROWS = "doing the removal at the start does not give the same rows"
 NOT_RUN = "the recipe could not be run with the removal at the start"
 TOO_LONG = "it took too long to measure"
+LAST_DIGITS = "the values differ only in their last digits"
+STILL_ELSEWHERE = "an entity removed at one table is still in another table the figure is built from"
+
+DROPPED_LINE = "The app did not check values worked out from the columns your audit steps remove."      # PROVISIONAL words
+
+# Decimal numbers, relative to the larger of the two. PROVISIONAL. Adding n numbers in another order moves a result by about n times 1.1e-16 of it: 1e-12 covers some 10 000 numbers in the
+# worst case and far more in practice; a Float32 column holds about 7 figures.
+_TIGHT = {pl.Float64: 1e-12, pl.Float32: 1e-5}
+_JOINS_COLUMNS = frozenset({A.COALESCE, A.ALL_HORIZONTAL, A.ANY_HORIZONTAL, A.MAX_HORIZONTAL, A.MEAN_HORIZONTAL, A.MIN_HORIZONTAL, A.SUM_HORIZONTAL, A.PIVOT})
 
 _SOURCES = ("data_schemas", "additional_datasets_schemas", "metadata_schema")
 METADATA = "metadata_schema"
@@ -78,6 +93,8 @@ class SourceRemoval:
     why: str = ""
     entities: bool = False
     columns: Set[str] = field(default_factory=set)
+    lines: Set[str] = field(default_factory=set)                                # the columns of the conditions that take lines, not whole entities
+    named: List[Tuple[str, List[dict]]] = field(default_factory=list)           # (id column, conditions) of the steps that name entities by their id
 
 
 def _schemas(raw: Mapping[str, Any]) -> Dict[str, Mapping[str, Any]]:
@@ -131,7 +148,7 @@ def _writes(step: Mapping[str, Any]) -> Set[str]:
     action = step.get("action")
     if action == A.RENAME and isinstance(step.get("mapping"), Mapping):
         out.update(step["mapping"].values())
-    if action in (A.CAST, A.FILL_NULL, A.FILL_NAN, A.INTERPOLATE, A.ROUND, A.STR_STRIP_CHARS, A.STR_REPLACE_ALL, A.EXPLODE, A.UNNEST, A.SHIFT):
+    if action in (A.RANK, A.CUM_SUM, A.CUM_COUNT, A.STR_EXTRACT, A.STR_SPLIT, A.STR_SPLITN, A.CAST, A.FILL_NULL, A.FILL_NAN, A.INTERPOLATE, A.ROUND, A.STR_STRIP_CHARS, A.STR_REPLACE_ALL, A.EXPLODE, A.UNNEST, A.SHIFT):
         for key in ("columns", "column", "subset"):
             value = step.get(key)
             out.update([value] if isinstance(value, str) else value or [])
@@ -174,12 +191,14 @@ def _origin(raw: Mapping[str, Any], graph: RecipeGraph, place: str, column: str)
     return table
 
 
-def _lost_ids(before: Any, after: Any, column: str) -> Tuple[Set[str], Set[str]]:
-    """(the ids of `before` with no line left in `after`, the ids that stay with fewer lines)."""
+def _lost_ids(before: Any, after: Any, column: str) -> Optional[Tuple[Set[str], Set[str]]]:
+    """(the ids of `before` with no line left in `after`, the ids that stay with fewer lines), or None when a line with an EMPTY id was removed: it belongs to no entity and cannot be traced."""
     def counts(table: Any) -> Counter:
-        frame = table.lazy().select(pl.col(column).cast(pl.String).alias("i")).drop_nulls().group_by("i").len().collect()
+        frame = table.lazy().select(pl.col(column).cast(pl.String).alias("i")).group_by("i").len().collect()
         return Counter(dict(zip(frame["i"].to_list(), frame["len"].to_list())))
     first, last = counts(before), counts(after)
+    if first[None] != last[None]:
+        return None
     return {i for i in first if i not in last}, {i for i, n in first.items() if i in last and last[i] < n}
 
 
@@ -216,6 +235,7 @@ def source_removal(raw: Mapping[str, Any], graph: RecipeGraph, removals: Sequenc
         ids_here = {t: _id_column(schemas[t]) for t in tables}
         holders = _holders(raw, graph, place, column)
         if column in ids_here.values():
+            out.named.append((column, conditions))
             for table, id_column in ids_here.items():
                 if id_column:
                     add(table, [{**c, **({"column": id_column} if "column" in c else {}), **({"subset": [id_column]} if "subset" in c else {})} for c in conditions])
@@ -227,13 +247,14 @@ def source_removal(raw: Mapping[str, Any], graph: RecipeGraph, removals: Sequenc
             if id_column is None:
                 return SourceRemoval(why=NO_ORIGIN)
             before = table_at(f"T1:{METADATA}")[0].lazy()
-            gone, _ = _lost_ids(before, _apply(before, conditions), id_column)
-            if not entities_of(gone, place):
+            lost = _lost_ids(before, apply_conditions(before, conditions), id_column)
+            if lost is None or not entities_of(lost[0], place):
                 return SourceRemoval(why=NO_ORIGIN)
             continue
         table = _origin(raw, graph, place, column)
         if table is not None:
             add(table, [dict(c) for c in conditions])
+            out.lines.add(column)
             continue
         # a value the recipe works out: only when the entities that lost a line lost all of them
         before, after = table_at(place)
@@ -241,13 +262,30 @@ def source_removal(raw: Mapping[str, Any], graph: RecipeGraph, removals: Sequenc
         id_column = next((c for c in ids_here.values() if c and c in names), None)
         if id_column is None:
             return SourceRemoval(why=NO_ORIGIN)
-        gone, fewer = _lost_ids(before, after, id_column)
-        if fewer or not entities_of(gone, place):
+        lost = _lost_ids(before, after, id_column)
+        if lost is None or lost[1] or not entities_of(lost[0], place):
             return SourceRemoval(why=NO_ORIGIN)
     return out
 
 
-def _apply(lazy: Any, conditions: Sequence[dict]) -> Any:
+def removed_elsewhere(raw: Mapping[str, Any], graph: RecipeGraph, removal: SourceRemoval, node: str) -> Optional[Dict[str, List[dict]]]:
+    """For the steps that name entities by their id: `removal.prepend` with those entities taken out of EVERY table the figure `node` is built from, also the tables the place of the step is
+    not built from. None when that takes out nothing more. A count over such a table still holds an entity the user removed, and the figure may show it no longer."""
+    schemas = _schemas(raw)
+    prepend = {table: list(steps) for table, steps in removal.prepend.items()}
+    more = False
+    for table in _source_tables(raw, graph, node):
+        id_column = _id_column(schemas[table])
+        for column, conditions in removal.named if id_column else ():
+            for condition in conditions:
+                step = {**condition, **({"column": id_column} if "column" in condition else {}), **({"subset": [id_column]} if "subset" in condition else {})}
+                if step not in prepend.get(table, []):
+                    prepend.setdefault(table, []).append(step)
+                    more = True
+    return prepend if more else None
+
+
+def apply_conditions(lazy: Any, conditions: Sequence[dict]) -> Any:
     """The translated conditions on a table, with the engine's own actions (registered on import)."""
     from transformer.data_wrangler import DataWrangler
     return DataWrangler().run(lazy, [dict(c) for c in conditions])
@@ -255,15 +293,15 @@ def _apply(lazy: Any, conditions: Sequence[dict]) -> Any:
 
 def blocking_step(graph: RecipeGraph, places: Iterable[str], removal: SourceRemoval, id_columns: Sequence[str]) -> str:
     """Why the two ways of the removal may choose other rows (KEEPS_SOME), else "": a sample, a choice by position, or a unique whose groups the removal can cut, on the way to a place a
-    row step is written at. A step AFTER the written places gets the same rows in both ways and does not matter."""
-    inside = set(removal.columns) if not removal.entities else set(id_columns)
+    row step is written at. A unique keeps whole groups only when its subset holds every column lines are removed by AND, when entities are removed, the id. A step AFTER the written places
+    gets the same rows in both ways and does not matter."""
     before = list(dict.fromkeys(n for place in places for n in _path_nodes(graph, place)))
     for step in _steps(graph, before):
         action = step.get("action")
         if action == A.UNIQUE:
             subset = step.get("subset")
             subset = {subset} if isinstance(subset, str) else set(subset or [])
-            if subset & inside and (removal.entities or removal.columns <= subset):
+            if subset and removal.lines <= subset and (not removal.entities or subset & set(id_columns)):
                 continue
             return KEEPS_SOME
         if action in KEEPS_SOME_ROWS_ACTIONS:
@@ -284,81 +322,188 @@ def worked_out_after(graph: RecipeGraph, plot_node: str, places: Iterable[str]) 
     return any(s.get("action") in AGGREGATING_ACTIONS or computes_over_rows(s) for s in _steps(graph, after))
 
 
-def calculated_columns(graph: RecipeGraph, plot_node: str) -> Set[str]:
-    """The columns the recipe works out over rows on the way to the figure, and those a later formula makes from them."""
+def calculated_columns(graph: RecipeGraph, node: str) -> Set[str]:
+    """The columns the recipe works out over rows on the way to a figure or a place (its own steps too), and those a later formula makes from them. Formula by formula: a column written by a
+    formula that reads one row only is not one."""
     out: Set[str] = set()
-    for step in _steps(graph, graph.lineage_back(plot_node)):
+    for step in _steps(graph, _path_nodes(graph, node)):
         action = step.get("action")
-        if action in AGGREGATING_ACTIONS or computes_over_rows(step):
-            out |= _writes(step)
-        elif action == A.RENAME:
+        if action == A.RENAME:
             out |= {new for old, new in (step.get("mapping") or {}).items() if old in out}
-        elif action == A.WITH_COLUMNS:
-            out |= {name for name, text in (step.get("named_exprs") or {}).items() if any(re.search(rf"col\(\s*['\"]{re.escape(c)}['\"]", str(text)) for c in out)}
+        elif action == A.WITH_COLUMNS and isinstance(step.get("named_exprs"), Mapping):
+            for name, text in step["named_exprs"].items():
+                if text_over_rows(str(text)) or any(re.search(rf"col\(\s*['\"]{re.escape(c)}['\"]", str(text)) for c in out):
+                    out.add(name)
+        elif action in AGGREGATING_ACTIONS or computes_over_rows(step):
+            out |= _writes(step)
     return out
 
 
+def _named_in(text: str, column: str) -> bool:
+    return re.search(rf"(?<!\w){re.escape(column)}(?!\w)", text) is not None
+
+
+def _unreadable(plot_entry: Mapping[str, Any], names: Sequence[str]) -> bool:
+    """True when an aesthetic or a facet of the entry is neither a column nor an expression that can be read."""
+    texts: List[str] = []
+
+    def walk(value: Any, key: str) -> None:
+        if isinstance(value, Mapping):
+            for k, item in value.items():
+                walk(item, "mapping" if key == "mapping" else str(k))
+        elif isinstance(value, (list, tuple)):
+            for item in value:
+                walk(item, key)
+        elif isinstance(value, str) and (key == "mapping" or key.startswith("facet")):
+            texts.append(value)
+
+    walk(plot_entry, "")
+    for text in texts:
+        for part in text.split("~"):
+            part = part.strip()
+            if part in names or part in ("", "."):
+                continue
+            try:
+                ast.parse(part, mode="eval")
+            except (SyntaxError, ValueError, RecursionError):
+                return True
+    return False
+
+
 def figure_columns(plot_entry: Any, names: Sequence[str]) -> List[str]:
-    """The columns of the figure's table that the plot entry names (aesthetics, facets, filters, params), in the order of the table. All of them when it names none."""
-    named = set(_strings(plot_entry if isinstance(plot_entry, Mapping) else {}))
-    words = {w for text in named for w in re.split(r"[~+\s,()]+", text)} | named
-    return [n for n in names if n in words] or list(names)
+    """The columns of the figure's table that the plot entry names (in an aesthetic, a facet, a filter or a parameter, also inside an expression), in the order of the table. All of them when it
+    names none or holds an expression that cannot be read."""
+    entry = plot_entry if isinstance(plot_entry, Mapping) else {}
+    texts = list(_strings(entry))
+    found = [n for n in names if any(_named_in(t, n) for t in texts)]
+    return list(names) if not found or _unreadable(entry, names) else found
 
 
-def _rows(table: Any, columns: Sequence[str]) -> Any:
-    """The rows of the columns, counted: texts for every type that can be one, decimals rounded to 9 figures (the order of a sum changes the last bits)."""
-    schema = table.collect_schema()
-    wanted = []
+def dropped_line(graph: RecipeGraph, drops: Sequence[Tuple[dict, str]], plot_node: str) -> Optional[str]:
+    """The line of a figure when the recipe works something out, before the place a column drop is written at, from the column it removes: the app does not check such values."""
+    path = set(graph.lineage_back(plot_node))
+    for node, place in drops:
+        column = (node.get("params") or {}).get("column")
+        if not column or place not in path:
+            continue
+        for step in _steps(graph, _path_nodes(graph, place)):
+            action = step.get("action")
+            quoted = re.compile(rf"['\"]{re.escape(column)}['\"]")
+            formulas = {**(step.get("named_exprs") or {}), **(step.get("named_aggs") or {})} if isinstance(step.get("named_exprs") or step.get("named_aggs"), Mapping) else {}
+            if any(name != column and quoted.search(str(text)) for name, text in formulas.items()):
+                return DROPPED_LINE
+            if (action in AGGREGATING_ACTIONS or action in _JOINS_COLUMNS) and any(_named_in(t, column) for t in _strings(step)):
+                return DROPPED_LINE
+    return None
+
+
+def _groups(values: Any, relative: float, floor: float) -> Dict[float, int]:
+    """{value: group} for the sorted different values of a decimal column: neighbours within `relative` of the larger one, or within `floor`, share a group."""
+    out: Dict[float, int] = {}
+    group, last = 0, None
+    for value in values:
+        if last is not None:
+            finite = math.isfinite(value) and math.isfinite(last)
+            if not (finite and value - last <= max(relative * max(abs(value), abs(last)), floor)):
+                group += 1
+        out[value] = group
+        last = value
+    return out
+
+
+def _rows(audited: Any, reference: Any, columns: Sequence[str], loose: bool) -> Tuple[Any, Any]:
+    """The rows of the columns of both tables, counted. A decimal number is replaced by its group over the values of both (`_groups`; `loose` joins also what is within the last digits of the
+    largest value of the column, and leaves out nested columns that hold decimals); texts for every other type that can be one."""
+    first, second = audited.select(list(columns)).collect(), reference.select(list(columns)).collect()
+    kept: List[str] = []
+    wanted_a, wanted_r = [], []
     for c in columns:
-        dtype = schema[c]
+        dtype = first[c].dtype
         if dtype.is_float():
-            wanted.append(pl.col(c).round_sig_figs(9).cast(pl.String).alias(c))
-        elif dtype.is_nested():
-            wanted.append(pl.col(c))
+            values = pl.concat([first[c].cast(pl.Float64), second[c].cast(pl.Float64)]).drop_nulls().drop_nans().unique().sort().to_list()
+            relative = _TIGHT.get(dtype, 1e-12)
+            largest = max((abs(v) for v in values if math.isfinite(v)), default=0.0)
+            group = _groups(values, relative, relative * max(1.0, largest) if loose else 0.0)
+            expr = pl.col(c).cast(pl.Float64).fill_nan(None).replace_strict(list(group), list(group.values()), default=None, return_dtype=pl.Int64).alias(c)
+            nan = pl.col(c).is_nan().alias(f"_nan_{c}")
+            wanted_a.extend([expr, nan])
+            wanted_r.extend([expr, nan])
+            kept.extend([c, f"_nan_{c}"])
+            continue
+        if dtype.is_nested():
+            if loose and "Float" in str(dtype):
+                continue
+            expr = pl.col(c)
         else:
-            wanted.append(pl.col(c).cast(pl.String).alias(c))
-    return table.select(wanted).group_by(list(columns)).len("_n").collect()
+            expr = pl.col(c).cast(pl.String).alias(c)
+        wanted_a.append(expr)
+        wanted_r.append(expr)
+        kept.append(c)
+    a, r = first.select(wanted_a), second.select(wanted_r)
+    return a.group_by(kept).len("_n"), r.group_by(kept).len("_n")
 
 
-def _more(first: Any, second: Any, columns: Sequence[str]) -> bool:
+def _more(first: Any, second: Any) -> bool:
     """True when `first` holds a row more often than `second`."""
-    joined = first.join(second, on=list(columns), how="left", nulls_equal=True, suffix="_b")
+    columns = [c for c in first.columns if c != "_n"]
+    joined = first.join(second, on=columns, how="left", nulls_equal=True, suffix="_b")
     return bool(joined.filter(pl.col("_n_b").is_null() | (pl.col("_n_b") < pl.col("_n"))).height)
 
 
+def _equal(audited: Any, reference: Any, columns: Sequence[str], loose: bool = False) -> bool:
+    if not columns:
+        return audited.select(pl.len()).collect().item() == reference.select(pl.len()).collect().item()
+    a, r = _rows(audited, reference, columns, loose)
+    return not _more(a, r) and not _more(r, a)
+
+
+def same_rows(audited: Any, reference: Any, calculated: Set[str]) -> str:
+    """"" when the two tables of a place hold the same rows, each as often, on the columns of the audited one that are not worked out over rows; else why it cannot be told."""
+    audited, reference = audited.lazy(), reference.lazy()
+    held = reference.collect_schema().names()
+    columns = [c for c in audited.collect_schema().names() if c not in calculated]
+    if any(c not in held for c in columns):
+        return NOT_SAME_ROWS
+    if _equal(audited, reference, columns):
+        return ""
+    return LAST_DIGITS if _equal(audited, reference, columns, loose=True) else NOT_SAME_ROWS
+
+
 def compare_figure(audited: Any, reference: Any, columns: Sequence[str], calculated: Set[str] = frozenset()) -> Verdict:
-    """The verdict on one figure: the rows of `columns` of the audited table against those of the reference, the order of the rows left out. A row the audited table holds and the reference does not
-    (or holds less often) is a value or a row that still counts what was removed; rows only the reference holds are not told as that."""
+    """The verdict on one figure: the rows of `columns` of the audited table against those of the reference, the order of the rows left out. It did not follow only when the audited table holds a
+    row the reference does not (or holds less often) AND a calculated column differs; every other difference cannot be told."""
     audited, reference = audited.lazy(), reference.lazy()
     held_a, held_r = audited.collect_schema().names(), reference.collect_schema().names()
     shared = [c for c in columns if c in held_a and c in held_r]
     if not shared:
         return Verdict(CANNOT_TELL, why=NOT_SAME_ROWS)
     try:
-        a, r = _rows(audited, shared), _rows(reference, shared)
-        extra = _more(a, r, shared)
-        if not extra:
-            return Verdict(CANNOT_TELL, why=NOT_SAME_ROWS) if _more(r, a, shared) else Verdict(FOLLOWED)
-        differ = [c for c in shared if c in calculated and _column(a, c) != _column(r, c)]
+        if _equal(audited, reference, shared):
+            return Verdict(FOLLOWED)
+        if _equal(audited, reference, shared, loose=True):
+            return Verdict(CANNOT_TELL, why=LAST_DIGITS)
+        a, r = _rows(audited, reference, shared, loose=False)
+        differ = [c for c in shared if c in calculated and _column(a, c) != _column(r, c)] if _more(a, r) else []
     except pl.exceptions.PolarsError:
         return Verdict(CANNOT_TELL, why=NOT_RUN)
-    return Verdict(NOT_FOLLOWED, columns=tuple(differ))
+    return Verdict(NOT_FOLLOWED, columns=tuple(differ)) if differ else Verdict(CANNOT_TELL, why=NOT_SAME_ROWS)
 
 
 def _column(rows: Any, column: str) -> Counter:
     out: Counter = Counter()
-    for value, number in zip(rows[column].to_list(), rows["_n"].to_list()):
-        out[str(value)] += number
+    nan = f"_nan_{column}"
+    marks = rows[nan].to_list() if nan in rows.columns else [None] * rows.height
+    for value, mark, number in zip(rows[column].to_list(), marks, rows["_n"].to_list()):
+        out[(str(value), mark)] += number
     return out
 
 
-def sentence(verdict: Verdict, entity: EntityWords) -> Optional[str]:
+def sentence(verdict: Verdict) -> Optional[str]:
     """The ONE line of a figure about the values the recipe works out (every surface says this one; words PROVISIONAL), or None."""
     if verdict.state == NOT_FOLLOWED:
-        which = f" ({', '.join(verdict.columns)})" if verdict.columns else ""
-        return f"Calculated values in this figure did not follow your audit steps{which}: they still count what was removed."
+        return f"Calculated values in this figure did not follow your audit steps ({', '.join(verdict.columns)}): they still count what was removed."
     if verdict.state == CANNOT_TELL:
         return f"The app cannot tell whether calculated values in this figure followed your audit steps: {verdict.why}."
     if verdict.state == FOLLOWED and verdict.after:
-        return f"The recipe works out values after your audit steps: a count or a share is of the {entity.plural} that are left."
+        return "The values the recipe works out after your audit steps are worked out from what is left."
     return None

@@ -9,12 +9,16 @@ A step AT `c_t2` runs after the count: B still says 3 after one of its entities 
 """
 import io
 import zipfile
+from types import SimpleNamespace
 
 import pytest
 
+from app.modules.orchestrator import DataOrchestrator
+from app.modules.session_manager import make_audit_step
 from app.tests.audit_export_harness import FLAGS, audit_kwargs
 from app.tests.plot_table_world import Tier3World
 from app.tests.test_export_audited_tables import step
+from app.tests.test_calculated_cases import OVER_COUNTRY, case, write_case
 from app.tests.test_export_download_path import _download_function, _run
 from utils.table_keys import clear_data_analysis_recipe_cache
 
@@ -74,3 +78,34 @@ def test_a_measure_that_failed_altogether_is_told_as_cannot_tell(tmp_path, monke
     monkeypatch.setattr(calculated_run, "measure", lambda *a, **k: None)
     notes, _ = said(bundle(tmp_path, monkeypatch, [step("T2:c_t2", op="ne", value=4)]))
     assert "cannot tell whether calculated values in this figure followed your audit steps: the recipe could not be run" in notes["p_steps"]
+
+
+def case_bundle(root, monkeypatch, spec, node):
+    """The export of a case of `test_calculated_cases` with the audit step `node`."""
+    write_case(root, spec)
+    world = SimpleNamespace(root=root, data_analysis_recipes_dir=root, orch=DataOrchestrator(root))
+    view = world.orch.compute_data_analysis_recipe_keys("r")
+    [data] = _run(_download_function(world, view, [], monkeypatch, flags=FLAGS, recipe_id="r", **audit_kwargs(world, [node])))
+    archive = zipfile.ZipFile(io.BytesIO(data))
+    assert "EXPORT_NOT_CREATED.txt" not in archive.namelist(), archive.namelist()
+    return {n.split("/", 1)[-1]: archive.read(n) for n in archive.namelist()}
+
+
+def test_an_entity_removed_at_one_table_and_counted_by_another_is_said_in_the_export(tmp_path, monkeypatch):
+    """Nothing else in the bundle says it: the removal note is about rows that are left, and the figure holds no row of the entity."""
+    spec = case([], {"p": ("J", {"x": "gene", "y": "n"}, None)}, meta_steps=[OVER_COUNTRY])
+    node = make_audit_step("filter_row", {"column": "sample_id", "op": "ne", "value": "Ola", "na": "remove"}, reason="r", place="T1:hits", started_from="x")
+    notes, report = said(case_bundle(tmp_path, monkeypatch, spec, node))
+    line = "Calculated values in this figure did not follow your audit steps (n): they still count what was removed."
+    assert line in notes["p"] and report.count(line) == 1
+
+
+DROPPED = "The app did not check values worked out from the columns your audit steps remove."
+
+
+@pytest.mark.parametrize("join_steps, told", [([{"action": "polars_with_columns", "named_exprs": {"m": "pl.col('x').mean()"}}], True), ([], False)])
+def test_a_dropped_column_the_recipe_worked_something_out_from_is_told_in_the_export(tmp_path, monkeypatch, join_steps, told):
+    spec = case([], {"p": ("J", {"x": "gene", "y": "sample_id"}, None)}, join_steps=join_steps)
+    node = make_audit_step("drop_column", {"column": "x"}, reason="r", place="T1:J", started_from="x")
+    notes, report = said(case_bundle(tmp_path, monkeypatch, spec, node))
+    assert (DROPPED in notes["p"]) is told and report.count(DROPPED) == int(told)

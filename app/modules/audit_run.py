@@ -30,7 +30,7 @@ engine refuses what it cannot apply).
 Consumed by: app/tests/test_audit_run_places.py. If deleted: nothing runs a copy yet; the slices that put the audit on the screen need it.
 
 # @deps
-# provides: function:run_audit, function:reference_plot, function:row_count, function:same_table, function:compare_tables, function:compare_shapes, function:changed_besides, class:AuditRun, class:PlaceRun, class:PlotRun, class:AuditRunError
+# provides: function:run_audit, function:reference_table, function:row_count, function:same_table, function:compare_tables, function:compare_shapes, function:changed_besides, class:AuditRun, class:PlaceRun, class:PlotRun, class:AuditRunError
 # consumes: libs/utils/src/utils/build_failure.py (short_engine_text: the sentence of an audit step that cannot be applied has no plan of the engine; with_tip: its way out, once; without_counts: no count of one piece), app/shared/plan_composer.py (compose_plan_book: the engine's plan of the original, handed to the check of every copy), app/modules/orchestrator.py (materialize_tier1, materialize_tier2, materialize_tier3 with a handed recipe), libs/utils/src/utils/table_keys.py (loaded_from_resolved, load_data_analysis_recipe), libs/utils/src/utils/audit_copy.py, libs/utils/src/utils/recipe_graph.py, libs/transformer/src/transformer/anchor.py (read_anchor_if_key), app/shared/build.py (TIER1_KEY_META, TIER2_KEY_META, tier1_path_for, tier2_path_for: the naming and the key of a stored table, BP-S8b)
 # consumed_by: app/tests/test_audit_run_places.py, app/tests/test_audit_shared_folder.py, app/modules/steps_effect.py, app/modules/calculated_run.py
 # doc: .claude/knowledge/architecture_decisions.md#adr-101, .claude/knowledge/architecture_decisions.md#adr-105, .claude/design/home_audit_steps.md (section 7.1)
@@ -695,13 +695,15 @@ def steps_judged_through(audit_recipe: dict, graph: RecipeGraph, place: Optional
     return [s.step_id for s in all_audit_steps(audit_recipe) if s.place == place or (graph.has_node(s.place) and place in graph.lineage_back(s.place))]
 
 
-def reference_plot(run: AuditRun, loaded: LoadedDataAnalysisRecipe, out_dir: Path, plot_id: str) -> pl.LazyFrame:
-    """The table the plot `plot_id` reads in `loaded`, the original of the run `run` with the removal done at the start (`table_keys.loaded_for_source_removal`), built into `out_dir`; a table
-    whose key equals the original's is read from the original's stored table. LAZY. The engine's own error when it cannot be built."""
+def reference_table(run: AuditRun, loaded: LoadedDataAnalysisRecipe, out_dir: Path, node: str) -> pl.LazyFrame:
+    """The table of the graph node `node` (a place, or a plot: the table it reads) in `loaded`, the original of the run `run` with the removal done at the start
+    (`table_keys.loaded_for_source_removal`), built into `out_dir`; a table whose key equals the original's is read from the original's stored table. LAZY. The engine's own error when it
+    cannot be built."""
     context = run.context
     Path(out_dir).mkdir(parents=True, exist_ok=True)
     other = _Run(context.orch, context.recipe_id, loaded.raw, context.original_dir, Path(out_dir), context.original, context.plans, loaded=loaded)
-    node = other.graph.plot_from(plot_id)
+    if node.startswith("P:"):
+        node = other.graph.plot_from(node[2:])
     other.copy_table(other.graph.node(node).table, loaded, other.keys_audit, other.audit_dir, [])
     return other.place_frame(node, loaded, other.keys_audit, other.audit_dir)
 

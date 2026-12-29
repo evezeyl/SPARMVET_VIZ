@@ -8,12 +8,9 @@ import polars as pl
 import pytest
 
 from app.modules import calculated_values as CV
-from utils.entity_words import entity_words
 from utils.recipe_graph import build_graph
 from utils.table_keys import loaded_for_source_removal
 
-PEOPLE = entity_words({}).short()
-PERSONS = entity_words({"entity": {"noun": "person", "plural": "persons"}}).short()
 
 
 def schema(*columns, ident="sample_id", steps=(), places=None):
@@ -66,7 +63,39 @@ def test_a_row_that_only_the_audited_table_holds_still_counts_what_was_removed()
 
 
 def test_the_same_row_twice_is_not_the_same_as_once():
-    assert CV.compare_figure(frame(gene=["a", "a"]), frame(gene=["a"]), ["gene"]).state == CV.NOT_FOLLOWED
+    assert CV.compare_figure(frame(gene=["a", "a"]), frame(gene=["a"]), ["gene"]).state != CV.FOLLOWED
+
+
+def test_a_difference_with_no_calculated_column_is_not_told_as_a_value_that_did_not_follow():
+    verdict = CV.compare_figure(frame(gene=["a", "b"]), frame(gene=["a"]), ["gene"])
+    assert verdict == CV.Verdict(CV.CANNOT_TELL, why=CV.NOT_SAME_ROWS)
+
+
+def test_decimals_are_equal_within_what_another_order_of_adding_makes_and_whole_numbers_exactly():
+    def of(a, b):
+        return CV.compare_figure(frame(n=a), frame(n=b), ["n"], {"n"}).state
+    assert of([1000000003.0], [1000000000.0]) == CV.NOT_FOLLOWED
+    assert of([1e9 * (1 + 1e-14)], [1e9]) == CV.FOLLOWED
+    assert of([10**17 + 1], [10**17]) == CV.NOT_FOLLOWED
+    assert of([float("nan"), None], [None, float("nan")]) == CV.FOLLOWED
+    assert of([float("nan")], [None]) == CV.NOT_FOLLOWED
+    assert of([float("inf")], [1.0]) == CV.NOT_FOLLOWED
+    assert CV.compare_figure(frame(n=pl.Series([0.1], dtype=pl.Float32) * 3), frame(n=pl.Series([0.3], dtype=pl.Float32)), ["n"], {"n"}).state == CV.FOLLOWED
+
+
+def test_values_that_differ_only_in_the_last_digits_of_the_column_cannot_be_told():
+    """A difference of two large numbers that cancel: nothing says whether it is the order of adding."""
+    verdict = CV.compare_figure(frame(n=[1e-17, 1000.0]), frame(n=[0.0, 1000.0]), ["n"], {"n"})
+    assert verdict == CV.Verdict(CV.CANNOT_TELL, why=CV.LAST_DIGITS)
+    assert CV.same_rows(frame(n=[1e-17]), frame(n=[0.0]), set()) == CV.LAST_DIGITS
+
+
+def test_the_tables_of_a_place_are_compared_without_the_calculated_columns():
+    assert CV.same_rows(frame(gene=["a"], m=[3]), frame(gene=["a"], m=[2]), {"m"}) == ""
+    assert CV.same_rows(frame(gene=["a"], m=[3]), frame(gene=["a"], m=[2]), set()) == CV.NOT_SAME_ROWS
+    assert CV.same_rows(frame(gene=["a", "a"]), frame(gene=["a"]), set()) == CV.NOT_SAME_ROWS
+    assert CV.same_rows(frame(gene=["a"]), frame(other=["a"]), set()) == CV.NOT_SAME_ROWS
+    assert CV.same_rows(frame(m=[1, 2]), frame(m=[1]), {"m"}) == CV.NOT_SAME_ROWS
 
 
 def test_rows_that_only_the_reference_holds_are_never_told_as_a_value_that_did_not_follow():
@@ -92,6 +121,14 @@ def test_the_columns_of_a_figure_are_those_its_entry_names():
     entry = {"ui_label": "gene note", "mapping": {"x": "gene", "y": "n"}, "facet_by": "country", "figure_caption": "note"}
     assert CV.figure_columns(entry, ["country", "gene", "note", "n"]) == ["country", "gene", "n"]
     assert CV.figure_columns({}, ["a", "b"]) == ["a", "b"]
+
+
+def test_a_column_inside_an_expression_of_the_figure_is_compared_and_an_unreadable_one_compares_all():
+    names = ["x", "m", "xm", "other"]
+    assert CV.figure_columns({"mapping": {"y": "x/m"}}, names) == ["x", "m"]
+    assert CV.figure_columns({"layers": [{"name": "p", "params": {"mapping": {"label": "round(m-1)"}}}]}, names) == ["m"]
+    assert CV.figure_columns({"mapping": {"x": "x"}, "facet_by": "~ other"}, names) == ["x", "other"]
+    assert CV.figure_columns({"mapping": {"x": "x", "y": "m +* )"}}, names) == names
 
 
 # -- which lines are taken out at the start -------------------------------------------------------------------------------------------------------------
@@ -183,9 +220,9 @@ def test_only_steps_that_take_rows_out_can_be_run_before_a_recipe():
 
 
 # -- when the two ways may choose other rows, and when a value can be worked out at all ----------------------------------------------------------------
-def blocked(steps_before=(), steps_after=(), *, by_entity=True, column="gene"):
+def blocked(steps_before=(), steps_after=(), *, by_entity=True, column="gene", also_lines=False):
     raw, graph = recipe(hits_steps=steps_before, count_steps=steps_after)
-    done = CV.SourceRemoval(entities=by_entity, columns={column})
+    done = CV.SourceRemoval(entities=by_entity, columns={column}, lines={column} if also_lines or not by_entity else set())
     return CV.blocking_step(graph, ["T1:J"], done, ["sample_id"])
 
 
@@ -199,6 +236,12 @@ def test_a_unique_the_removal_cannot_cut_does_not_stop_it():
     assert blocked([{"action": "polars_unique", "subset": ["sample_id", "gene"]}]) == ""
     assert blocked([{"action": "polars_unique", "subset": ["gene", "identity"]}], by_entity=False) == ""
     assert blocked([{"action": "polars_unique", "subset": ["sample_id", "identity"]}], by_entity=False) == CV.KEEPS_SOME
+
+
+def test_an_entity_step_and_a_line_step_need_a_unique_that_neither_can_cut():
+    assert blocked([{"action": "polars_unique", "subset": ["sample_id"]}], also_lines=True) == CV.KEEPS_SOME
+    assert blocked([{"action": "polars_unique", "subset": ["sample_id", "gene"]}], also_lines=True) == ""
+    assert blocked([{"action": "polars_unique"}], by_entity=False) == CV.KEEPS_SOME
 
 
 def test_a_step_that_keeps_some_rows_after_the_written_place_does_not_matter():
@@ -225,15 +268,37 @@ def test_the_calculated_columns_are_those_worked_out_over_rows_and_made_from_the
     assert CV.calculated_columns(graph, "P:p") == {"n", "text"}
 
 
-# -- the one sentence ----------------------------------------------------------------------------------------------------------------------------------
+# -- a column drop, and the sentences --------------------------------------------------------------------------------------------------------------------
+def drop(column):
+    return {"node_type": "drop_column", "params": {"column": column}}
+
+
+@pytest.mark.parametrize("computed, said", [
+    ({"action": "polars_with_columns", "named_exprs": {"m": "pl.col('identity').mean()"}}, True),
+    ({"action": "polars_with_columns", "named_exprs": {"twice": "pl.col('identity') * 2"}}, True),
+    ({"action": "polars_group_by", "by": ["identity"], "named_aggs": {"n": "pl.len()"}}, True),
+    ({"action": "polars_with_columns", "named_exprs": {"identity": "pl.col('identity').round(1)"}}, False),
+    ({"action": "polars_drop_nulls", "subset": ["identity"]}, False),
+])
+def test_a_drop_is_told_only_when_the_recipe_works_something_out_from_the_column(computed, said):
+    raw, graph = recipe(hits_steps=[computed])
+    assert CV.dropped_line(graph, [(drop("identity"), "T1:J")], "P:p") == (CV.DROPPED_LINE if said else None)
+    assert CV.dropped_line(graph, [(drop("gene"), "T1:J")], "P:p") is None
+
+
+def test_a_drop_says_nothing_at_a_figure_that_is_not_built_from_its_place_or_for_a_value_worked_out_after():
+    raw, graph = recipe(count_steps=[{"action": "polars_with_columns", "named_exprs": {"low": "pl.col('gene').min()"}}])
+    assert CV.dropped_line(graph, [(drop("gene"), "T2:counts")], "P:p") is None
+    raw, graph = recipe(source="counts")
+    assert CV.dropped_line(graph, [(drop("gene"), "T1:J")], "P:p") is None, "the group count comes after the place"
+
+
 def test_one_sentence_for_each_case_and_none_when_there_is_nothing_to_say():
-    assert CV.sentence(CV.Verdict(CV.NOT_FOLLOWED, columns=("n",)), PEOPLE).startswith("Calculated values in this figure did not follow your audit steps (n):")
-    assert "steps: they still" in CV.sentence(CV.Verdict(CV.NOT_FOLLOWED), PEOPLE)
-    assert CV.sentence(CV.Verdict(CV.CANNOT_TELL, why=CV.KEEPS_SOME), PEOPLE).endswith(f"followed your audit steps: {CV.KEEPS_SOME}.")
-    assert CV.sentence(CV.Verdict(CV.FOLLOWED), PEOPLE) is None
-    assert "entities that are left" in CV.sentence(CV.Verdict(CV.FOLLOWED, after=True), PEOPLE)
-    assert "persons that are left" in CV.sentence(CV.Verdict(CV.FOLLOWED, after=True), PERSONS)
-    assert CV.sentence(CV.Verdict(CV.NOTHING), PEOPLE) is None
+    assert CV.sentence(CV.Verdict(CV.NOT_FOLLOWED, columns=("n",))).startswith("Calculated values in this figure did not follow your audit steps (n):")
+    assert CV.sentence(CV.Verdict(CV.CANNOT_TELL, why=CV.KEEPS_SOME)).endswith(f"followed your audit steps: {CV.KEEPS_SOME}.")
+    assert CV.sentence(CV.Verdict(CV.FOLLOWED)) is None
+    assert CV.sentence(CV.Verdict(CV.FOLLOWED, after=True)) == "The values the recipe works out after your audit steps are worked out from what is left."
+    assert CV.sentence(CV.Verdict(CV.NOTHING)) is None
 
 
 def test_a_column_that_two_tables_of_the_join_hold_is_not_traced_to_one_of_them():

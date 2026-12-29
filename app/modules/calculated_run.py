@@ -1,13 +1,13 @@
 """Measures, for every figure the audit steps in force take rows from, whether the values the recipe works out followed them (D-2045; rules and words: `calculated_values.py`).
 
 Two tables are built in a folder of its own under the trial folder, which is removed again: the figure's table with the audit steps (a run of the audit copy) and the figure's table with the same
-removal done at the start of the lineage (`audit_run.reference_plot`). Nothing is applied, saved or exported. It costs about one more run of the recipe for the tables that change, so a caller
+removal done at the start of the lineage (`audit_run.reference_table`). Nothing is applied, saved or exported. It costs about one more run of the recipe for the tables that change, so a caller
 asks for it after the figure is drawn, keeps the answer, and hands in `stop` to give up between two figures; after `limit` seconds the figures not yet measured say that it took too long (the
-limit is looked at between two figures: a build that is running is not cut).
+limit is looked at before each table is built: a build that is running is not cut).
 
 # @deps
 # provides: function:measure
-# consumes: app/modules/calculated_values.py, app/modules/steps_effect.py (StepsEffect, new_token), app/modules/audit_run.py (reference_plot), app/modules/audit_view.py (PlaceAudit), app/modules/audit_places.py (effective_place), app/modules/removal_facts.py (plot_filtered), app/modules/audit_log_use.py (entity_id_columns)
+# consumes: app/modules/calculated_values.py, app/modules/steps_effect.py (StepsEffect, new_token), app/modules/audit_run.py (reference_table), app/modules/audit_view.py (PlaceAudit), app/modules/audit_places.py (effective_place), app/modules/removal_facts.py (plot_filtered), app/modules/audit_log_use.py (entity_id_columns)
 # consumed_by: app/handlers/export_handlers.py, app/tests/test_calculated_run.py
 # doc: .claude/design/spaces/HOME.md section 12
 # @end_deps
@@ -25,7 +25,7 @@ from typing import Callable, Dict, Iterable, Optional
 from app.modules import calculated_values as CV
 from app.modules.audit_log_use import entity_id_columns
 from app.modules.audit_places import effective_place
-from app.modules.audit_run import compare_shapes, reference_plot
+from app.modules.audit_run import compare_shapes, reference_table
 from app.modules.audit_view import PlaceAudit
 from app.modules.incomplete_removal import ROW_STEP_TYPES
 from app.modules.removal_facts import plot_filtered
@@ -73,33 +73,80 @@ def measure(orchestrator, tables_dir: Path, trial_root: Path, recipe_id: str, st
             calculating = [p for p in reached if CV.can_calculate(graph, f"P:{p}") and any(removed[q] and f"P:{p}" in graph.below(q) for q in places)]
             if not calculating:
                 return {}
-            removal = CV.source_removal(original, graph, written, table_at)
             id_columns = entity_id_columns(original)
-            reference = None if removal.why else loaded_for_source_removal(run.context.original, removal.prepend)
+            checked: Dict[str, str] = {}      # {place a row step is written at: "" when both ways took the same rows, else why not}
+            references: dict = {}             # {the places whose steps are taken out: (removal, the recipe with it done at the start, the folder of its tables)}
+
+            def late() -> bool:
+                return time.monotonic() - start > limit
+
+            def reference_of(here: frozenset):
+                """The removal of the steps written at the places `here` alone: a table, and a figure, is compared with the steps that reach it and no other."""
+                if here not in references:
+                    removal = CV.source_removal(original, graph, [w for w in written if w[1] in here], table_at)
+                    loaded = None if removal.why else loaded_for_source_removal(run.context.original, removal.prepend)
+                    references[here] = (removal, loaded, trial.trial_dir / f"start_{len(references)}")
+                return references[here]
+
+            def check_place(place: str) -> str:
+                if place not in checked:
+                    here = frozenset(q for q in places if q == place or q in graph.lineage_back(place))
+                    removal, loaded, folder = reference_of(here)
+                    if removal.why:
+                        return removal.why
+                    audited = table_at(place)[1]
+                    if late():
+                        return CV.TOO_LONG
+                    other = reference_table(run, loaded, folder, place)
+                    checked[place] = CV.same_rows(audited, other, CV.calculated_columns(graph, place))
+                return checked[place]
+
+            def judge(plot: str) -> CV.Verdict:
+                node = f"P:{plot}"
+                reaching = [q for q in places if node in graph.below(q)]
+                removal, loaded, folder = reference_of(frozenset(reaching))
+                why = removal.why or CV.blocking_step(graph, reaching, removal, id_columns)
+                for place in sorted(reaching):
+                    why = why or check_place(place)
+                if why:
+                    return CV.Verdict(CV.CANNOT_TELL, why=why)
+                audited = table_at(node)[1]
+                if late():
+                    return CV.Verdict(CV.CANNOT_TELL, why=CV.TOO_LONG)
+                other = reference_table(run, loaded, folder, node)
+                filters = _plot_filters(original, plot)
+                if filters:
+                    audited, other = plot_filtered(audited, filters), plot_filtered(other, filters)
+                columns = CV.figure_columns(_entry(original, plot), audited.collect_schema().names())
+                calculated = CV.calculated_columns(graph, node)
+                verdict = CV.compare_figure(audited, other, columns, calculated)
+                wider = CV.removed_elsewhere(original, graph, removal, node) if verdict.state == CV.FOLLOWED else None
+                if wider is None:
+                    return verdict
+                if late():
+                    return CV.Verdict(CV.CANNOT_TELL, why=CV.TOO_LONG)
+                # an entity named by its id is taken out of the other tables of the figure as well: a value that still counts it shows here
+                other = reference_table(run, loaded_for_source_removal(run.context.original, wider), folder.with_name(folder.name + "_all"), node)
+                if filters:
+                    other = plot_filtered(other, filters)
+                elsewhere = CV.compare_figure(audited, other, columns, calculated)
+                if elsewhere.state == CV.FOLLOWED or (elsewhere.state == CV.NOT_FOLLOWED and not CV.same_rows(audited, other, calculated)):
+                    return elsewhere
+                return CV.Verdict(CV.CANNOT_TELL, why=CV.STILL_ELSEWHERE)
+
             for plot in calculating:
                 if stop():
                     return None
-                node = f"P:{plot}"
-                why = removal.why or CV.blocking_step(graph, [q for q in places if node in graph.below(q)], removal, id_columns)
-                if why:
-                    found[plot] = CV.Verdict(CV.CANNOT_TELL, why=why)
-                    continue
-                if time.monotonic() - start > limit:
+                if late():
                     found[plot] = CV.Verdict(CV.CANNOT_TELL, why=CV.TOO_LONG)
                     continue
                 try:
-                    audited = table_at(node)[1]
-                    other = reference_plot(run, reference, trial.trial_dir / "start", plot)
-                    filters = _plot_filters(original, plot)
-                    if filters:
-                        audited, other = plot_filtered(audited, filters), plot_filtered(other, filters)
-                    columns = CV.figure_columns(_entry(original, plot), audited.collect_schema().names())
-                    verdict = CV.compare_figure(audited, other, columns, CV.calculated_columns(graph, node))
+                    verdict = judge(plot)
                 except Exception:      # told at the figure as "cannot tell"; the cause goes to the log of the app
                     logging.getLogger(__name__).warning("the removal could not be done at the start for the figure %s", plot, exc_info=True)
                     verdict = CV.Verdict(CV.CANNOT_TELL, why=CV.NOT_RUN)
                 if verdict.state == CV.FOLLOWED:
-                    verdict = CV.Verdict(CV.FOLLOWED, after=CV.worked_out_after(graph, node, places))
+                    verdict = CV.Verdict(CV.FOLLOWED, after=CV.worked_out_after(graph, f"P:{plot}", places))
                 found[plot] = verdict
     except Exception:
         logging.getLogger(__name__).warning("whether the calculated values followed the audit steps could not be measured", exc_info=True)

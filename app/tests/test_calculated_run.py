@@ -99,9 +99,25 @@ def test_the_time_limit_is_told_and_a_user_who_goes_on_gets_nothing(world):
 
 
 def test_a_failure_of_the_run_is_told_at_the_figures_never_silent(world, monkeypatch):
-    monkeypatch.setattr(CR, "reference_plot", lambda *a, **k: (_ for _ in ()).throw(OSError("disk")))
+    monkeypatch.setattr(CR, "reference_table", lambda *a, **k: (_ for _ in ()).throw(OSError("disk")))
     found = measured(world, "T1:J", "sample_id", "ne", OLA)
     assert {v.why for v in found.values()} == {CV.NOT_RUN} and len(found) == 2
+
+
+def test_the_time_limit_is_looked_at_between_the_tables_of_one_figure(world, monkeypatch):
+    """The first table of the reference takes the whole time: the figure's table is not built."""
+    built, now = [], [0.0]
+    real = CR.reference_table
+
+    def slow(run, loaded, folder, node):
+        built.append(node)
+        now[0] += 100.0
+        return real(run, loaded, folder, node)
+
+    monkeypatch.setattr(CR, "reference_table", slow)
+    monkeypatch.setattr(CR.time, "monotonic", lambda: now[0])
+    found = measured(world, "T1:J", "sample_id", "ne", OLA)
+    assert {v.why for v in found.values()} == {CV.TOO_LONG} and built == ["T1:J"]
 
 
 def test_no_row_step_runs_nothing(world):
