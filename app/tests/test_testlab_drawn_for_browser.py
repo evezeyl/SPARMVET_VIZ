@@ -276,7 +276,7 @@ def test_prepare_no_control_of_the_cards_of_the_former_files_acts_on_the_files_t
         _idle(page)
     page.get_by_role("button", name=words.READ_BUTTON, exact=True).click()
     for name in ("data.tsv", "meta.tsv"):
-        _card(page, name).locator("select").first.select_option("id", timeout=WAIT)
+        _card(page, name).locator("select:not([data-f])").select_option("id", timeout=WAIT)
         _idle(page)
     affix = page.get_by_role("button", name=words.AFFIX_TAKE, exact=True)
     expect(affix.first).to_be_visible(timeout=WAIT)
@@ -285,7 +285,7 @@ def test_prepare_no_control_of_the_cards_of_the_former_files_acts_on_the_files_t
         const card = name => [...document.querySelectorAll('.spv-tl-filecard')].find(c => c.querySelector('.spv-tl-file') && c.querySelector('.spv-tl-file').textContent === name);
         const data = card('data.tsv'), meta = card('meta.tsv'), book = card('book.xlsx');
         const button = (el, text) => [...el.querySelectorAll('button')].find(b => b.textContent === text);
-        window.__old = {remove: button(data, 'REMOVE'), id: data.querySelector('select'), metadata: meta.querySelector('input[type=radio]'),
+        window.__old = {remove: button(data, 'REMOVE'), id: data.querySelector('select:not([data-f])'), metadata: meta.querySelector('input[type=radio]'),
                         sheets: book.querySelector('[data-sheet]'), affix: button(document, take)};
         return Object.keys(window.__old).filter(k => window.__old[k]);
     }""".replace("'REMOVE'", json.dumps(words.REMOVE)), words.AFFIX_TAKE)
