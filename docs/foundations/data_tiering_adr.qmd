@@ -2,12 +2,6 @@
 title: "Data tiers: T1, T2, T3"
 ---
 
-::: {.lightbox}
-![From the data analysis recipe to the plot: the stored tables, the key checks that decide whether anything is
-computed again, and where the work happens. Source: `docs/UML/app.mdj`, package `HOME` (StarUML trial mode watermarks
-this image).](../UML/diagrams/SEQ-OPEN_From_data_analysis_recipe_to_plot.png)
-:::
-
 ## Why there are tiers
 
 The tiers are a convention, not three kinds of data. They exist so that the same steps are not written twice and not
@@ -30,7 +24,8 @@ To write steps in the right tier: [Good practice for recipe authors](../user_gui
 
 ## What is stored and computed again
 
-A place with steps is stored as a Parquet file in the tables folder of the app:
+The T1 table of each data table and joined table is stored as a Parquet file in the tables folder of the app, also
+when it has no steps; a named place of T2 or T3 is stored when it has steps:
 `<recipe id>@<table>.parquet`, `<recipe id>@<table>__T2_<place>.parquet` and
 `<recipe id>@<table>__T3_<place>.parquet`. Each file carries a key made from what it was built from; the file is read
 again only while the key matches. The key: [Reproducibility hash schema](reproducibility_hash_schema.qmd).
