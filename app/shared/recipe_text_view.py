@@ -6,7 +6,7 @@ item 667) where they stand, beside the part they belong to, and a long one is fo
 # @deps
 # provides: function:recipe_text_ui, constant:TEXT_CLASS, constant:MARKED_CLASS
 # consumes: config/ui/theme.css (section 51), libs/utils/src/utils/recipe_flat_text.py (comment_spans, as_yaml_lines)
-# consumed_by: app/handlers/recipe_guide_handlers.py, app/blueprint/screen.py, app/handlers/gallery_handlers.py, app/tests/test_recipe_text_page.py, app/tests/test_blueprint_tabs_below_map_browser.py
+# consumed_by: app/handlers/recipe_guide_handlers.py, app/blueprint/screen.py, app/handlers/gallery_handlers.py, app/tests/test_recipe_text_page.py, app/tests/test_blueprint_tabs_below_map_browser.py, app/tests/test_blueprint_field_mark.py, app/tests/test_recipe_comments.py
 # doc: .claude/design/spaces/HOME.md (the recipe and its guide)
 # @end_deps
 """
