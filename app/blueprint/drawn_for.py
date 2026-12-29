@@ -91,7 +91,8 @@ def script(typed_text_id: str, drawn_id: str, typed_in_id: str, file_id: str, bo
   }}
   function boxesOf(root) {{ return Array.prototype.filter.call(root.querySelectorAll(BOXES), function (box) {{ return keyOf(box) !== null; }}); }}
   function clicked(target) {{
-    var form = target && target.closest ? target.closest('[data-drawn]') : null;
+    // the boxes of the whole panel, not only of the part clicked: each is judged by the stamp of its own part (`drawnOf`)
+    var form = target && target.closest ? target.closest('[data-drawn]:not([data-sub])') : null;
     var boxes = form ? boxesOf(form) : [], listed = [], button = target && target.closest ? target.closest('button') : null;
     function partOf(node) {{ return node.parentElement.closest('[data-part]'); }}
     // the click writes a box when it is the Save button of the box's part, or the box itself (format, scale); another button leaves what is typed unsaved

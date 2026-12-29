@@ -331,6 +331,8 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             m, key = current(), selected.get()
         prefix = stamp("panel", str(m.session.folder), id(m), key, name)
         shown_forms[prefix] = (m, key, content_of)
+        if name:          # inside the form around them all: what is typed anywhere in that one is listed at a click (`drawn_for.script`)
+            extra["data-sub"] = "true"
         return tag(*content, **{"data-drawn": f"{prefix}:{content_of(m)}"}, **extra)
 
     def stands_for(kind: str) -> str:
