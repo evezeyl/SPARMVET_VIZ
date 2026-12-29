@@ -5,8 +5,8 @@ kind of join.
 
 Rules of the count: each value (with several columns, each combination) is counted once; a row with a missing value in a key column matches nothing and is counted apart, unless the step
 has `nulls_equal`, where a missing value is a value like the others; keys of different types are not counted (the build refuses such a join, J09). A value that a table holds only on lines
-that the completion of the ids added (`markers`: its yes/no columns) is said, because the value is not in the original table. When those columns are gone from a table (`markers` None: a step
-before the join removed or changed them) the lines say that this cannot be told. All words are PROVISIONAL.
+that the completion of the ids added (`markers`: its yes/no columns) is said, because the value is not in the original table. When a step before the join removed, renamed or retyped such a column
+(`markers` None) the lines say that this cannot be told; an overwrite of the column's values (same name, still yes/no) is not seen. All words are PROVISIONAL.
 
 # @deps
 # provides: function:count_keys, function:count_lines, function:too_large_line, class:KeyCounts
