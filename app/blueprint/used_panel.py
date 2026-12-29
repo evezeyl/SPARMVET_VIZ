@@ -35,7 +35,7 @@ def _link(ns: Callable[[str], str], line: used_lists.Line):
     return ui.div(ui.tags.button(line.text, type="button", class_="spv-bp-btn spv-bp-use", onclick=click(ns("pick"), line.key)), class_="spv-bp-row")
 
 
-def mount(input, output, session, *, current, shown_sel, rev, changed, say, ns: Callable[[str], str]) -> Callable[[str], None]:
+def mount(input, output, session, *, current, shown_sel, rev, changed, say, ns: Callable[[str], str], form_of: Callable, from_another_form: Callable[[str], bool]) -> Callable[[str], None]:
     """Registers the outputs `old_texts_box`, `used_box` and `used_column_list`; returns the function that shows the uses of one column (the button of the Fields view)."""
     chosen = reactive.Value("")
     drawn: dict = {}      # what "I checked it" was shown for (plain memory, set by a render)
@@ -77,7 +77,7 @@ def mount(input, output, session, *, current, shown_sel, rev, changed, say, ns: 
         out += [entry(text) for text in shown]
         for word, held in grouped:
             out.append(ui.tags.details(ui.tags.summary(words.GUIDE_GROUP.format(word=word, n=len(held))), *[entry(text) for text in held]))
-        return ui.div(*out, id=ns("old_texts_list"))
+        return form_of("check", *out, id=ns("old_texts_list"))
 
     @render.ui
     def used_box():
@@ -139,7 +139,7 @@ def mount(input, output, session, *, current, shown_sel, rev, changed, say, ns: 
     @reactive.event(input.guide_checked_do)
     def _checked():
         m = current()
-        if m is None:
+        if m is None or from_another_form("check"):
             return
         held = drawn.get("checked")
         if held is None or held[0] is not m or not used_lists.guide_checked(m, held[1]):

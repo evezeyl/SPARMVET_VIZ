@@ -294,6 +294,16 @@ def stage_condition(page: Page, column: str, op: str, value) -> None:
     wait_shiny(page)
 
 
+ADDING_CLASS = "spv-step-adding-on"      # set at the click on "Confirm and add", taken away when the app has answered (`app/src/www/adding_step.js`)
+
+
+def confirm_and_add(page: Page, button, timeout: int = 90_000) -> None:
+    """Press "Confirm and add" and wait until the app has answered the click. `wait_shiny` alone is no such wait: right after a click the page is not yet marked busy, so it returns at once."""
+    button.click()
+    page.wait_for_function("(name) => !document.documentElement.classList.contains(name)", arg=ADDING_CLASS, timeout=timeout)
+    wait_shiny(page, timeout)
+
+
 def add_to_pipeline(page: Page, reason: str, expected_places: int | None = None) -> None:
     """The staged step (a condition built with `stage_condition`, or columns deselected for `drop_columns`) is TRIED already (its panel is on the page): type the reason ONCE (right panel, D-0778) and press
     "Confirm and add" at each pending place, one place at a time (D-0782), waiting for its notice, until the decision is complete and the trial is gone. `expected_places`: the number of places the

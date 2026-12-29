@@ -20,7 +20,7 @@ import re
 
 from playwright.sync_api import Page, expect
 
-from app.tests.browser_view import RECORD_NOTICES, open_export_panel, open_plot, set_mode, wait_shiny
+from app.tests.browser_view import RECORD_NOTICES, confirm_and_add, open_export_panel, open_plot, set_mode, wait_shiny
 from app.tests.test_audit_try_browser import PANEL, RECIPE, tables, world  # noqa: F401
 from app.tests.test_export_ready_restore_browser import NOT_KEPT, WIDTH, _quality, _ready, _restore_from_card, _sessions, dev_app  # noqa: F401
 from app.tests.test_restore_half_written_trial_browser import QUESTION, _try_at_two_places, _write_one_place
@@ -52,8 +52,7 @@ def test_leave_them_out_locks_the_export_fields_and_what_was_typed_stays_with_it
     # session A gets one audit step, written at both places (so it has a save and no trial is left)
     _trial_at_two_places(page, tables)
     _write_one_place(page)
-    page.locator("[id^='place_add_']").first.click()
-    wait_shiny(page, 60_000)
+    confirm_and_add(page, page.locator("[id^='place_add_']").first)
     expect(page.locator(PANEL)).to_have_count(0, timeout=15_000)
     set_mode(page, "exploration")
     [a] = _sessions(dev_app)

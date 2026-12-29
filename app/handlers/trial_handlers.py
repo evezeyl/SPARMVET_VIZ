@@ -43,8 +43,8 @@ Why the reason, the initials and the buttons are inputs with the number of the T
 new trial with the same ids could read a click or text of an OLDER trial before the new widget reports its own value. A new id has no value yet, so nothing is inherited.
 
 # @deps
-# provides: function:define_trial_server, output:trial_panel_ui, output:trial_entry_ui, output:trial_places_ui, effect:_try_step (the button Try of a condition, in the Filters panel), effect:_try_step_drop (the column drop's own Try, beside the table), effect:_discard, effect:_add, effect:_track_reason, effect:_watch_the_world
-# consumes: app/modules/restore_gate.py (RestoreGate: the question before a Restore, D-1706), app/modules/recipe_open.py (RECIPE_CANNOT_OPEN), app/modules/t3_audit_engine.py (rows_built_elsewhere), app/modules/audit_try.py, app/modules/audit_add.py, app/modules/audit_trial.py (PlaceTrial through the callers' `get_trial`, TrialRefused), libs/utils/src/utils/timestamps.py (now_iso), app/modules/audit_places.py (nodes_signature), app/modules/metadata_update.py (stamp: S7, the metadata a step was measured on; effect_place), app/shared/notices.py, app/modules/log_wait.py (LogWait: a step waits for its line in the audit log, item 577), libs/utils/src/utils/key_drop.py (DropGate: the refusal of a key drop by place at Try; drop_warning), app/shared/catalogues.py (action_schemas: the label of a step in a refusal)
+# provides: function:define_trial_server, output:trial_panel_ui, output:trial_entry_ui, output:trial_places_ui, effect:_try_step (the button Try of a condition, in the Filters panel), effect:_try_step_drop (the column drop's own Try, beside the table), effect:_discard, effect:_add, effect:_add_asked, effect:_late_initials, effect:_track_reason, effect:_watch_the_world
+# consumes: app/src/www/adding_step.js (holds "Confirm and add" from the click until `_add_asked` answers), app/modules/restore_gate.py (RestoreGate: the question before a Restore, D-1706), app/modules/recipe_open.py (RECIPE_CANNOT_OPEN), app/modules/t3_audit_engine.py (rows_built_elsewhere), app/modules/audit_try.py, app/modules/audit_add.py, app/modules/audit_trial.py (PlaceTrial through the callers' `get_trial`, TrialRefused), libs/utils/src/utils/timestamps.py (now_iso), app/modules/audit_places.py (nodes_signature), app/modules/metadata_update.py (stamp: S7, the metadata a step was measured on; effect_place), app/shared/notices.py, app/modules/log_wait.py (LogWait: a step waits for its line in the audit log, item 577), libs/utils/src/utils/key_drop.py (DropGate: the refusal of a key drop by place at Try; drop_warning), app/shared/catalogues.py (action_schemas: the label of a step in a refusal)
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/design/spaces/HOME.md sections 2 to 14, .claude/rules/ui_implementation_contract.md#14, .claude/knowledge/decision_ledger.md (D-0650, D-0656, D-0662, D-0671, D-0778, D-0780, D-0782)
 # @end_deps
@@ -98,6 +98,12 @@ from utils.step_for_one_plot import NoPlaceError, with_place_for_one_plot
 
 # PROVISIONAL words: by "Confirm and add" for a condition prepared from the rows a figure does not draw, so that nobody expects the other marks to stay as they are
 RECALCULATED = "The figure is calculated again without these rows: axes, categories, panels, colours, sizes and jittered points can change. Compare with the original."
+# PROVISIONAL words: under the buttons "Confirm and add" from the click until the app has answered (put in by `adding_step.js`)
+ADDING = (f'The app is working. This can take a while; the "{ADD_LABEL}" buttons work again when it is done. '
+          "The reason and the note of this place cannot be changed meanwhile.")
+# PROVISIONAL words: after "Try" of a column drop (the panel says why when it cannot be tried)
+DROP_TRIED = f"The drop is tried: the answer is in the bar above the table (the effect at each place, the reason and {ADD_LABEL})."
+DROP_NOT_TRIABLE = "The drop cannot be tried: the reason is in the bar above the table."
 
 
 def define_trial_server(input, output, session, *,
@@ -379,8 +385,13 @@ def define_trial_server(input, output, session, *,
             formulas = None                # not everything was judged: the warning does not say that no such step was found
         nodes = _for_plot(tried_drop_nodes(to_drop, places), plot)
         _compute(KIND_DROP, places, nodes, drop_condition_lines(to_drop), _world_now(), reach_line=reach_line, notes=(*dict.fromkeys(notes), key_drop.drop_warning(formulas)))
-        if trial_state.get() is not None:
-            _notify("The drop is tried: the answer is in the bar above the table (the effect at each place, the reason and " + ADD_LABEL + ").", type="message", duration=8)
+        record = trial_state.get()
+        if record is None:
+            return
+        if record.result.error:
+            _notify(DROP_NOT_TRIABLE, type="warning", duration=8)
+        else:
+            _notify(DROP_TRIED, type="message", duration=8)
 
     # ── Discard (her own: no notice; one question when places are still pending, D-0782 point 4) ────────────────────────────────────────────────
     _after_leave = [None]       # what to do once the user agrees to leave the pending places out (Discard: nothing more; a new Try: run it)
@@ -633,6 +644,24 @@ def define_trial_server(input, output, session, *,
             return
         with reactive.isolate(), _notify.action():              # one click, ONE result line: "Written at 1 of 2 places" and "the trial ... was recomputed" are shown together (ui_implementation_contract.md section 14, result lines)
             _add_at(record, clicked)
+
+    @reactive.Effect
+    @reactive.event(input.place_add_asked)
+    def _add_asked():
+        """The page holds the buttons "Confirm and add" from a click until this answer (`adding_step.js`). The event is sent after the click, so it is handled after `_add` (in the same round after it,
+        by priority, or in the next one), whatever `_add` did; the answer goes out after the outputs of the round."""
+
+        async def done() -> None:
+            await session.send_custom_message("place_add_done", {})
+
+        session.on_flushed(done, once=True)
+
+    @reactive.Effect
+    @reactive.event(input.place_add_initials)
+    def _late_initials():
+        """Initials typed while the add ran: their box was drawn again, or is gone with the finished decision. The page sends them after the click, so they never enter the step being written; they
+        count from the next one."""
+        initials_text.set(str(input.place_add_initials() or "").strip())
 
     def _again(record, place: str):
         """"Try again" after the log could not be written (item 577): the same click, on the trial as it is now; everything is checked again."""
@@ -949,7 +978,7 @@ def define_trial_server(input, output, session, *,
             body.append(ui.input_text(f"trial_reason_{record.serial}", REASON_LABEL, value=draft, placeholder=REASON_PLACEHOLDER, width="100%"))
             if tags:
                 body.append(ui.div(f"{TAGS_LEAD} {' '.join(tags)}", class_="spv-trial-note spv-trial-tags"))
-        body.append(ui.input_text(f"trial_initials_{record.serial}", INITIALS_LABEL, value=initials, width="100%"))
+        body.append(ui.div(ui.input_text(f"trial_initials_{record.serial}", INITIALS_LABEL, value=initials, width="100%"), **{"data-spv-carry": "initials"}))
         body.append(ui.output_ui("trial_places_ui"))
         if written:
             body.append(ui.div("Written already: " + ", ".join(place_name(p) for p in written) + ". Remove one with the bin of its card below.", class_="spv-trial-note"))
@@ -972,10 +1001,13 @@ def define_trial_server(input, output, session, *,
         ok, why = can_add("x" if (locked or reason_ok.get()) else "")
         model = panel_model(record.result, record.condition, _name, record.kind)
         rows = []
+        decision = decision_ids(record.nodes)[0]      # the same after the recompute that follows an add, another one after a new Try: a text typed during an add returns only to its own box
         for index, (line, node) in enumerate(zip(model.effects, _shown_nodes(record, model.effect_nodes))):
             rows.append(ui.tags.li(ui.div(line, class_="spv-trial-line"),
-                                   ui.input_text(f"trial_note_{index}_{record.serial}", NOTE_LABEL, value=note_drafts.get(node, ""), placeholder=NOTE_PLACEHOLDER, width="100%"),
+                                   ui.div(ui.input_text(f"trial_note_{index}_{record.serial}", NOTE_LABEL, value=note_drafts.get(node, ""), placeholder=NOTE_PLACEHOLDER, width="100%"),
+                                          **{"data-spv-carry": f"note:{decision}:{node}"}),
                                    ui.input_action_button(f"place_add_{record.serial}_{index}", ADD_LABEL, class_="btn-primary btn-sm", disabled=not ok,
                                                           title=f"{ADD_HELP} Place: {place_name(node)}."),
                                    class_="spv-trial-place"))
-        return ui.div(ui.tags.ul(*rows, class_="spv-trial-places"), ui.div(why, class_="spv-trial-note", role="status") if why else ui.span(), class_="spv-trial-add")
+        return ui.div(ui.tags.ul(*rows, class_="spv-trial-places"), ui.div(why, class_="spv-trial-note", role="status") if why else ui.span(),
+                      ui.div(class_="spv-step-adding", role="status", **{"data-spv-say": ADDING}), class_="spv-trial-add")

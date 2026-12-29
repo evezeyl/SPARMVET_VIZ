@@ -137,7 +137,7 @@ def test_typing_a_reason_neither_ends_the_trial_nor_draws_the_entry_again(monkey
 def test_the_buttons_are_disabled_until_a_reason_is_typed_and_a_line_says_why(monkeypatch):
     w = _setup(monkeypatch)
     off = _out(w, "trial_places_ui")
-    assert off.count("disabled") >= 3 and "Write a reason to add this step" in off and off.count("Confirm and add") == 3
+    assert off.count("disabled") >= 3 and "Write a reason to add this step" in off and off.count('id="place_add_0_') == 3
     w.live.set("trial_reason_0", "   ")
     _flush()
     assert "disabled" in _out(w, "trial_places_ui"), "only spaces is no reason"
