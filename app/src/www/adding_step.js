@@ -146,11 +146,9 @@
       box.readOnly = false;
       box.removeAttribute("data-spv-readonly");
     });
-    // the initials are one for the session: they are kept also when no box for them is left
-    if (typed.initials) {
-      window.Shiny.setInputValue("place_add_initials", typed.initials.value, {priority: "event"});
-      delete typed.initials;      // the app holds them now: a box drawn later shows them
-    }
+    // the initials are one for the session: the app gets them here, also when no box for them is left. They stay remembered: the new box can be filled after this answer
+    // (`bound` runs one timer turn after Shiny bound it, and the answer can be handled before that turn), and it was drawn with the older initials
+    if (typed.initials) window.Shiny.setInputValue("place_add_initials", typed.initials.value, {priority: "event"});
     giveFocusBack();
   }
 
