@@ -1,7 +1,7 @@
 """BLUEPRINT in a browser (qa app features): the map reduced to one table (D-1788) and the ids that match while a join is designed (D-1791), on invented data.
 
 What is tested (the design expects, before the run): "Focus the map on this", pressed with the keyboard, hides the dots that are neither before nor after the chosen place and says how many
-tables, named places and plots are hidden; "Show all" brings them back; the join form says how many ids are found each way, changes when the key changes, and draws no count while the second
+tables, named places and plots are hidden; "Show all" brings them back, and the keyboard focus stays on a control each time; the line of a focus ended by a delete goes when Undo brings the place back; the join form says how many ids are found each way, directly under its key boxes, changes when the key changes, and draws no count while the second
 table is not chosen.
 
 Set SPARMVET_TEST_PICTURES to a folder to keep a picture of each of the two.
@@ -76,6 +76,7 @@ def test_focus_hides_the_other_branches_and_show_all_brings_them_back(page: Page
     page.keyboard.press("Enter")
     _wait(page)
     expect(page.locator(".spv-bp-focus")).to_contain_text("Focus on T2 T clean")
+    expect(page.locator(".spv-bp-focus button[data-menu='show-all']")).to_be_focused()      # the pressed button is gone: the keyboard goes on from here
     expect(page.locator(".spv-bp-focus")).to_contain_text("Hidden on the map: 1 table, 2 named places, 1 plot.")
     expect(_dot(page, "T1:C")).to_have_count(0)
     expect(_dot(page, "T2:t_clean")).to_be_attached()
@@ -87,6 +88,22 @@ def test_focus_hides_the_other_branches_and_show_all_brings_them_back(page: Page
     _wait(page)
     expect(page.locator(".spv-bp-focus")).to_have_count(0)
     expect(_dot(page, "T1:C")).to_be_attached()
+    expect(page.locator(".spv-bp-map > summary, button[data-menu='focus']").and_(page.locator(":focus"))).to_have_count(1)
+
+
+def test_the_line_of_an_ended_focus_goes_when_undo_brings_the_place_back(page: Page):
+    _tree(page, "tier:named_t2:t_clean:tier2")
+    page.locator("button[data-menu='focus']").click()
+    _wait(page)
+    page.locator(".spv-bp-mapmenu button[data-menu='delete']").click()
+    _wait(page)
+    page.locator("#bp-place_delete_do, #bp-place_delete_rewire").first.click()
+    _wait(page)
+    expect(page.locator(".spv-bp-map")).to_contain_text("The focus ended: t_clean is not in the recipe any more", timeout=30000)
+    page.click("#bp-undo")
+    _wait(page)
+    expect(page.locator(".spv-bp-map")).not_to_contain_text("The focus ended", timeout=30000)
+    expect(_dot(page, "T2:t_clean")).to_be_attached()
 
 
 def test_the_join_form_counts_the_matching_ids_and_follows_the_key(page: Page):
@@ -94,7 +111,10 @@ def test_the_join_form_counts_the_matching_ids_and_follows_the_key(page: Page):
     page.locator("button[onclick*='\"edit\"'], button[onclick*='&quot;edit&quot;']").first.click()
     _wait(page)
     lines = page.locator("[data-part='join ids']")
-    expect(lines).to_contain_text("Entities in the table before this step, also found in metadata_schema: 7 of 7. Not found: 0.", timeout=30000)
+    expect(lines).to_contain_text("Entities in this table, also found in metadata_schema: 7 of 7.", timeout=30000)
+    boxes = [page.locator(selector).bounding_box()["y"] for selector in ("#bp-sp_right_on + .selectize-control", "[data-part='join ids']", "#bp-sp_suffix")]
+    assert boxes == sorted(boxes), boxes      # under the second table's key box, above the next box
+    expect(page.locator("#bp-sp_left_on-label")).to_contain_text("Key columns of this table")
     expect(lines).to_contain_text("only on lines the app added")
     _picture(page, "join_ids.png", ".spv-bp-right")
     page.evaluate("() => { const s = document.getElementById('bp-sp_on').selectize; s.clear(); }")
