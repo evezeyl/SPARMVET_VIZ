@@ -80,7 +80,7 @@ from utils.recipe_graph import RecipeGraphError, build_graph
 # The one reading of the tiers and the places of a recipe (issue #77): `utils.recipe_tiers`.
 from utils.recipe_tiers import (
     NAMED_TIERS, PLOT_STEPS, is_audit_step, METADATA_SCHEMA, SCHEMA_SECTIONS, audit_steps_of, collection_bodies, named_place_index, place_kind, place_parts, plot_entries, plot_from, plot_steps_places,
-    without_audit_steps, without_data_engines, without_named_places)
+    step_list, without_audit_steps, without_data_engines, without_named_places)
 
 # Bump when an action's behaviour or these key rules change: it invalidates every stored stage.
 # What the user is told when stored tables are removed (`stored_tables_rebuilt_notice`, below) names what each version changed: add the line of the new version to
@@ -509,9 +509,7 @@ def loaded_for_source_removal(original: LoadedDataAnalysisRecipe, prepend: dict)
             raise ValueError(f"'{table}' is not a source table of the recipe.")
         if any(step.get("action") not in _REMOVES_ROWS_ONLY for step in steps):
             raise ValueError("Only steps that take rows out may be run before the steps of a recipe.")
-        tier = dict(body.get("tier1") or {})
-        tier["steps"] = [*copy.deepcopy(steps), *(tier.get("steps") or [])]
-        body["tier1"] = tier
+        body["tier1"] = {**(body.get("tier1") or {}), "steps": [*copy.deepcopy(steps), *step_list(body, "tier1")]}
     table_parts, coarse_parts = table_key_parts(raw)
     return LoadedDataAnalysisRecipe(path=original.path, config=SourceFilteredRecipe(raw), files=original.files, signature=original.signature,
                                     data_analysis_recipe_sha256=canonical_hash(raw), table_parts=table_parts, coarse_parts=coarse_parts)
