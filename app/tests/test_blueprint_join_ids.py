@@ -124,9 +124,9 @@ def join_of(m, index=0, **step):
 def test_the_counts_of_the_join_are_those_of_the_tables_as_the_join_sees_them(tmp_path):
     lines = join_of(model(tmp_path))
     # T holds " s1", S2, s3 to s6 and, added by the completion, s9; the metadata holds S2 to s6 and s9 and, added, " s1": both tables hold the same 7 ids
-    assert lines == ["Entities in this table, also found in metadata_schema: 7 of 7. (Example data, each value once.)",
-                     "Entities in metadata_schema, also found in this table: 7 of 7.",
-                     "Of those found, only on lines the app added for entities missing in an original table: 1 in metadata_schema, 1 in this table."]
+    assert lines == ["Entities in this table, also found in the metadata (metadata_schema): 7 of 7. (Example data, each value once.)",
+                     "Entities in the metadata (metadata_schema), also found in this table: 7 of 7.",
+                     "Of those found, only on lines the app added for entities missing in an original table: 1 in the metadata (metadata_schema), 1 in this table."]
 
 
 def test_the_left_table_is_the_table_after_the_steps_before_the_join(tmp_path):
@@ -135,9 +135,9 @@ def test_the_left_table_is_the_table_after_the_steps_before_the_join(tmp_path):
     assert lines[0].endswith("7 of 7. (Example data, each value once.)")
     m2 = model(tmp_path / "two", t1=[NOT_GROUP_B, SORT_IDS])                      # T's own tier 1 removes the rows of group B (and the rows with no group)
     lines = join_of(m2)
-    assert lines[0].startswith("Entities in this table, also found in metadata_schema: 3 of 3.")
-    assert lines[1] == "Entities in metadata_schema, also found in this table: 3 of 7."
-    assert lines[2].endswith("original table: 1 in metadata_schema.")
+    assert lines[0].startswith("Entities in this table, also found in the metadata (metadata_schema): 3 of 3.")
+    assert lines[1] == "Entities in the metadata (metadata_schema), also found in this table: 3 of 7."
+    assert lines[2].endswith("original table: 1 in the metadata (metadata_schema).")
 
 
 def select(*columns):
@@ -146,8 +146,8 @@ def select(*columns):
 
 def test_a_step_before_the_join_that_drops_the_marker_is_said(tmp_path):
     lines = join_of(model(tmp_path, t1=[KEEP_ALL, select("sample_id", "group", "score")]))
-    assert lines[0].startswith("Entities in this table, also found in metadata_schema: 7 of 7.")
-    assert "1 in metadata_schema." in lines[2] and "cannot tell how many of those found in this table are only on lines it added for entities" in lines[2]
+    assert lines[0].startswith("Entities in this table, also found in the metadata (metadata_schema): 7 of 7.")
+    assert "1 in the metadata (metadata_schema)." in lines[2] and "cannot tell how many of those found in this table are only on lines it added for entities" in lines[2]
     assert "1 in this table" not in lines[2]
 
 
@@ -165,7 +165,7 @@ def test_a_marker_dropped_in_the_second_table_or_by_an_earlier_step_of_the_join_
     raw_step = select("sample_id", "country")
     m.add_step(m.selection(next(n.key for n in m.tree() if n.key.startswith("tier:metadata") or n.key == "tier:schema:metadata_schema:tier1")), raw_step)
     lines = join_of(m)
-    assert "cannot tell how many of those found in metadata_schema" in lines[2], lines
+    assert "cannot tell how many of those found in the metadata (metadata_schema)" in lines[2], lines
 
 
 def test_a_join_of_a_join_and_a_named_place(tmp_path):
@@ -227,8 +227,15 @@ def test_nothing_chosen_and_an_other_kind_of_join(tmp_path):
 
 def test_a_key_column_that_is_not_there_and_different_types(tmp_path):
     m = model(tmp_path)
-    assert "'nope' is not a column of metadata_schema" in join_of(m, **{"on": ["nope"]})[0]
+    assert "'nope' is not a column of the metadata (metadata_schema)" in join_of(m, **{"on": ["nope"]})[0]
     assert "(J09)" in m.join_id_lines(selection(m, "tier:join:C:tier1"), 1, {"action": "polars_join", "right_ingredient": "T", "left_on": ["score"], "right_on": ["sample_id"]})[0]
+
+
+def test_a_metadata_table_that_cannot_be_built_is_named_as_the_metadata(tmp_path):
+    m = model(tmp_path)
+    m.add_step(m.selection(next(n.key for n in m.tree() if n.key == "tier:schema:metadata_schema:tier1")), {"action": "polars_cast", "columns": ["country"], "dtype": "Int64"})
+    lines = join_of(m)
+    assert len(lines) == 1 and lines[0].startswith("Not counted: the metadata (metadata_schema) cannot be built"), lines
 
 
 def test_no_example_data_gives_one_line_and_no_error(tmp_path):

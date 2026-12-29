@@ -823,8 +823,10 @@ class ScreenModel(FormParts):
         entity_ids = {column for schema in schemas.values() for column in declared_id_columns(schema)}
         is_entity_key = len(left_keys) == 1 and left_keys[0] in entity_ids and right_keys[0] in entity_ids
 
+        right_name = f"the metadata ({right_id})" if right_id == recipe_tiers.METADATA_SCHEMA else right_id      # as the rest of BLUEPRINT calls it
+
         def said(counts: join_ids.KeyCounts) -> List[str]:
-            return join_ids.count_lines(counts, left_keys, right_id, entity_words(raw), is_entity_key, nulls_equal=equal)
+            return join_ids.count_lines(counts, left_keys, right_name, entity_words(raw), is_entity_key, nulls_equal=equal)
 
         keys = self.preview_service.count_keys_of(left_place, right_id)
         chosen = None if keys is None else (keys, sel.key, at, right_id, tuple(left_keys), tuple(right_keys), equal)
@@ -859,8 +861,8 @@ class ScreenModel(FormParts):
             return [self._not_built("the table before this step", left)]
         right = self.preview_service.frame(Place(right_id, 1, None))
         if isinstance(right, PreviewFailed):
-            return [self._not_built(right_id, right)]
-        problem = join_ids.key_problem(left, right, left_keys, right_keys, right_id)
+            return [self._not_built(right_name, right)]
+        problem = join_ids.key_problem(left, right, left_keys, right_keys, right_name)
         if problem:
             return [problem]
         markers = self.preview_service.added_markers(left_joined + right_joined)

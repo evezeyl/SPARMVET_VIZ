@@ -111,7 +111,7 @@ def test_the_join_form_counts_the_matching_ids_and_follows_the_key(page: Page):
     page.locator("button[onclick*='\"edit\"'], button[onclick*='&quot;edit&quot;']").first.click()
     _wait(page)
     lines = page.locator("[data-part='join ids']")
-    expect(lines).to_contain_text("Entities in this table, also found in metadata_schema: 7 of 7.", timeout=30000)
+    expect(lines).to_contain_text("Entities in this table, also found in the metadata (metadata_schema): 7 of 7.", timeout=30000)
     boxes = [page.locator(selector).bounding_box()["y"] for selector in ("#bp-sp_right_on + .selectize-control", "[data-part='join ids']", "#bp-sp_suffix")]
     assert boxes == sorted(boxes), boxes      # under the second table's key box, above the next box
     expect(page.locator("#bp-sp_left_on-label")).to_contain_text("Key columns of this table")
