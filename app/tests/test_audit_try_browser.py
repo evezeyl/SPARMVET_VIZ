@@ -87,6 +87,28 @@ def ready(page: Page, shiny_app: ShinyAppProc):
     yield page
 
 
+def _discard_any_trial(page: Page) -> None:
+    """End the trial the test left, also one written at some places and pending at others, where "Discard" asks first (and a test that failed can leave that question, or a Restore's, on the page).
+    A question already open is closed with "Keep going" (so that nothing it was asked for runs), then Discard is pressed and answered "Leave them out"."""
+    if page.locator("#leave_pending_no").count():
+        page.locator("#leave_pending_no").click(timeout=30_000)
+        expect(page.locator(".modal")).to_have_count(0, timeout=15_000)
+    if not page.locator("#trial_discard").count():
+        return
+    try:
+        page.locator("#trial_discard").click(timeout=10_000)
+    except PlaywrightTimeoutError:
+        # the trial ended by itself (a change it depends on) between the look and the click: the aim, no trial, is met; a button that is still there is a real failure
+        if page.locator("#trial_discard").count():
+            raise
+    page.wait_for_function("() => document.querySelector('#leave_pending_yes') || !document.querySelector('#trial_discard')", timeout=30_000)
+    if page.locator("#leave_pending_yes").count():
+        page.locator("#leave_pending_yes").click(timeout=30_000)
+        expect(page.locator(".modal")).to_have_count(0, timeout=15_000)
+    expect(page.locator("#trial_discard")).to_have_count(0, timeout=30_000)
+    wait_shiny(page)
+
+
 @pytest.fixture(autouse=True)
 def back_to_a_clean_page(request):
     """Every test leaves the page without a trial, a staged condition or an applied step, in Exploration."""
@@ -94,14 +116,7 @@ def back_to_a_clean_page(request):
     if "ready" in request.fixturenames:
         page = request.getfixturevalue("ready")
         # No silent clean-up: a clean-up that fails would leave the table shown, the places chosen or the mode of this test to the next one, which then fails somewhere else for a reason nobody sees.
-        if page.locator("#trial_discard").count():
-            try:
-                page.locator("#trial_discard").click(timeout=10_000)
-            except PlaywrightTimeoutError:
-                # the trial ended by itself (a change it depends on) between the look and the click: the aim, no trial, is met; a button that is still there is a real failure
-                if page.locator("#trial_discard").count():
-                    raise
-            wait_shiny(page)
+        _discard_any_trial(page)
         page.locator("#filter_reset").click()
         for b in page.locator("[id^='t3_delete_']").all():
             b.click()

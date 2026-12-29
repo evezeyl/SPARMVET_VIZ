@@ -580,10 +580,12 @@ def define_trial_server(input, output, session, *,
         (D-0050: a text typed is never dropped silently)."""
         typed = safe_input(input, f"trial_{name}_{record.serial}", None)
         space = safe_input(input, "sidebar_nav", HOME_SPACE)
+        if typed is None:
+            return None      # not remembered: the value a box was drawn with stays the one its first report is compared with
         changed = _last_typed.get((name, record.serial)) != typed
         _last_typed[(name, record.serial)] = typed
         on_page = space in (None, HOME_SPACE)
-        if typed is None or not (changed and on_page):
+        if not (changed and on_page):
             return None
         return str(typed)
 
@@ -594,7 +596,7 @@ def define_trial_server(input, output, session, *,
         if record is None:
             return
         reason = _typed_if_user("reason", record)
-        initials = _typed_if_user("initials", record)
+        _harvest_initials(record)      # outside the isolate below: the effect depends on the box
         with reactive.isolate():
             text = reason_text.get() if reason is None else reason
             if text != reason_text.get():
@@ -603,8 +605,6 @@ def define_trial_server(input, output, session, *,
             ok = can_add(locked or text)[0]
             if ok != reason_ok.get():
                 reason_ok.set(ok)
-            if initials is not None and initials.strip() != initials_text.get():
-                initials_text.set(initials.strip())
 
     @reactive.Effect
     def _track_notes():
@@ -614,6 +614,15 @@ def define_trial_server(input, output, session, *,
         if record is None:
             return
         _harvest_notes(record)
+
+    def _harvest_initials(record) -> None:
+        """Take what the person typed in the initials box of this trial (the box, not the copy): called by the box's tracker and by Add, so that the step never depends on which of the two runs first."""
+        typed = _typed_if_user("initials", record)
+        if typed is None:
+            return
+        with reactive.isolate():
+            if typed.strip() != initials_text.get():
+                initials_text.set(typed.strip())
 
     def _harvest_notes(record) -> None:
         for index, place in enumerate(record.places):
@@ -698,6 +707,7 @@ def define_trial_server(input, output, session, *,
         if not here:
             return                                              # a second click on a place that is written already lands here
         _harvest_notes(record)                                  # the note typed for this place reaches the click even if its tracker has not run yet
+        _harvest_initials(record)                               # the step gets what stands in the initials box at the click
         note = note_drafts.get(place, "")
         moment = now_iso()                                      # D-0815: the time of "User verified" is the moment of the click
         removed = None
@@ -978,6 +988,7 @@ def define_trial_server(input, output, session, *,
             body.append(ui.input_text(f"trial_reason_{record.serial}", REASON_LABEL, value=draft, placeholder=REASON_PLACEHOLDER, width="100%"))
             if tags:
                 body.append(ui.div(f"{TAGS_LEAD} {' '.join(tags)}", class_="spv-trial-note spv-trial-tags"))
+        _last_typed.setdefault(("initials", record.serial), initials)      # the box reporting the value it was drawn with is not the person typing: it may be older than what she typed during an add
         body.append(ui.div(ui.input_text(f"trial_initials_{record.serial}", INITIALS_LABEL, value=initials, width="100%"), **{"data-spv-carry": "initials"}))
         body.append(ui.output_ui("trial_places_ui"))
         if written:
