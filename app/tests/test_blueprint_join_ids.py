@@ -125,10 +125,10 @@ def test_the_left_table_is_the_table_after_the_steps_before_the_join(tmp_path):
 
 
 def test_a_join_of_a_join_and_a_named_place(tmp_path):
-    m = model(tmp_path)
+    m = model(tmp_path, t1=[NOT_GROUP_B, SORT_IDS])      # the joined table C holds only the rows T keeps, and the steps of the named place keep the rows with a score: the left table is the one after them
     sel = selection(m, "tier:named_t2:c_clean")
     lines = m.join_id_lines(sel, None, {"action": "polars_join", "right_ingredient": "C", "on": ["sample_id"], "how": "left"})
-    assert lines[0].startswith("Entities in the table before this step, also found in C: ") and "Not found: 0." in lines[0]
+    assert lines[0] == "Entities in the table before this step, also found in C: 2 of 2. Not found: 0."
 
 
 def test_nothing_chosen_and_an_other_kind_of_join(tmp_path):
