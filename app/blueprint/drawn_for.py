@@ -66,14 +66,20 @@ def script(typed_text_id: str, drawn_id: str, typed_in_id: str, file_id: str, bo
     what was typed in a box that was drawn again with a value somebody else wrote.
 
     A form is drawn again after the server changed something, sometimes long after the click. What the person typed meanwhile is put back into the box of the new drawing
-    when that is the same form (the value up to the last colon of `data-drawn`) and the box was drawn with the same value as before, or with what was sent from it."""
+    when that is the same form (the value up to the last colon of `data-drawn`) and the box was drawn with the same value as before, or with what was sent from it and not
+    drawn yet. When the value in the recipe changed for another reason (Undo, Redo, another form, another writer), the box shows it and the typed text is kept below: an
+    old text never stands over it. A value that was sent is forgotten when a drawing shows it, and everything remembered of a box when a drawing shows another value.
+    Only what a person typed is listed."""
     names = json.dumps({"text": typed_text_id, "drawn": drawn_id, "typed": typed_in_id, "file": file_id, "boxes": boxes_id, "lost": lost_id})
     return ui.tags.script(f"""(function () {{
   var ids = {names};
   function send(id, value, priority) {{ if (window.Shiny && Shiny.setInputValue) Shiny.setInputValue(id, value, priority ? {{priority: priority}} : undefined); }}
   function drawnOf(node) {{ var form = node && node.closest ? node.closest('[data-drawn]') : null; return form ? form.getAttribute('data-drawn') : null; }}
   var BOXES = 'input[type=text], input[type=number], textarea:not([data-box])';
-  var sent = {{}}, touched = {{}}, waiting = {{}};
+  // by box: what was sent from it and no drawing has shown yet, what the person last typed in it, the value it was last drawn with
+  var sent = {{}}, typed = {{}}, shown = {{}}, waiting = {{}};
+  function contentOf(box) {{ var stampOf = drawnOf(box); return stampOf.slice(stampOf.lastIndexOf(':') + 1); }}
+  function valuesSent(key) {{ return (sent[key] || []).map(function (one) {{ return one.value; }}); }}
   function nameOf(box) {{ return box.id && !/-selectized$/.test(box.id) ? box.id : box.getAttribute('aria-label'); }}
   function keyOf(box) {{
     var stampOf = drawnOf(box), name = nameOf(box);
@@ -86,30 +92,44 @@ def script(typed_text_id: str, drawn_id: str, typed_in_id: str, file_id: str, bo
   function boxesOf(root) {{ return Array.prototype.filter.call(root.querySelectorAll(BOXES), function (box) {{ return keyOf(box) !== null; }}); }}
   function clicked(target) {{
     var form = target && target.closest ? target.closest('[data-drawn]') : null;
-    var boxes = form ? boxesOf(form) : [], typed = [];
+    var boxes = form ? boxesOf(form) : [], listed = [];
     boxes.forEach(function (box) {{
       var key = keyOf(box);
-      if (box.value !== '' && (box.value !== box.defaultValue || touched[key])) typed.push([labelOf(box), box.value]);
-      sent[key] = box.value;
+      if (box.value !== '' && box.value === typed[key]) listed.push([labelOf(box), box.value]);
+      (sent[key] = sent[key] || []).push({{value: box.value, content: contentOf(box)}});
     }});
-    send(ids.boxes, typed);
+    send(ids.boxes, listed);
   }}
   $(document).on('shiny:value', function (event) {{
     boxesOf(event.target).forEach(function (box) {{
       var key = keyOf(box);
-      if (box.value === box.defaultValue || box.value === sent[key]) return;
-      waiting[key] = {{node: box, label: labelOf(box), value: box.value, base: box.defaultValue, sent: sent[key], focus: document.activeElement === box,
+      var values = valuesSent(key);
+      if (box.value === box.defaultValue || box.value === values[values.length - 1]) return;
+      waiting[key] = {{node: box, label: labelOf(box), value: box.value, base: box.defaultValue, sent: values, focus: document.activeElement === box,
                       start: box.selectionStart, end: box.selectionEnd}};
     }});
   }});
+  // a box seen for the first time: what was remembered of it is judged against the value it is drawn with
+  function drawnAnew(box) {{
+    var key = keyOf(box), now = box.defaultValue, i = valuesSent(key).indexOf(now);
+    box.spvSeen = true;
+    if (i >= 0) {{
+      if (contentOf(box) !== sent[key][i].content) delete typed[key];   // saved: the part holds something else than at the click
+      sent[key].splice(0, i + 1);
+    }} else if (key in shown && now !== shown[key]) {{                   // the value changed for another reason
+      delete sent[key];
+      if (typed[key] !== now) delete typed[key];
+    }}
+    shown[key] = now;
+  }}
   function putBack() {{
-    if (!Object.keys(waiting).length) return;
     boxesOf(document).forEach(function (box) {{
+      if (!box.spvSeen) drawnAnew(box);
       var key = keyOf(box), held = waiting[key];
       if (!held || held.node === box) return;
       delete waiting[key];
       if (box.value === held.value) return;
-      if (box.defaultValue !== held.base && box.defaultValue !== held.sent) {{ send(ids.lost, [[held.label, held.value]], 'event'); return; }}
+      if (box.defaultValue !== held.base && held.sent.indexOf(box.defaultValue) < 0) {{ send(ids.lost, [[held.label, held.value]], 'event'); return; }}
       box.value = held.value;
       $(box).trigger('input');
       if (held.focus) {{ box.focus(); if (held.start !== null) box.setSelectionRange(held.start, held.end); }}
@@ -119,7 +139,7 @@ def script(typed_text_id: str, drawn_id: str, typed_in_id: str, file_id: str, bo
   function note(event) {{
     var type = event.type, target = event.target;
     var isBox = target.matches && target.matches(BOXES);
-    if (type === 'input' && isBox && keyOf(target) !== null) touched[keyOf(target)] = true;
+    if (type === 'input' && isBox && keyOf(target) !== null) typed[keyOf(target)] = target.value;
     if (type === 'click') waiting = {{}};
     // a box that sends its own change (format, scale) is a click on it
     if (type === 'click' && !isBox || type === 'change' && (!isBox || target.getAttribute('onchange'))) clicked(target);

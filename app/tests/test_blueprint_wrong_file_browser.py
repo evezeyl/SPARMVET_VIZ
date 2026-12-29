@@ -18,6 +18,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
+import yaml
 from playwright.sync_api import Page, expect
 from shiny.pytest import create_app_fixture
 
@@ -93,6 +94,20 @@ def _node(page: Page, key: str):
 
 def _choose(page: Page, key: str) -> None:
     _node(page, key).click()
+    _wait(page)
+
+
+def _draft(name: str, folder: str = BLUEPRINT_FOLDER) -> Path:
+    """The file `name` of the draft's recipe folder."""
+    main = next(p for p in Path(folder).rglob(DEMO.name))
+    return next(p for p in main.parent.rglob(name))
+
+
+def _open_plot(page: Page, plot: str, folder: str = BLUEPRINT_FOLDER) -> None:
+    """Choose a plot and wait until ITS form is on the page (`_wait` alone can return before the server says it is busy): the box of the name holds the name in its file."""
+    _choose(page, f"plot:{plot}")
+    label = yaml.safe_load(_draft(f"{plot}.yaml", folder).read_text(encoding="utf-8"))["ui_label"]
+    expect(page.locator("#bp-ef_ui_label")).to_have_value(label, timeout=30000)
     _wait(page)
 
 
@@ -173,7 +188,7 @@ def _refused(page: Page, before: dict) -> None:
 
 def test_save_in_the_form_of_one_plot_does_not_write_the_plot_chosen_since(opened):
     page, line = opened
-    _choose(page, "plot:miaou")
+    _open_plot(page, "miaou")
     before = _files()
     with line.held(page):
         _node(page, "plot:year_distribution").click()
@@ -242,4 +257,47 @@ def test_rename_in_the_form_of_one_place_does_not_rename_the_place_chosen_since(
         page.wait_for_timeout(1000)
         page.fill("#bp-place_new_id", "jane_doe_place")
         page.click("#bp-place_rename_do")
+    _refused(page, before)
+
+
+# The three below: an identical step, field or layer also sits in the part chosen since, so the check of the element alone would let the click through.
+def test_delete_of_a_step_in_the_list_of_one_join_does_not_delete_in_the_join_chosen_since(opened):
+    page, line = opened
+    _choose(page, "tier:join:PlasmidFinder_with_metadata:tier1")
+    rows = page.locator(".spv-bp-steps")
+    expect(rows).to_contain_text("polars_unique", timeout=30000)
+    _wait(page)
+    before = _files()
+    with line.held(page):
+        _node(page, "tier:join:ResFinder_with_metadata:tier1").click()
+        page.wait_for_timeout(1000)
+        rows.locator("button", has_text="Delete").nth(1).click()
+    _refused(page, before)
+
+
+def test_delete_of_a_field_of_one_table_does_not_delete_the_field_of_that_name_in_the_table_chosen_since(opened):
+    page, line = opened
+    _choose(page, "fields:Bracken")
+    expect(page.locator(".spv-bp-screen h5", has_text="Bracken")).to_be_visible(timeout=30000)
+    row = page.locator("#bp-fields_table tr", has=page.locator("select[aria-label='Type of sample_id']"))
+    expect(row).to_be_visible(timeout=30000)
+    _wait(page)
+    before = _files()
+    with line.held(page):
+        _node(page, "fields:FastP").click()
+        page.wait_for_timeout(1000)
+        row.locator("button", has_text="Delete").click()
+    _refused(page, before)
+
+
+def test_remove_of_a_layer_of_one_plot_does_not_remove_the_same_layer_of_the_plot_chosen_since(opened):
+    page, line = opened
+    _open_plot(page, "MLST_counts_bar")
+    remove = page.locator("[data-layer='0'] button", has_text="Remove")
+    expect(remove).to_be_visible(timeout=30000)
+    before = _files()
+    with line.held(page):
+        _node(page, "plot:qa_amr_genes_per_sample").click()
+        page.wait_for_timeout(1000)
+        remove.click()
     _refused(page, before)

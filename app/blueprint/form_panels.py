@@ -306,6 +306,9 @@ class FormPanels:
             kind, i = act["act"], int(act["i"])
             if kind == "add":
                 name = str(self.val(self.box_id(sel, "layers", "new"), "") or "")
+                held = m.layers_of(sel)
+                if i < len(held) and name in ("", held[i].get("name") if isinstance(held[i], dict) else ""):
+                    return                  # this button added its layer already: a double click adds one and says nothing more
                 if do(lambda both: m.add_layer(sel, name, change_shared=both), ("new layer",)):
                     self.typed.drop("layer")
                     self._hold_layer(m, sel, i)

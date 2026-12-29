@@ -16,7 +16,6 @@ import shutil
 from pathlib import Path
 
 import pytest
-import yaml
 from playwright.sync_api import Page, expect
 from shiny.pytest import create_app_fixture
 
@@ -24,6 +23,7 @@ from app.blueprint import words
 from app.blueprint.open_forms import CHANGED_MEANWHILE
 from app.tests.conftest import own_run_folder
 from app.tests.test_blueprint_wrong_file_browser import DEMO, Line, _box, _choose, _node, _open_two_files, _wait
+from app.tests.test_blueprint_wrong_file_browser import _draft as _draft_in, _open_plot as _open_plot_in
 
 HERE = Path(__file__).parent
 BLUEPRINT_FOLDER = own_run_folder("blueprint_correct_save")
@@ -49,17 +49,11 @@ def opened(browser, map_app):
 
 
 def _open_plot(page: Page, plot: str) -> None:
-    """Choose a plot and wait until ITS form is on the page (`_wait` alone can return before the server says it is busy): the box of the name holds the name in its file."""
-    _choose(page, f"plot:{plot}")
-    label = yaml.safe_load(_draft(f"{plot}.yaml").read_text(encoding="utf-8"))["ui_label"]
-    expect(page.locator("#bp-ef_ui_label")).to_have_value(label, timeout=30000)
-    _wait(page)
+    _open_plot_in(page, plot, BLUEPRINT_FOLDER)
 
 
 def _draft(name: str) -> Path:
-    """The file `name` of the draft's recipe folder."""
-    main = next(p for p in Path(BLUEPRINT_FOLDER).rglob(DEMO.name))
-    return next(p for p in main.parent.rglob(name))
+    return _draft_in(name, BLUEPRINT_FOLDER)
 
 
 def _message(page: Page):
@@ -239,3 +233,67 @@ def test_apply_this_text_clicked_twice_writes_once_and_a_second_text_from_the_sa
     expect(_message(page)).to_contain_text("Change the text of", timeout=30000)
     assert "# three" in file.read_text()
     expect(_box(page, "Summary_wrangling.yaml")).to_have_value(re.compile("# three"), timeout=30000)
+
+
+def test_text_typed_while_a_redo_brings_back_a_saved_value_never_hides_that_value(opened):
+    page, line = opened
+    _open_plot(page, "miaou")
+    box = page.locator("#bp-ef_ui_label")
+    box.fill("Ola x")
+    page.click("#bp-elem_save")
+    expect(_message(page)).to_contain_text("Change", timeout=30000)
+    _wait(page)
+    page.click("#bp-undo")
+    expect(box).not_to_have_value("Ola x", timeout=30000)
+    _wait(page)
+    with line.held(page):
+        page.click("#bp-redo")
+        page.wait_for_timeout(1000)
+        box.fill("Ola y")
+    expect(box).to_have_value("Ola x", timeout=30000)
+    expect(page.locator("#bp-kept_text")).to_contain_text("Ola y")
+    page.click("#bp-elem_save")
+    _wait(page)
+    assert "Ola x" in _draft("miaou.yaml").read_text() and "Ola y" not in _draft("miaou.yaml").read_text()
+    page.click("#bp-kept_close")
+    expect(page.locator("#bp-kept_text")).to_have_count(0)
+
+
+def test_the_list_of_kept_text_holds_only_what_the_person_typed(opened):
+    page, line = opened
+    _open_plot(page, "miaou")
+    file = _draft("miaou.yaml")
+    box = page.locator("#bp-ef_ui_label")
+    for written, typed in (("Elsewhere one", "Jane typed"), ("Elsewhere two", None)):
+        file.write_text(re.sub(r"(?m)^ui_label:.*$", f'ui_label: "{written}"', file.read_text(), count=1))          # another window of the app
+        if typed:
+            box.fill(typed)
+        page.click("#bp-elem_save")          # the second time nothing is typed: the box holds what the other writer wrote first
+        expect(box).to_have_value(written, timeout=30000)
+        _wait(page)
+    kept = page.locator("#bp-kept_text")
+    expect(kept).to_contain_text("Jane typed")
+    expect(kept).not_to_contain_text("Elsewhere")
+    page.click("#bp-kept_close")
+    expect(kept).to_have_count(0)
+
+
+def test_a_double_click_on_add_layer_adds_one_layer_and_says_nothing_more(opened):
+    page, line = opened
+    _open_plot(page, "miaou")
+    layers = page.locator("[data-layer]")
+    count = layers.count()
+    part = page.locator("[data-part='layers']")
+    part.locator(".selectize-input").click()
+    page.locator(".selectize-dropdown-content [data-value='plotnine_coord_flip']:visible").click()
+    _wait(page)
+    with line.held(page):
+        add = part.locator("button", has_text="Add layer")
+        add.click()
+        page.wait_for_timeout(800)
+        add.click()
+    expect(layers).to_have_count(count + 1, timeout=30000)
+    expect(_message(page)).to_contain_text("Add the layer plotnine_coord_flip")
+    expect(_message(page)).not_to_contain_text("Nothing was changed")
+    page.click("#bp-undo")
+    expect(layers).to_have_count(count, timeout=30000)
