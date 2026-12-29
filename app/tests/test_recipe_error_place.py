@@ -259,6 +259,7 @@ LATER = {
     "pivot": "  - {action: polars_pivot, 'on': [label], index: [sample_id], values: [gene], aggregate_function: first}\n",
     "sample": "  - {action: polars_sample, fraction: 0.5, seed: 1}\n",
     "describe": "  - {action: polars_describe}\n",
+    "pivot with its own fault": "  - {action: polars_pivot, 'on': label, index: [sample_id], values: [gene], aggregate_function: first, maintain_order: true}\n",
 }
 
 
