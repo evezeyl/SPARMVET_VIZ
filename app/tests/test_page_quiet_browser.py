@@ -7,7 +7,7 @@ from __future__ import annotations
 import time
 
 import pytest
-from playwright.sync_api import Page
+from playwright.sync_api import Page, TimeoutError
 from shiny.run import run_shiny_app
 
 from app.tests import page_quiet
@@ -103,6 +103,19 @@ def test_every_message_of_the_page_is_answered_and_a_quiet_page_costs_little(pag
     started = time.monotonic()
     wait_quiet(page)
     assert time.monotonic() - started < page_quiet.QUIET_MS / 1000 + 0.5
+
+
+def test_a_time_limit_that_is_too_short_for_the_app_is_raised(page: Page):
+    page.set_content("<div>x</div>")
+    page.evaluate("() => { document.documentElement.classList.add('shiny-busy'); setTimeout(() => document.documentElement.classList.remove('shiny-busy'), 1500); }")
+    wait_quiet(page, 200)
+
+
+def test_a_page_that_stays_busy_says_what_kept_it(page: Page, monkeypatch):
+    monkeypatch.setattr(page_quiet, "MIN_TIMEOUT_MS", 0)
+    page.set_content('<div id="out" class="recalculating">x</div>')
+    with pytest.raises(TimeoutError, match="'worked_out_again': \['out'\]"):
+        wait_quiet(page, 500)
 
 
 def test_a_lost_connection_is_said_at_once(page: Page):

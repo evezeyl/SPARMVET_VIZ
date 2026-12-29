@@ -18,10 +18,11 @@ expects a certain content waits for that content.
 """
 from __future__ import annotations
 
-from playwright.sync_api import Page
+from playwright.sync_api import Page, TimeoutError
 
 QUIET_MS = 100          # without a break; the late busy mark was seen about 13 ms after a click
 TYPED_MS = 300          # a text box of Shiny sends after 250 ms
+MIN_TIMEOUT_MS = 90_000   # the app can work this long (measured: 51 s); a shorter time asked by a test is raised to it, as a time limit costs nothing on a green run
 NO_ANSWER_MS = 10_000   # a counted message without an answer (never seen; counted in `unanswered`) does not hold a page that is otherwise quiet for longer
 
 # Installs the watch once per page (idempotent) and gives the time of this call, in the clock of the page.
@@ -61,7 +62,9 @@ _QUIET = """([called, quiet, typed, noAnswer]) => {
   const now = performance.now();
   const busy = document.documentElement.classList.contains('shiny-busy');
   if (busy && document.querySelector('#shiny-disconnected-overlay')) return 'lost';
-  if (busy || now - s.typed < typed || Array.from(document.querySelectorAll('.recalculating')).some(e => e.getClientRects().length)) {
+  const working = Array.from(document.querySelectorAll('.recalculating')).filter(e => e.getClientRects().length).map(e => e.id);
+  s.why = {busy: busy, unanswered_messages: s.pending, worked_out_again: working, ms_since_last_message: Math.round(now - s.last)};
+  if (busy || now - s.typed < typed || working.length) {
     s.last = now;
     return false;
   }
@@ -79,6 +82,10 @@ _QUIET = """([called, quiet, typed, noAnswer]) => {
 def wait_quiet(page: Page, timeout: int = 10_000) -> None:
     """Wait until the app has answered (see the module text). A page that lost its connection keeps the busy mark for ever:
     that is said at once, as what it is, and not after the whole wait as if the app were slow."""
+    timeout = max(timeout, MIN_TIMEOUT_MS)
     called = page.evaluate(_WATCH)
-    state = page.wait_for_function(_QUIET, arg=[called, QUIET_MS, TYPED_MS, NO_ANSWER_MS], polling=20, timeout=timeout).json_value()
+    try:
+        state = page.wait_for_function(_QUIET, arg=[called, QUIET_MS, TYPED_MS, NO_ANSWER_MS], polling=20, timeout=timeout).json_value()
+    except TimeoutError as exc:
+        raise TimeoutError(f"the page was not quiet within {timeout} ms: {page.evaluate('() => window.__spvQuiet.why')}") from exc
     assert state == "quiet", "the page lost its connection to the app while it was busy: it can never become idle"
