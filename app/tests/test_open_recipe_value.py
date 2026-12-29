@@ -71,6 +71,31 @@ def test_a_reader_runs_again_only_when_the_recipe_changes(default, reports, seen
     assert run(default, *reports) == seen
 
 
+def test_a_reader_registered_before_the_writer_never_meets_the_recipe_that_was_left():
+    """The writer runs before the other effects of the same message (its priority). Without it, or with a low one, a reader that was registered before the writer
+    runs first: it sees the new choice of the selector beside the recipe that was just left, and would act on that one."""
+    async def play():
+        selector = reactive.Value(None)
+        chosen = reactive.Value("recipe_a")
+        seen: list = []
+
+        @reactive.Effect
+        def _early_reader():
+            if selector() is not None:
+                seen.append((selector(), chosen()))
+
+        inputs = type("Inputs", (), {"data_analysis_recipe_id": lambda _self: selector()})()
+        define_server(inputs, None, None, safe_input=safe_input, chosen_recipe=chosen)
+        await reactive.flush()
+        with reactive.isolate():
+            selector.set("recipe_b")
+        await reactive.flush()
+        _early_reader.destroy()
+        return seen
+
+    assert asyncio.run(play()) == [("recipe_b", "recipe_b")]
+
+
 def test_only_the_server_asks_for_the_deployments_recipe_and_only_the_writer_follows_the_selector():
     """A reader that reads the selector with the deployment's recipe as fallback brings the second draw back."""
     handlers = list((ROOT / "app" / "handlers").glob("*.py"))
