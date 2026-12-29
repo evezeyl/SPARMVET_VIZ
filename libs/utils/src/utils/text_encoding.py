@@ -297,15 +297,12 @@ def detect(path, *, full: bool = False) -> Finding:
 _MARKS = re.compile(rb'[\t\r\n"]')
 
 
-def only_cr_line_ends(path) -> bool:
-    """True when a tab-separated file has lines that end with a carriage return only (the old Mac form, D-1882): a carriage return outside quotes ends a line and NO
-    line feed ends one. A quote opens a quoted field only at the start of a field (as `csv.reader` reads it), so a quote in the middle of a value hides no line end; a
-    carriage return or line feed inside a quoted field is part of the value. Read in blocks, and no further than the first line feed that ends a line. For ASCII-compatible
-    bytes only (UTF-8)."""
+def _marks_outside_quotes(path):
+    """(position, mark) of every tab, carriage return and line feed of a tab-separated file that stands outside a quoted field. A quote opens a quoted field only at the
+    start of a field (as `csv.reader` reads it), so a quote in the middle of a value hides no line end. Read in blocks. For ASCII-compatible bytes only (UTF-8)."""
     quoted = False              # inside a quoted field
     closing = -1                # the position of a quote seen inside a quoted field: it closes it unless the next byte is a quote too
     field_start = 0             # the position at which a field starts
-    carriage = False
     base = 0
     with open(path, "rb") as handle:
         while data := handle.read(CHUNK):
@@ -325,12 +322,43 @@ def only_cr_line_ends(path) -> bool:
                 if mark == b'"':
                     quoted = at == field_start
                     continue
-                if mark == b"\n":
-                    return False
-                carriage = carriage or mark == b"\r"
                 field_start = at + 1
+                yield at, mark
             base += len(data)
+
+
+def only_cr_line_ends(path) -> bool:
+    """True when a tab-separated file has lines that end with a carriage return only (the old Mac form, D-1882): a carriage return outside quotes ends a line and NO
+    line feed ends one. Read no further than the first line feed that ends a line (`_marks_outside_quotes`)."""
+    carriage = False
+    for _, mark in _marks_outside_quotes(path):
+        if mark == b"\n":
+            return False
+        carriage = carriage or mark == b"\r"
     return carriage
+
+
+def bare_carriage_return_line(path) -> Optional[int]:
+    """The line (counted by line feeds, the first is 1) of the first carriage return outside quotes that no line feed follows, in a file whose other lines end with a
+    line feed; None when there is none, or when the file has carriage returns only (`only_cr_line_ends`)."""
+    pending = bare = None       # a carriage return not yet followed; the first one that stayed alone
+    feeds = False
+    for at, mark in _marks_outside_quotes(path):
+        if pending is not None and not (mark == b"\n" and at == pending + 1) and bare is None:
+            bare = pending
+        pending = at if mark == b"\r" else None
+        feeds = feeds or mark == b"\n"
+        if feeds and bare is not None:
+            break
+    bare = pending if bare is None else bare
+    if bare is None or not feeds:
+        return None
+    line, left = 1, bare
+    with open(path, "rb") as handle:
+        while left > 0 and (data := handle.read(min(CHUNK, left))):
+            line += data.count(b"\n")
+            left -= len(data)
+    return line
 
 
 def decode_failure(path, encoding: str) -> Optional[BadByte]:

@@ -85,7 +85,7 @@ def test_the_windows_1252_semicolon_file_and_its_utf8_tab_copy_in_blueprint_and_
     assert up.read()[0].rows == 2
     home_original = check_file(_write(tmp_path, "amr.csv", WINDOWS_SEMICOLON), "amr.csv", HOME_SCHEMA)
     home_copy = check_file(_write(tmp_path, "amr.tsv", UTF8_TAB), "amr.tsv", HOME_SCHEMA)
-    assert not home_original.ok and "comma-separated" in home_original.error and home_copy.ok
+    assert not home_original.ok and "separated by semicolons" in home_original.error and home_copy.ok
 
 
 def _write(folder, name, data):

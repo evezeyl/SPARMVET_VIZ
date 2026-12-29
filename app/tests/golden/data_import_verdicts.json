@@ -56,14 +56,14 @@
   "warnings": []
  },
  "fixture:decimal_in_int#0|test_lab=False": {
-  "error": "Data schema 'T': values that do not fit the declared type. The column 'year' is declared as Int64. The data holds the value '2023.0', which cannot be read as that type. — Suggestion: correct the data, or declare the type that column 'year' really has (Float64 for decimals, String if it is text). Suggestion: list the word in null_values if it means missing.",
+  "error": "Data schema 'T': values that do not fit the declared type. The column 'year' is declared as Int64. The data holds the value '2023.0', which cannot be read as that type. In the file: line 2, column 'Year': '2023.0'. — Suggestion: correct the data, or declare the type that column 'year' really has (Float64 for decimals, String if it is text). Suggestion: list the word in null_values if it means missing.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "fixture:decimal_in_int#0|test_lab=True": {
-  "error": "Data schema 'T': values that do not fit the declared type. The column 'year' is declared as Int64. The data holds the value '2023.0', which cannot be read as that type. — Suggestion: correct the data, or declare the type that column 'year' really has (Float64 for decimals, String if it is text). Suggestion: list the word in null_values if it means missing.",
+  "error": "Data schema 'T': values that do not fit the declared type. The column 'year' is declared as Int64. The data holds the value '2023.0', which cannot be read as that type. In the file: line 2, column 'Year': '2023.0'. — Suggestion: correct the data, or declare the type that column 'year' really has (Float64 for decimals, String if it is text). Suggestion: list the word in null_values if it means missing.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
@@ -210,14 +210,14 @@
   "warnings": []
  },
  "fixture:one_bad_one_good#0|test_lab=False": {
-  "error": "Column(s) ['country', 'sample_id', 'year'] declared in input_fields for 'T' not found in the source file (expected file headers: ['Country', 'Sample ID', 'Year']). — Correct the column headers of the file so that they are spelled exactly as the expected file headers above (upper and lower case count), then upload it again.",
+  "error": "Column(s) ['country', 'sample_id', 'year'] declared in input_fields for 'T' not found in the source file (expected file headers: ['Country', 'Sample ID', 'Year']). The file has the header 'country' for the wanted 'Country': it differs by capital letters. The file has the header 'year' for the wanted 'Year': it differs by capital letters. — Correct the column headers of the file so that they are spelled exactly as the expected file headers above (upper and lower case count), then upload it again.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "fixture:one_bad_one_good#0|test_lab=True": {
-  "error": "Column(s) ['country', 'sample_id', 'year'] declared in input_fields for 'T' not found in the source file (expected file headers: ['Country', 'Sample ID', 'Year']). — Correct the column headers of the file so that they are spelled exactly as the expected file headers above (upper and lower case count), then upload it again.",
+  "error": "Column(s) ['country', 'sample_id', 'year'] declared in input_fields for 'T' not found in the source file (expected file headers: ['Country', 'Sample ID', 'Year']). The file has the header 'country' for the wanted 'Country': it differs by capital letters. The file has the header 'year' for the wanted 'Year': it differs by capital letters. — Correct the column headers of the file so that they are spelled exactly as the expected file headers above (upper and lower case count), then upload it again.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
@@ -294,14 +294,14 @@
   "warnings": []
  },
  "fixture:shared_decimal#0|test_lab=False": {
-  "error": "This file is also the data file of the table 'S', and 'S' cannot read it: Data schema 'S': values that do not fit the declared type. The column 'value' is declared as Int64. The data holds the values '1.5', '2.5', which cannot be read as that type. — Suggestion: correct the data, or declare the type that column 'value' really has (Float64 for decimals, String if it is text). Suggestion: list the word in null_values if it means missing.",
+  "error": "This file is also the data file of the table 'S', and 'S' cannot read it: Data schema 'S': values that do not fit the declared type. The column 'value' is declared as Int64. The data holds the values '1.5', '2.5', which cannot be read as that type. In the file: line 2, column 'value': '1.5'; line 3, column 'value': '2.5'. — Suggestion: correct the data, or declare the type that column 'value' really has (Float64 for decimals, String if it is text). Suggestion: list the word in null_values if it means missing.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "fixture:shared_decimal#0|test_lab=True": {
-  "error": "This file is also the data file of the table 'S', and 'S' cannot read it: Data schema 'S': values that do not fit the declared type. The column 'value' is declared as Int64. The data holds the values '1.5', '2.5', which cannot be read as that type. — Suggestion: correct the data, or declare the type that column 'value' really has (Float64 for decimals, String if it is text). Suggestion: list the word in null_values if it means missing.",
+  "error": "This file is also the data file of the table 'S', and 'S' cannot read it: Data schema 'S': values that do not fit the declared type. The column 'value' is declared as Int64. The data holds the values '1.5', '2.5', which cannot be read as that type. In the file: line 2, column 'value': '1.5'; line 3, column 'value': '2.5'. — Suggestion: correct the data, or declare the type that column 'value' really has (Float64 for decimals, String if it is text). Suggestion: list the word in null_values if it means missing.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
@@ -336,14 +336,14 @@
   "warnings": []
  },
  "fixture:shared_via_s#0|test_lab=False": {
-  "error": "Data schema 'S': values that do not fit the declared type. The column 'value' is declared as Int64. The data holds the values '1.5', '2.5', which cannot be read as that type. — Suggestion: correct the data, or declare the type that column 'value' really has (Float64 for decimals, String if it is text). Suggestion: list the word in null_values if it means missing.",
+  "error": "Data schema 'S': values that do not fit the declared type. The column 'value' is declared as Int64. The data holds the values '1.5', '2.5', which cannot be read as that type. In the file: line 2, column 'value': '1.5'; line 3, column 'value': '2.5'. — Suggestion: correct the data, or declare the type that column 'value' really has (Float64 for decimals, String if it is text). Suggestion: list the word in null_values if it means missing.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "fixture:shared_via_s#0|test_lab=True": {
-  "error": "Data schema 'S': values that do not fit the declared type. The column 'value' is declared as Int64. The data holds the values '1.5', '2.5', which cannot be read as that type. — Suggestion: correct the data, or declare the type that column 'value' really has (Float64 for decimals, String if it is text). Suggestion: list the word in null_values if it means missing.",
+  "error": "Data schema 'S': values that do not fit the declared type. The column 'value' is declared as Int64. The data holds the values '1.5', '2.5', which cannot be read as that type. In the file: line 2, column 'value': '1.5'; line 3, column 'value': '2.5'. — Suggestion: correct the data, or declare the type that column 'value' really has (Float64 for decimals, String if it is text). Suggestion: list the word in null_values if it means missing.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
@@ -382,28 +382,28 @@
   "warnings": []
  },
  "fixture:slugs#0|test_lab=False": {
-  "error": "Column(s) ['country', 'sample_id', 'year'] declared in input_fields for 'T' not found in the source file (expected file headers: ['Country', 'Sample ID', 'Year']). — Correct the column headers of the file so that they are spelled exactly as the expected file headers above (upper and lower case count), then upload it again.",
+  "error": "Column(s) ['country', 'sample_id', 'year'] declared in input_fields for 'T' not found in the source file (expected file headers: ['Country', 'Sample ID', 'Year']). The file has the header 'country' for the wanted 'Country': it differs by capital letters. The file has the header 'year' for the wanted 'Year': it differs by capital letters. — Correct the column headers of the file so that they are spelled exactly as the expected file headers above (upper and lower case count), then upload it again.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "fixture:slugs#0|test_lab=True": {
-  "error": "Column(s) ['country', 'sample_id', 'year'] declared in input_fields for 'T' not found in the source file (expected file headers: ['Country', 'Sample ID', 'Year']). — Correct the column headers of the file so that they are spelled exactly as the expected file headers above (upper and lower case count), then upload it again.",
+  "error": "Column(s) ['country', 'sample_id', 'year'] declared in input_fields for 'T' not found in the source file (expected file headers: ['Country', 'Sample ID', 'Year']). The file has the header 'country' for the wanted 'Country': it differs by capital letters. The file has the header 'year' for the wanted 'Year': it differs by capital letters. — Correct the column headers of the file so that they are spelled exactly as the expected file headers above (upper and lower case count), then upload it again.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "fixture:text_in_int#0|test_lab=False": {
-  "error": "Data schema 'T': values that do not fit the declared type. The column 'year' is declared as Int64. The data holds the value 'abc', which cannot be read as that type. — Suggestion: correct the data, or declare the type that column 'year' really has (Float64 for decimals, String if it is text). Suggestion: list the word in null_values if it means missing.",
+  "error": "Data schema 'T': values that do not fit the declared type. The column 'year' is declared as Int64. The data holds the value 'abc', which cannot be read as that type. In the file: line 2, column 'Year': 'abc'. — Suggestion: correct the data, or declare the type that column 'year' really has (Float64 for decimals, String if it is text). Suggestion: list the word in null_values if it means missing.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "fixture:text_in_int#0|test_lab=True": {
-  "error": "Data schema 'T': values that do not fit the declared type. The column 'year' is declared as Int64. The data holds the value 'abc', which cannot be read as that type. — Suggestion: correct the data, or declare the type that column 'year' really has (Float64 for decimals, String if it is text). Suggestion: list the word in null_values if it means missing.",
+  "error": "Data schema 'T': values that do not fit the declared type. The column 'year' is declared as Int64. The data holds the value 'abc', which cannot be read as that type. In the file: line 2, column 'Year': 'abc'. — Suggestion: correct the data, or declare the type that column 'year' really has (Float64 for decimals, String if it is text). Suggestion: list the word in null_values if it means missing.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
@@ -522,14 +522,14 @@
   "warnings": []
  },
  "fixture:u_text_in_float#0|test_lab=False": {
-  "error": "Data schema 'U': values that do not fit the declared type. The column 'value' is declared as Float64. The data holds the value 'x', which cannot be read as that type. — Suggestion: correct the data, or declare the type that column 'value' really has (String if it is text). Suggestion: list the word in null_values if it means missing.",
+  "error": "Data schema 'U': values that do not fit the declared type. The column 'value' is declared as Float64. The data holds the value 'x', which cannot be read as that type. In the file: line 2, column 'value': 'x'. — Suggestion: correct the data, or declare the type that column 'value' really has (String if it is text). Suggestion: list the word in null_values if it means missing.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "fixture:u_text_in_float#0|test_lab=True": {
-  "error": "Data schema 'U': values that do not fit the declared type. The column 'value' is declared as Float64. The data holds the value 'x', which cannot be read as that type. — Suggestion: correct the data, or declare the type that column 'value' really has (String if it is text). Suggestion: list the word in null_values if it means missing.",
+  "error": "Data schema 'U': values that do not fit the declared type. The column 'value' is declared as Float64. The data holds the value 'x', which cannot be read as that type. In the file: line 2, column 'value': 'x'. — Suggestion: correct the data, or declare the type that column 'value' really has (String if it is text). Suggestion: list the word in null_values if it means missing.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
