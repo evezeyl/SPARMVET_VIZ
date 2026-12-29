@@ -16,6 +16,7 @@ from shiny import ui
 
 from app.blueprint.screen import step_fields
 from app.blueprint.screen_model import Done, Refused, ScreenModel, Shared, build_step, coerce_param, dotted
+from app.blueprint.open_forms import CHANGED_MEANWHILE
 from app.blueprint.settings import BlueprintSettings
 from app.modules.name_budget import name_problem
 from blueprint_arch.draft_session import DraftStore
@@ -470,3 +471,31 @@ def test_an_advice_in_the_form_of_a_step_is_shown_as_a_warning_and_not_as_an_err
     html = _fields_html(model, sel)
     assert html.count('class="spv-bp-note spv-bp-advice"') == 2 and "spv-bp-bad" not in html
     assert "Warning: [X01] Whole step." in html and "[X02] At the box." in html
+
+
+@pytest.mark.parametrize("key, shared, add", [
+    ("layers", "- name: plotnine_geom_bar\n  params: {}\n", lambda m, sel, **kw: m.add_layer(sel, "plotnine_geom_line", **kw)),
+    ("mapping", "x: group\n", lambda m, sel, **kw: m.add_entry(sel, "mapping", "fill", "group", **kw)),
+], ids=["layer", "mapping"])
+def test_change_both_does_not_bring_back_plot_defaults_another_writer_removed(model, key, shared, add):
+    recipe = Path(model.session.recipe_folder) / model.files()[0][0]
+    (recipe.parent / "shared.yaml").write_text(shared)
+    without = recipe.read_text().rstrip("\n") + "\n"
+    # a second place that reads the file, so that a change of it is asked about
+    recipe.write_text(without + f"plot_defaults:\n  {key}: !include shared.yaml\nsecond_reader: !include shared.yaml\n")
+    model.session.reread()
+    sel = model.selection("defaults")
+    assert isinstance(add(model, sel), Shared)                  # the question "Change both" is open
+    recipe.write_text(without)                                  # another writer removes the whole block
+    model.session.reread()
+    answer = add(model, sel, change_shared=True)
+    assert isinstance(answer, Refused) and answer.text == CHANGED_MEANWHILE
+    model.session.reread()
+    assert "plot_defaults" not in model.raw()
+
+
+def test_plot_defaults_not_written_yet_take_their_first_layer(model):
+    sel = model.selection("defaults")
+    assert "plot_defaults" not in model.raw()
+    assert isinstance(model.add_layer(sel, "plotnine_geom_line"), Done)
+    assert model.raw()["plot_defaults"]["layers"] == [{"name": "plotnine_geom_line"}]
