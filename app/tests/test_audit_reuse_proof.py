@@ -8,7 +8,7 @@ Run on the demo, figshare and cgmlst_hamming (a join; no Gallery example has one
 drop at one and two places, an Undo in the middle, a metadata update, a data file changed with the same name, size and time, a changed recipe text, a removed audit folder, a step that
 cannot be applied, every step removed.
 
-The demo recipe has ten tables and takes about twenty minutes: it runs only with SPARMVET_FULL_REUSE_PROOF=1 (before a merge that changes what an add of a step reuses).
+The demo recipe has ten tables and takes about twelve minutes: it runs only with SPARMVET_FULL_REUSE_PROOF=1 (before a merge that changes what an add of a step reuses).
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_audit_reuse_proof.py -q
      SPARMVET_FULL_REUSE_PROOF=1 PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_audit_reuse_proof.py -q
@@ -271,7 +271,7 @@ FULL = os.environ.get("SPARMVET_FULL_REUSE_PROOF") == "1"
 
 
 @pytest.mark.parametrize("recipe_id", [
-    pytest.param(r, marks=pytest.mark.skipif(r.startswith("1_") and not FULL, reason="about 20 minutes: SPARMVET_FULL_REUSE_PROOF=1")) for r in RECIPE_EDITS])
+    pytest.param(r, marks=pytest.mark.skipif(r.startswith("1_") and not FULL, reason="about 12 minutes: SPARMVET_FULL_REUSE_PROOF=1")) for r in RECIPE_EDITS])
 def test_what_is_reused_gives_what_a_computation_anew_gives(recipe_id, tmp_path):
     copy = Copy(tmp_path, recipe_id)
     kept, anew = Side(copy, "kept", False), Side(copy, "anew", True)
