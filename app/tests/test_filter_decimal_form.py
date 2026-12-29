@@ -193,7 +193,7 @@ def _form(monkeypatch, values, dtype, op, inputs=None, draws=1):
         active_home_subtab=reactive.Value("subtab_p"), safe_input=lambda inp, key, default=None: seen.get(key, default),
         _resolve_active_spec=lambda p: {"plot": p}, _resolve_active_lf=lambda spec, tier=None: lf,
         _spec_discrete_axes=lambda spec: (set(), set()), _table_identity=lambda spec, tier: ("t",),
-        home_visits=lambda: next(visits) if draws > 1 else 0)
+        home_visits=lambda: next(visits) if draws > 1 else 0, chosen_recipe=lambda: None)
     with reactive.isolate():
         html = ""
         for _ in range(draws):
