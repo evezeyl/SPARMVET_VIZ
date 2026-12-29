@@ -45,6 +45,7 @@ from app.blueprint.form_text import (Control, coerce_param, element_control, for
                                      untouched)
 from app.blueprint.export_service import Exported, Refused as ExportRefused, export_for_home
 from app.blueprint.form_model import KEYS_WITH_A_PART, FormParts, Part, Row, element_value, problem_line, problem_texts
+from app.blueprint import join_ids
 from app.blueprint.preview_service import Drawn, Place, Preview, PreviewFailed, PreviewService, StepRows
 from app.blueprint.scaffold import KIND_ADDITIONAL, KIND_DATA, KIND_METADATA, ScaffoldRefused, TableChoice, table_schema
 from app.blueprint.settings import BlueprintSettings
@@ -52,10 +53,13 @@ from app.shared.file_check import name_refusal
 from app.shared.catalogues import checker_catalogs
 from app.shared.engines import PlotEngines
 from blueprint_arch.draft_session import DATA_DIR, DraftSession
-from utils import action_names, recipe_branch, recipe_tiers
+from app.shared.build import schemas_of
+from utils import action_names, join_keys, recipe_branch, recipe_tiers
+from utils.entity_words import entity_words
+from utils.recipe_graph import build_graph, source_tables_of_table
 from utils.column_notes import column_notes
 from utils.fix_text import with_fix
-from utils.id_completion import added_line_words
+from utils.id_completion import added_line_words, declared_id_columns
 from utils.step_texts import COLUMN_TEXTS, HEADING, SENTENCE, STEP_WORD_KEYS
 from utils.example_data import example_data_text, read_example_data
 from utils.field_suggest import columns_not_imported, not_imported_sentence, read_text_table
@@ -768,6 +772,65 @@ class ScreenModel(FormParts):
             if section[-1] != sel.ident:
                 names += [n for n in self.columns_of_table(section[-1]).names if n not in names]
         return Known(tuple(names), False)
+
+    def join_id_lines(self, sel: Selection, index: Optional[int], step: Mapping[str, Any]) -> List[str]:
+        """The lines of the join form on the ids that match (D-1791): the values of the key of the table BEFORE step `index` of this tier (None: a new step, at the end) found in the
+        second table, and the reverse, on the example data. `step`: the step as the form stands. Never raises; a table that cannot be built gives one line that says why."""
+        if sel.kind != "tier" or step.get("action") not in join_keys.JOIN_ACTIONS:
+            return []
+        if step.get("action") != action_names.JOIN:
+            return ["Matching ids are counted for a polars_join only: this kind of join does not match equal values alone."]
+        right_id = step.get("right_ingredient")
+        left_keys, right_keys = join_keys.key_columns(step)
+        raw = self.raw()
+        if raw is None or not isinstance(right_id, str) or not right_id or not left_keys or not right_keys:
+            return ["Choose the second table and the key columns to see how many ids match."]
+        count = len(self.steps(sel))
+        at = count if index is None or index > count else index
+        try:
+            return self._count_ids(sel, at, step, right_id, left_keys, right_keys, raw)
+        except Exception as error:  # noqa: BLE001 - the count is information: whatever stops it is said, the form stays
+            return [f"Not counted: {' '.join(str(error).split()) or type(error).__name__}"]
+
+    def _count_ids(self, sel: Selection, at: int, step: Mapping[str, Any], right_id: str, left_keys: list, right_keys: list, raw: dict) -> List[str]:
+        schemas = schemas_of(raw)
+        joins = raw.get("joins") if isinstance(raw.get("joins"), dict) else {}
+        if right_id not in schemas and right_id not in joins:
+            return [f"Not counted: the recipe has no table or join '{right_id}'."]
+        owner = sel.ident if sel.holder in ("schema", "join") else recipe_tiers.named_place_index(raw)[sel.ident][1]
+        first = (recipe_tiers.join_from(joins[owner]) or [None])[0] if owner in joins else owner
+        if sel.holder == "join" and at == 0:
+            left_place = Place(first, 1, None)            # before the first step of a join there is only its first table
+        else:
+            left_place = Place(sel.ident, int(sel.tier[-1]), at)
+        left = self.preview_service.frame(left_place)
+        if isinstance(left, PreviewFailed):
+            return [f"Not counted: the table before this step cannot be built: {' '.join(left.text.split())}"]
+        right = self.preview_service.frame(Place(right_id, 1, None))
+        if isinstance(right, PreviewFailed):
+            return [f"Not counted: {right_id} cannot be built: {' '.join(right.text.split())}"]
+        problem = join_ids.key_problem(left, right, left_keys, right_keys, right_id)
+        if problem:
+            return [problem]
+        # the tables the left one is made of so far: its first table and those joined before this step
+        own = list(recipe_tiers.step_list(joins[owner] if owner in joins else schemas[owner], "tier1"))
+        if sel.holder in ("schema", "join"):
+            own = own[:at]
+        else:
+            own += self.steps(sel)[:at]
+        joined = [first, *(s.get("right_ingredient") for s in own if isinstance(s, dict) and isinstance(s.get("right_ingredient"), str))]
+        graph = build_graph(raw)
+        suffixes = {"", "_right", *(str(s["suffix"]) for s in own if isinstance(s, dict) and s.get("suffix"))}
+
+        def markers(ids: list) -> list:
+            tables = [t for i in ids for t in source_tables_of_table(graph, i)]
+            return [m + suffix for m in self.preview_service.added_markers(tables) for suffix in suffixes]
+
+        entity_ids = {column for schema in schemas.values() for column in declared_id_columns(schema)}
+        is_entity_key = len(left_keys) == 1 and left_keys[0] in entity_ids and right_keys[0] in entity_ids
+        equal = bool(step.get("nulls_equal"))
+        counts = join_ids.count_keys(left, right, left_keys, right_keys, nulls_equal=equal, left_markers=markers(joined), right_markers=markers([right_id]))
+        return join_ids.count_lines(counts, left_keys, right_id, entity_words(raw), is_entity_key, nulls_equal=equal)
 
     def _tier_edit_for_new(self, sel: Selection, step: dict, index: Optional[int]):
         raw = self.raw()

@@ -1510,7 +1510,9 @@ select.spv-bp-typesel { padding-right: 22px; background-position: right 6px cent
 .spv-bp-mapwrap { max-width: 100%; overflow: hidden; }
 .spv-bp-map .spv-lineage[data-single="1"] .spv-lin-list,
 .spv-bp-map .spv-lineage[data-single="1"] .spv-lin-handle,
-.spv-bp-map .spv-lineage[data-single="1"] .spv-lin-staged { display: none; }
+.spv-bp-map .spv-lineage[data-single="1"] .spv-lin-staged,
+.spv-bp-map .spv-lineage[data-single="1"] .spv-lin-switch-label,
+.spv-bp-map .spv-lineage[data-single="1"] .spv-lin-switch { display: none; }      /* BLUEPRINT reduces its map with "Focus the map on this" (D-1788), not with HOME's switch */
 .spv-bp-map .spv-lineage[data-single="1"] .spv-lin-body { height: 300px; }
 .spv-bp-map .spv-lineage[data-single="1"] .spv-lin-mapcol { flex: 1 1 100%; }
 .spv-bp-mapmenu { margin-top: 6px; padding: 6px; background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 6px; }

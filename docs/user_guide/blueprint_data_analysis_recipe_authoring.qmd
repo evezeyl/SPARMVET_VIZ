@@ -46,6 +46,8 @@ To open it, click **Blueprint Architect** in the top navigation. The start page 
 | **Centre, tabs** | **Table** (the table after the step you pick, with the rows before and after each step), **Plot**, **Recipe text**, **Guide** (the guide of the recipe, read only) and **Claude** (the helper, when your setup allows it) |
 | **Right panel** | The form of the part you chose: its steps, **+ Add a step here**, and the fields of the step |
 
+To follow one table or plot, choose it and click **Focus the map on this**: the map keeps what is before and after it. A note says how much is hidden and how many problems are outside what you see. **Show all** brings everything back. Nothing in the recipe changes.
+
 Everything is added through forms, so nothing has to be typed freehand. Each change is one edit that you can undo and redo. BLUEPRINT tells you about problems and never stops you from building; only **Export for HOME** is refused when HOME would refuse the recipe.
 
 ---
@@ -277,6 +279,8 @@ A column may be the exponent of a power, alone or with a minus sign in front (th
 ### Writing a join in BLUEPRINT
 
 A join is a step like the others. Choose the table on the map, click **Branch from here**, choose **New join**, give the join an id and the tables it joins. The form of the join step then sets the key columns and how the tables are joined. If the two key columns have different types, the check says so; nothing is cast for you.
+
+Under the boxes of the join step, the form says how many ids of the left table are found in the right one, how many are not, and the reverse. It uses the data files of your draft, with the steps before the join already applied. Missing values are counted apart. It counts for `polars_join` only. It does not choose the key or the kind of join for you.
 
 ---
 

@@ -492,6 +492,33 @@ class PreviewService:
         except Exception as exc:        # noqa: BLE001 - every failure becomes the plain answer of the place; whose fault it is is said (D-0068)
             return self._failed(place, exc)
 
+    def frame(self, place: Place) -> pl.LazyFrame | PreviewFailed:
+        """The whole table at `place` (not only the first rows), for a count over it, or why it cannot be built (the answer of `preview`)."""
+        with self.reader.look():
+            shown = self._preview(place)
+            if isinstance(shown, PreviewFailed):
+                return shown
+            try:
+                loaded, keys = self._state()
+                tier = self._tier(loaded, keys, place.name, place.tier)
+                step = _step_of(place, len(tier.steps), tier.first)
+                return tier.full()[0] if step == len(tier.steps) else tier.table(step)
+            except Exception as exc:        # noqa: BLE001 - as `preview`
+                return self._failed(place, exc)
+
+    def added_markers(self, tables: list) -> list:
+        """The yes/no columns of those of `tables` to which the completion of the ids added lines (the tables as read)."""
+        with self.reader.look():
+            loaded, _keys = self._state()
+            raw, found = loaded.raw, []
+            schemas = schemas_of(raw)
+            for part in participants(raw):
+                if part.table in tables:
+                    source, _engine, _steps = ingredient_parts(part.table, schemas[part.table], raw, self.reader.locate, self.reader.memo)
+                    if source.select(pl.col(part.marker).sum()).collect().item():
+                        found.append(part.marker)
+            return found
+
     def step_rows(self, place: Place) -> StepRows:
         """The rows after each step of the tier of `place` (step 0: before the first), up to the first step that fails."""
         with self.reader.look():

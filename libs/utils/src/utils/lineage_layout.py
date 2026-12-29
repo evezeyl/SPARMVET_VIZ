@@ -341,7 +341,7 @@ def node_detail(lineage: Lineage, node: LineageNode, shown_steps: int = 6) -> Li
     return lines
 
 
-def view_data(lineage: Lineage, dy: int = DY) -> Dict[str, Any]:
+def view_data(lineage: Lineage, dy: int = DY, only: Optional[set] = None) -> Dict[str, Any]:
     """The JSON of the panel: nodes (with their words and the dots they keep when the lineage is cut around them), arrows, groups (the independent graphs), and one layout for the
     whole recipe (key "") and one for each node that can be chosen (key: its id; the nodes of "around my selection"). Deterministic and JSON-serialisable.
 
@@ -351,12 +351,16 @@ def view_data(lineage: Lineage, dy: int = DY) -> Dict[str, Any]:
     shows the figure with the data of the place the plot reads)."""
     sources = [(_source_node(ds, t1, shown), t1) for ds, t1, shown in lineage.sources]
     nodes_all: List[LineageNode] = [s for s, _ in sources] + list(lineage.nodes)
+    if only is not None:      # BLUEPRINT's focus: only these nodes are drawn, laid out among themselves; the words of a node still tell the whole recipe
+        nodes_all = [n for n in nodes_all if n.id in only]
     ids = [n.id for n in nodes_all]
+    shown_ids = set(ids)
     source_of = {t1: s.id for s, t1 in sources}
     edges_all = [(s.id, t1) for s, t1 in sources] + list(lineage.edges)
     group_of = {i: c.id for c in lineage.components for i in c.nodes}
     for s, t1 in sources:
         group_of[s.id] = group_of[t1]
+    edges_all = [(p, c) for p, c in edges_all if p in shown_ids and c in shown_ids]
     edges = [list(e) for e in edges_all]
     layouts: Dict[str, Dict[str, List[int]]] = {}
     sizes: Dict[str, List[int]] = {}
@@ -388,7 +392,7 @@ def view_data(lineage: Lineage, dy: int = DY) -> Dict[str, Any]:
             put(n.id, around)
         built = []
         if n.choosable:
-            built = list(lineage.reach[n.id].built_from)
+            built = [i for i in lineage.reach[n.id].built_from if i in shown_ids]
         cls = tier_class(n)
         tag = SOURCE_TAG if n.kind == "source" else FIGURE_TAG if n.kind == "P" else RED_TAG if cls == "red" else NOT_A_PLACE_TAG if not n.choosable else ""
         out.append({
@@ -400,6 +404,6 @@ def view_data(lineage: Lineage, dy: int = DY) -> Dict[str, Any]:
             "gnum": group_of[n.id] + 1, "summary": built_from_sentence(lineage, n.id) if n.choosable else "",
             "built_from": built, "around": around,
         })
-    groups = [{"id": c.id, "nodes": [i for i in ids if group_of[i] == c.id], "parents": [i for i in ids if group_of[i] == c.id and i in source_of.values()] or list(c.parents),
-               "first_places": list(c.first_places)} for c in lineage.components]
+    groups = [{"id": c.id, "nodes": [i for i in ids if group_of[i] == c.id], "parents": [i for i in ids if group_of[i] == c.id and i in source_of.values()] or [i for i in c.parents if i in shown_ids],
+               "first_places": [i for i in c.first_places if i in shown_ids]} for c in lineage.components if any(group_of[i] == c.id for i in ids)]
     return {"nodes": out, "edges": edges, "groups": groups, "layouts": layouts, "sizes": sizes, "heads": heads, "glabels": glabels, "top": TOP, "legend": [{"kind": k, "cls": c, "text": t} for k, c, t in LEGEND], "metadata_table": lineage.metadata_table}

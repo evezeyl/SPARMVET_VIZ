@@ -767,6 +767,19 @@ For reading only. It is there only with BLUEPRINT; the button "?Recipe guide" be
 - **In view.** The tabs lie below the map, so what opens one brings it into view: "?Recipe", "?Recipe guide" and the map's "Show in the recipe text" scroll to the tab bar once the tab is drawn (`app/blueprint/into_view.py`, one way for all; an "Open" of a sentence scrolls to the sentence). A tab opened below the fold shows the draft as it is now: the outputs in the tabs have a box of their own (`config/ui/theme.css`), without which the browser side of Shiny does not notice that they are shown.
 - **Code:** `app/blueprint/guide_tab.py`. Tests: `app/tests/test_blueprint_guide_tab.py`, `test_blueprint_guide_tab_browser.py`.
 
+### 8.6 The map reduced to one table or plot (D-1788; built; words, layout and the rules marked PROVISIONAL)
+
+- **How.** "Focus the map on this" in the node menu of the map (a button, reachable by keyboard; a plot is chosen in the tree, a figure dot cannot be clicked). "Show all" in the note above the map ends it.
+- **What stays.** What is before and what is after the chosen node in `utils.recipe_graph` (`lineage_back`, `lineage_forward`); no second computation. A branch that has only the metadata in common is hidden; the metadata itself stays when the chosen table uses it. The metadata chosen: what is built from it (PROVISIONAL). So the other inputs of a later join are hidden, and the note names them (PROVISIONAL).
+- **Said on the page.** How many tables and plots are hidden, and how many problems are outside the focus. The recipe, undo, the checks and the Alerts are untouched.
+- **After an edit.** The focus follows: a table added after the focused one is shown. When the focused node is deleted or renamed, the focus ends and one line says so. It is not saved.
+- HOME's switch "Show: Whole recipe / Around my selection" is hidden on BLUEPRINT's map, so that there is one way to reduce it (PROVISIONAL).
+- **Code:** `app/blueprint/map_panel.py`, `utils/lineage_layout.py` (`view_data(only=)`). Tests: `app/tests/test_blueprint_focus.py`, `test_blueprint_focus_ids_browser.py`.
+
+### 8.7 Matching ids while a join is designed (D-1791; built; words and place PROVISIONAL)
+
+The form of a `polars_join` step says, under its boxes, how many of the left table's key values are found in the right one, how many are not, and the reverse. Counted: the tables as they are at that place of the recipe (after the steps before the join), from the draft's example data through the preview service, computed when a table, a key or `nulls_equal` changes. The recipe's entity word is used when the key is the entity id, else "different values of <columns>"; a key of several columns counts the combinations. Missing values are counted apart (with `nulls_equal` they count as a value). A found value that is only on a line added by the completion of ids is said. Different key types: said, no count. No data, or a table that cannot be built: one line saying why. The other join kinds are not counted, and the form says so. The app chooses no key and no join kind. Code: `app/blueprint/join_ids.py`, `ScreenModel.join_id_lines`. Tests: `app/tests/test_blueprint_join_ids.py`, `test_blueprint_focus_ids_browser.py`.
+
 ---
 
 ## 9. Retiring the old code

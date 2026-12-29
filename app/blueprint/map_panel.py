@@ -8,6 +8,10 @@ branch actions of the end of that tier, the same buttons the right panel offers)
 WHAT IT DOES NOT DRAW. A named place with no steps is not a dot of the map (design 3): it is a place that only the tree reaches. A recipe that cannot be drawn as a graph (a join names a table that
 does not exist) shows "The map cannot be drawn: <why>"; the tree and the forms keep working (D-0009: never blocking).
 
+FOCUS (D-1788). "Focus the map on this" in the node menu reduces the map to what is before or after one table, named place or plot (`utils.recipe_graph`); the lines above the map say how many
+tables, named places and plots are hidden, what the check found there, and "Show all" draws the whole map again. A view only: the recipe, undo, the check and the tree are not touched. The
+focus follows edits and ends, with a line, when its place is no longer in the recipe.
+
 HOW THE TWO MEET. The script keeps the choice in the browser and tells the server through `lineage_chosen` (in single mode: one place); the server selects the tree node of that place. When the
 selection changes by the tree, the server sends the message `lineage_select` with the place; the script marks it and does not answer (no loop). Places where the check found an error carry a "!", places with only advices an "i" (D-1405) (message `lineage_problems`; the map is not drawn again for it). The map is drawn again only when its data changes
 (the JSON is compared before it is written, rule R3), so a click never draws it again (rule R4).
@@ -18,7 +22,7 @@ list of the HOME panel is hidden here (the tree is the list).
 Two-Category Law: `map_view`, `place_of_key`, `key_of_place`, `file_of_selection` are pure (no Shiny); `map_ui`, `map_server` only draw and route.
 
 # @deps
-# provides: function:map_ui, function:map_server, function:map_view, function:place_of_key, function:key_of_place, function:file_of_selection, function:problem_places (returns {place: {errors, advices}}), class:MapView
+# provides: class:Focus, function:focus_target, function:focus_words, function:outside_words, function:map_ui, function:map_server, function:map_view, function:place_of_key, function:key_of_place, function:file_of_selection, function:problem_places (returns {place: {errors, advices}}), class:MapView
 # consumes: app/blueprint/screen_model.py, libs/utils/src/utils/lineage_data.py, libs/utils/src/utils/lineage_layout.py, libs/utils/src/utils/declared_plans.py, libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/recipe_edit.py, app/src/www/lineage_view.js
 # consumed_by: app/blueprint/screen.py, app/tests/test_blueprint_map_panel.py, app/tests/test_blueprint_map_browser.py, app/tests/test_blueprint_place_rename_delete_browser.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 3, 8.1), config/ui/theme.css (sections 38, 41), .claude/knowledge/decision_ledger.md (D-1145, D-1149)
@@ -45,10 +49,26 @@ BRANCH_LABELS = {"new_t2": "New named T2", "new_t3": "New named T3", "new_plot":
 
 
 @dataclass(frozen=True)
+class Focus:
+    """The map reduced to one table or plot (D-1788): `target` its id in the graph (`T1:x`, `T2:x`, `T3:x`, `P:x`), `kept` the ids that are before or after it (itself included),
+    `tables`, `places` (named T2 and T3) and `plots` hidden, `shared_below` True when a table or plot kept after it also reads a hidden one."""
+    target: str
+    name: str
+    kept: frozenset
+    tables: int
+    places: int
+    plots: int
+    shared_below: bool
+
+
+@dataclass(frozen=True)
 class MapView:
-    """What the map shows: the data for the browser (`payload`, the output of `lineage_layout.view_data`), or the plain words why there is none (`problem`)."""
+    """What the map shows: the data for the browser (`payload`, the output of `lineage_layout.view_data`), or the plain words why there is none (`problem`); `focus` when it is reduced;
+    `gone` when the focus asked for is not in the recipe any more."""
     payload: Optional[Dict[str, Any]]
     problem: str = ""
+    focus: Optional[Focus] = None
+    gone: bool = False
 
 
 def _without_loops(raw: dict) -> dict:
@@ -78,8 +98,60 @@ def _without_loops(raw: dict) -> dict:
     return dict(raw, joins=trimmed)
 
 
-def map_view(raw: Any) -> MapView:
-    """The map of a resolved recipe: the shared lineage and layout, or the words why it cannot be drawn. Never raises for a recipe the checker can read."""
+def _focus_of(graph: Any, lineage: Any, target: str) -> Focus:
+    """What is kept and what is hidden when the map is reduced to `target`: before and after come from the graph; only nodes the map draws are counted."""
+    kept = frozenset([target, *graph.lineage_back(target), *graph.lineage_forward(target)])
+    drawn = [n.id for n in lineage.nodes]
+    hidden = [i for i in drawn if i not in kept]
+    kinds = [graph.node(i).kind for i in hidden]
+    below = [i for i in graph.lineage_forward(target) if i in drawn]
+    shared = any(p in hidden for i in below for p in graph.parents(i))
+    node = graph.node(target)
+    entry = graph.place_entry(target) if node.kind in recipe_tiers.NAMED_KINDS else None
+    name = str((entry or {}).get("ui_label") or "").strip() or node.name
+    return Focus(target, name, kept, kinds.count("T1"), sum(1 for k in kinds if k in recipe_tiers.NAMED_KINDS), kinds.count("P"), shared)
+
+
+def focus_target(model: Any, key: str) -> Optional[str]:
+    """The graph id the map can be focused on for a tree key: a plot itself (`P:x`), else the place of the key; None when the key stands for neither."""
+    sel = model.selection(key) if key else None
+    if sel is not None and sel.kind == "plot" and sel.ident:
+        return f"P:{sel.ident}" if place_of_key(model, key) else None
+    return place_of_key(model, key)
+
+
+def focus_words(focus: Focus) -> List[str]:
+    """The lines above a focused map (PROVISIONAL words)."""
+    def count(n: int, one: str) -> str:
+        return f"{n} {one}{'' if n == 1 else 's'}"
+
+    kind = {"P": "plot", "T2": "T2", "T3": "T3"}.get(focus.target.partition(":")[0], "table")
+    lines = [f"Focus on {kind} {focus.name}: the map shows only what is before or after it."]
+    hidden = [count(focus.tables, "table")]
+    if focus.places:
+        hidden.append(count(focus.places, "named place"))
+    if focus.plots:
+        hidden.append(count(focus.plots, "plot"))
+    lines.append(f"Hidden on the map: {', '.join(hidden)}." if focus.tables or focus.places or focus.plots else "Nothing is hidden.")
+    if focus.shared_below:
+        lines.append("A table or plot after it also reads a hidden table: that line is not drawn.")
+    if focus.target == f"T1:{recipe_tiers.METADATA_SCHEMA}":
+        lines.append("The metadata is not drawn on the map: what is shown is built from it.")
+    return lines
+
+
+def outside_words(focus: Focus, problems: Dict[str, Dict[str, int]]) -> str:
+    """What the check found at places the focus hides, "" when nothing (so that a hidden mark is never silent)."""
+    errors = sum(p["errors"] for place, p in problems.items() if place not in focus.kept)
+    advices = sum(p["advices"] for place, p in problems.items() if place not in focus.kept)
+    if not errors and not advices:
+        return ""
+    found = ([f"{errors} error{'' if errors == 1 else 's'}"] if errors else []) + ([f"{advices} piece{'' if advices == 1 else 's'} of information"] if advices else [])
+    return f"Outside the focus the check found {' and '.join(found)} (see the Alerts panel)."
+
+
+def map_view(raw: Any, focus: Optional[str] = None) -> MapView:
+    """The map of a resolved recipe: the shared lineage and layout, or the words why it cannot be drawn. `focus`: the graph id the map is reduced to. Never raises for a recipe the checker can read."""
     if not isinstance(raw, dict):
         return MapView(None, EMPTY_WORDS)
     try:
@@ -89,14 +161,16 @@ def map_view(raw: Any) -> MapView:
             raw = _without_loops(raw)
             graph = build_graph(raw)
         lineage = lineage_of(raw, declared_plan_book(graph))
-        shown = view_data(lineage) if lineage.nodes else None
+        held = _focus_of(graph, lineage, focus) if focus and graph.has_node(focus) else None
+        shown = view_data(lineage, only=held.kept if held else None) if lineage.nodes else None
     except RecipeGraphError as error:
         return MapView(None, f"The map cannot be drawn: {error}")
     except (KeyError, TypeError, ValueError) as error:
         return MapView(None, f"The map cannot be drawn: {error}")
+    gone = bool(focus) and not graph.has_node(focus)
     if shown is None:
-        return MapView(None, EMPTY_WORDS)
-    return MapView(shown)
+        return MapView(None, EMPTY_WORDS, gone=gone)
+    return MapView(shown, focus=held, gone=gone)
 
 
 def _graph_ids(model: Any) -> Dict[str, str]:
@@ -204,7 +278,7 @@ def _safe_json(data: Any) -> str:
 
 def map_ui():
     """The foldable map of the left panel: the map and, under it, the menu of the selected node."""
-    return ui.tags.details(ui.tags.summary("Map of the data", class_="spv-bp-h"), ui.output_ui("map_view_ui"), ui.output_ui("map_menu"), open="open", class_="spv-bp-map")
+    return ui.tags.details(ui.tags.summary("Map of the data", class_="spv-bp-h"), ui.output_ui("map_focus"), ui.output_ui("map_view_ui"), ui.output_ui("map_menu"), open="open", class_="spv-bp-map")
 
 
 def map_server(input, output, session, *, model, rev, selected, pick: Callable[[str], None], text_wanted, place_act: Optional[Callable[[str], None]] = None, centre_tab_id: str = "centre_tab", text_tab_name: str = "Recipe text", text_opened: Optional[Callable[[], None]] = None) -> None:
@@ -213,6 +287,10 @@ def map_server(input, output, session, *, model, rev, selected, pick: Callable[[
     reads to choose its file."""
     map_json: reactive.Value[str] = reactive.Value("")
     map_problem: reactive.Value[str] = reactive.Value(EMPTY_WORDS)
+    focused: reactive.Value[Optional[str]] = reactive.Value(None)       # the graph id the map is reduced to (a view only: nothing of the recipe, not part of undo)
+    focus_shown: reactive.Value[Optional[Focus]] = reactive.Value(None)
+    focus_ended: reactive.Value[str] = reactive.Value("")
+    opened: Dict[str, Any] = {"model": None}
 
     def ns(name: str) -> str:
         return session.ns(name)
@@ -229,13 +307,60 @@ def map_server(input, output, session, *, model, rev, selected, pick: Callable[[
         """The data of the map, written only when it changed (R3), so that a click or a rerun of nothing never draws the map again."""
         rev.get()
         m = model.get()
-        view = map_view(m.raw() if m is not None else None)
+        target = focused.get()
+        with reactive.isolate():
+            if m is not opened["model"]:       # another session: its own map, not reduced
+                opened["model"] = m
+                target = None
+                focused.set(None)
+                focus_ended.set("")
+        view = map_view(m.raw() if m is not None else None, target)
         text = _safe_json(view.payload) if view.payload is not None else ""
         with reactive.isolate():
+            if view.gone:
+                focused.set(None)
+                focus_ended.set(f"The focus ended: {target.partition(':')[2]} is not in the recipe any more (deleted or renamed). The whole map is shown.")
+            focus_shown.set(view.focus)
             if map_json.get() != text:
                 map_json.set(text)
             if map_problem.get() != view.problem:
                 map_problem.set(view.problem)
+
+    @render.ui
+    def map_focus():
+        held = focus_shown.get()
+        if held is None:
+            ended = focus_ended.get()
+            return ui.div(ended, class_="spv-bp-note", role="status") if ended else ui.div()
+        rev.get()
+        key = selected.get()
+        m = model.get()
+        lines = focus_words(held)
+        if m is not None:
+            outside = outside_words(held, problem_places(m))
+            if outside:
+                lines.append(outside)
+            chosen = focus_target(m, key)
+            if chosen and chosen not in held.kept:
+                lines.append("The part chosen in the list is hidden on the map.")
+        return ui.div(*[ui.div(line) for line in lines],
+                      ui.tags.button("Show all", type="button", class_="spv-bp-btn", **{"data-menu": "show-all"}, onclick=_click(ns("map_focus_all"), 1)),
+                      class_="spv-bp-note spv-bp-focus", role="status")
+
+    @reactive.effect
+    @reactive.event(input.map_focus_on)
+    def _focus_on():
+        m = model.get()
+        target = focus_target(m, str(input.map_focus_on())) if m is not None else None
+        if target:
+            focus_ended.set("")
+            focused.set(target)
+
+    @reactive.effect
+    @reactive.event(input.map_focus_all)
+    def _focus_all():
+        focus_ended.set("")
+        focused.set(None)
 
     @render.ui
     def map_view_ui():
@@ -301,6 +426,9 @@ def map_server(input, output, session, *, model, rev, selected, pick: Callable[[
         if sel.kind == "tier" and m.is_named_place(sel):
             buttons.append(ui.tags.button("Rename this place", type="button", class_="spv-bp-btn", **{"data-menu": "rename"}, onclick=_click(ns("map_place"), "rename")))
             buttons.append(ui.tags.button("Delete this place", type="button", class_="spv-bp-btn", **{"data-menu": "delete"}, onclick=_click(ns("map_place"), "delete")))
+        target = focus_target(m, key)
+        if target and target != focused.get():
+            buttons.append(ui.tags.button("Focus the map on this", type="button", class_="spv-bp-btn", **{"data-menu": "focus"}, onclick=_click(ns("map_focus_on"), key)))
         buttons.append(ui.tags.button("Show in the recipe text", type="button", class_="spv-bp-btn", **{"data-menu": "text"}, onclick=_click(ns("map_text"), key)))
         parts.append(ui.div(*buttons, class_="spv-bp-row"))
         return ui.div(*parts, class_="spv-bp-mapmenu")

@@ -147,6 +147,7 @@ PLACES: Tuple[EnginePlace, ...] = tuple(_place(*row) for row in (
     ("app/shared/gate.py", _P, MIXED, "the gate: runs a plan on one row and catches Polars errors; HOME and BLUEPRINT share it"),
     ("app/blueprint/draft_reader.py", _P, MIXED, "hands the shared data check a Polars LazyFrame of a draft recipe table, read by app/shared/build.py from the draft's example data"),
     ("app/blueprint/screen.py", _P, MIXED, "shows the first rows of a previewed Polars table as HTML, with a type annotation and the head of a DataFrame"),
+    ("app/blueprint/join_ids.py", _P, MIXED, "counts the distinct key values of two Polars tables for the join form"),
     ("app/blueprint/preview_service.py", _P, MIXED, "collects the first rows and the row count of a previewed Polars LazyFrame"),
     ("app/modules/export_places.py", _P, MIXED, "types the table of each place as a LazyFrame and writes it as tab-separated text for the export"),
     ("app/shared/opening_build.py", _P, MIXED, "builds the tables as LazyFrames and reads the row count of a stored table"),
