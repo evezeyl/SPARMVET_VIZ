@@ -64,6 +64,10 @@ class Part:
     add: str = ""
     add_choices: Optional[Mapping[str, Sequence[str]]] = None
 
+    def written(self) -> List[Tuple[Any, ...]]:
+        """The places of the recipe the boxes and buttons of the part can write: what its form compares."""
+        return [row.path for row in self.rows if row.control is not None or row.remove]
+
 
 def element_value(kind: str, control: Control, got: Any, *, required: bool = False) -> Any:
     """The value a changed box of a key of an element stands for, by the kind of the key."""
