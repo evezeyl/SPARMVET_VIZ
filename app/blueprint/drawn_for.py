@@ -5,7 +5,7 @@ while the file or the part they stand for changes, and the server can have drawn
 
 - the box of the tab "Recipe text" carries the number of its drawing (`TextBoxes`): what is typed and "Apply this text" come back with that number, and the server
   knows the draft, the file and the file's text of that drawing;
-- every other form carries a `data-drawn` value (`stamp`, then the content of its part) on its wrapper: a click or a change inside it sends that value first, and the
+- every other form carries a `data-drawn` value (`stamp`; a form of the right panel adds the content of what it writes) on its wrapper: a click or a change inside it sends that value first, and the
   server writes only when the form is still the one it would draw now and its part was changed by nobody else since (writes made from the screen itself are no change).
 
 # @deps
@@ -91,7 +91,8 @@ def script(typed_text_id: str, drawn_id: str, typed_in_id: str, file_id: str, bo
   }}
   function boxesOf(root) {{ return Array.prototype.filter.call(root.querySelectorAll(BOXES), function (box) {{ return keyOf(box) !== null; }}); }}
   function clicked(target) {{
-    var form = target && target.closest ? target.closest('[data-drawn]') : null;
+    // the boxes of the whole panel, not only of the part clicked: each is judged by the stamp of its own part (`drawnOf`)
+    var form = target && target.closest ? target.closest('[data-drawn]:not([data-sub])') : null;
     var boxes = form ? boxesOf(form) : [], listed = [], button = target && target.closest ? target.closest('button') : null;
     function partOf(node) {{ return node.parentElement.closest('[data-part]'); }}
     // the click writes a box when it is the Save button of the box's part, or the box itself (format, scale); another button leaves what is typed unsaved

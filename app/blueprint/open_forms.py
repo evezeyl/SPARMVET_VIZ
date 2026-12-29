@@ -4,7 +4,7 @@ An element with no name (a step of a tier, a layer of a plot; `Held`) is known b
 element at that number. So an open form remembers the element itself as it was when the form was opened, and writes only where that element still is.
 
 # @deps
-# provides: class:Held, class:Drawn, function:mark, function:content_mark, function:is_there
+# provides: class:Held, class:Drawn, function:mark, function:mark_at, function:unmoved, function:content_mark, function:is_there
 # consumes: —
 # consumed_by: app/blueprint/screen.py, app/blueprint/form_panels.py, app/tests/test_blueprint_open_forms.py, app/tests/test_blueprint_two_windows_browser.py
 # doc: .claude/design/spaces/BLUEPRINT.md (section 2.2)
@@ -23,6 +23,17 @@ CHANGED_MEANWHILE = "What you clicked was changed or moved meanwhile. Nothing wa
 def mark(element: Any) -> str:
     """A short text that is the same for the same element, whatever the order of its keys."""
     return hashlib.sha1(json.dumps(element, sort_keys=True, default=repr).encode("utf-8")).hexdigest()
+
+
+def mark_at(items: Sequence[Any], index: int) -> Optional[str]:
+    """The `mark` of element number `index`; None when the list has none."""
+    return mark(items[index]) if 0 <= index < len(items) else None
+
+
+def unmoved(items: Sequence[Any], index: int, own: str, to: Optional[int] = None, beside: Optional[str] = None) -> bool:
+    """True when element number `index` is still the one a button was drawn for (`own`, its `mark`). For Up and Down `to` is the number it changes places with, and the
+    element there must also be the one shown (`beside`, its `mark_at`)."""
+    return mark_at(items, index) == own and (to is None or mark_at(items, to) == beside)
 
 
 @dataclass(frozen=True)
@@ -84,4 +95,4 @@ class Drawn:
         return cls(tuple(tuple(path) for path in paths), mark([value_at(raw, path) for path in paths]))
 
 
-__all__ = ["CHANGED_MEANWHILE", "Drawn", "Held", "content_mark", "is_there", "mark", "value_at"]
+__all__ = ["CHANGED_MEANWHILE", "Drawn", "Held", "content_mark", "is_there", "mark", "mark_at", "unmoved", "value_at"]
