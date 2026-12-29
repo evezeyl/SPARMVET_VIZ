@@ -93,23 +93,29 @@ The metadata is your own table about the samples: one tab-separated text file (`
 
 | Column, as in the file | Type | Must the column be there | May a cell be empty | What it is |
 |---|---|---|---|---|
-| `sample_id` | text | yes | no: such a line belongs to no sample | the sample; it links the metadata to the result files |
+| `sample_id` | text | yes | yes: the file is accepted, but that line belongs to no sample | the sample; it links the metadata to the result files |
 | `Source` | text | yes | yes | Biological Source. Any text: the recipe sets no list |
 | `Year` | number | yes | yes | Collection Year. Write a whole year, such as 2024 |
 | `Country` | text | yes | yes | Origin Country. Any text: the recipe sets no list |
 
+**Years:** only 2023 to 2025 are shown in the MLST Bar and the Year Distribution. A sample with no year, or with another year, is not in these two figures; it stays in the other figures.
+
+There must be no empty line at the end of the file.
+
 - **The link:** write each `sample_id` exactly as the result files write it (capitals and leading zeros count; spaces at the start and end are removed).
 - **One line per sample.**
 - **Empty cell:** it means "no value". Leave it empty; do not write `NA` or `-`. In `Source` and `Country` those are read as names, and in `Year` they are refused.
-- **What no value does:** the sample stays. In the multidrug and plasmid figures it is in the group `no source` or `no country`; a sample with no year is left out of the sequence type and year figures.
+- **What no value does:** the sample stays. In the multidrug and plasmid figures it is in the group `no source` or `no country`.
 
 **The app refuses the file** when a column above is missing or spelled differently; a `Year` is not a number (`2024,0` is not); a `sample_id` is there twice; a line has too few or too many fields; it is not a `.tsv` file; or it is exactly the file already in use. When you replace only the metadata, it also refuses a `sample_id` that is not among the samples of your analysis.
 
 **The app accepts it and warns** when you replace only the metadata and some samples are not described: the metadata is then not complete, and the app adds a line for each of them. It does not ask you to confirm the ids.
 
-**Check the ids yourself when you upload the metadata together with new result files.** A `sample_id` that no result file has is then accepted: it becomes a sample with no results, and it is counted in n of the multidrug and plasmid figures. A line with an empty `sample_id` belongs to no sample and is accepted too. After the upload, read the red block above the tabs: it says which lines were added.
+**Check the ids.** When you upload the metadata together with new result files, the app asks nothing about the ids. It accepts a `sample_id` that no result file has (that sample is counted in n of the multidrug and plasmid figures), a sample of your result files with no metadata line, and a line with an empty `sample_id`.
 
-This recipe also reads the metadata file for two check tables (QA year types, QA aggregated no key).
+1. Before the upload: check that the ids in the metadata are those of your result files.
+2. After the upload: open "Show the log of the ids" in the red block above the tabs. The block gives counts for each table; the ids are in the log. A line with an empty `sample_id` is counted as a line with no usable id. The block can be there after a correct upload too, for example when a result file has no line for a sample.
+3. If the metadata holds a wrong id: a corrected metadata file uploaded alone is refused, because it lacks the wrong id. Open the app again, choose this recipe, press "Start a new session with data I choose" when HOME lists your sessions, and upload all files together.
 
 Example of three lines (invented values), with a tab between the columns:
 

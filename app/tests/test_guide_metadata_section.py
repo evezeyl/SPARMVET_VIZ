@@ -150,3 +150,49 @@ def test_na_means_no_value_only_in_the_column_of_the_diagnosis():
     assert recipe["null_values"] == [""] and own == {"final_diagnosis": ["", "NA", "n/a"]}
     demo = load_data_analysis_recipe(RECIPES["1_test_data_ST22_dummy"]).raw["metadata_schema"]
     assert demo["null_values"] == [""] and {s: f["null_values"] for s, f in demo["input_fields"].items() if "null_values" in f} == {"sample_id": ["", "-"]}
+
+
+def _table(section: str) -> dict[str, list[str]]:
+    """column -> [type, must the column be there, may a cell be empty, what it is]"""
+    return {m[0]: [c.strip() for c in m[1].split("|")] for m in re.findall(r"^\| `([^`]+)` \|(.*)\|$", section, re.MULTILINE)}
+
+
+@pytest.mark.parametrize("name", GUIDED)
+def test_must_be_there_and_may_be_empty_are_what_the_app_does(name, tmp_path):
+    upload = Upload(name, tmp_path)
+    for column, (_, there, empty, _what) in _table(_guide_section(name)).items():
+        i = upload.head.index(column)
+        without = upload(upload.head[:i] + upload.head[i + 1:], [r[:i] + r[i + 1:] for r in upload.rows])
+        assert there.startswith("yes") is (not without.ok), f"{column}: must the column be there"
+        assert empty.startswith("yes") is upload.changed(column, "").ok, f"{column}: may a cell be empty"
+
+
+@pytest.mark.parametrize("name", GUIDED)
+def test_an_empty_line_at_the_end_is_refused_as_the_section_says(name, tmp_path):
+    upload = Upload(name, tmp_path)
+    assert "no empty line at the end of the file" in _guide_section(name)
+    assert not upload(upload.head, [*upload.rows, []]).ok
+
+
+def _places_that_keep_some_years(node, found: dict) -> dict:
+    """place id -> (first year, last year), for every named place of the recipe whose steps keep the samples of some years only"""
+    for key, value in node.items() if isinstance(node, dict) else []:
+        for step in value.get("steps", []) if isinstance(value, dict) else []:
+            if step.get("action") == "modif_filter" and step.get("column") == "year" and step.get("op") == "between":
+                found[key] = tuple(step["value"])
+        _places_that_keep_some_years(value, found)
+    return found
+
+
+@pytest.mark.parametrize("name", GUIDED)
+def test_the_section_names_the_years_and_the_figures_that_keep_only_those(name):
+    raw = load_data_analysis_recipe(RECIPES[name]).raw
+    places = _places_that_keep_some_years(raw, {})
+    plots = [plot for group in raw["analysis_groups"].values() for plot in group["plots"].values() if plot.get("from") in places]
+    section = _guide_section(name)
+    if not plots:
+        assert "**Years:**" not in section
+        return
+    (first, last), = {places[plot["from"]] for plot in plots}
+    line = next(line for line in section.split("\n") if line.startswith("**Years:**"))
+    assert f"only {first} to {last} are shown in the " + " and the ".join(plot["ui_label"] for plot in plots) + "." in line

@@ -77,7 +77,7 @@ The metadata is your own table about the samples: one tab-separated text file (`
 
 | Column, as in the file | Type | Must the column be there | May a cell be empty | What it is |
 |---|---|---|---|---|
-| `sample_id` | text | yes | no: such a line belongs to no sample | the sample; it links the metadata to the test and gene files |
+| `sample_id` | text | yes | yes: the file is accepted, but that line belongs to no sample | the sample; it links the metadata to the test and gene files |
 | `host_animal_species` | text | yes | yes | host species (the example data write the scientific name). In no figure |
 | `host_animal_common` | text | yes | yes | host animal. The two figures "by host" group by it |
 | `specimen_source_tissue` | text | yes | yes | where the specimen is from. In no figure |
@@ -85,6 +85,8 @@ The metadata is your own table about the samples: one tab-separated text file (`
 | `animal_infection_site_uti` | text | yes | yes | infection site: urinary tract or not. In no figure |
 
 The recipe sets no list of allowed values in any column.
+
+There must be no empty line at the end of the file.
 
 - **The link:** write each `sample_id` exactly as the test and gene files write it (capitals and leading zeros count; spaces at the start and end are removed).
 - **One line per sample.**
@@ -95,7 +97,11 @@ The recipe sets no list of allowed values in any column.
 
 **The app accepts it and warns** when you replace only the metadata and some samples are not described: the metadata is then not complete, and the app adds a line for each of them. It does not ask you to confirm the ids.
 
-**Check the ids yourself when you upload the metadata together with new test and gene files.** A `sample_id` that neither has is then accepted: lines are added for it, and it is not counted as tested. A line with an empty `sample_id` belongs to no sample and is accepted too. After the upload, read the red block above the tabs: it says which lines were added.
+**Check the ids.** When you upload the metadata together with new test and gene files, the app asks nothing about the ids. It accepts a `sample_id` that neither the test file nor the gene file has (lines are added for it, and it is not counted as tested), a sample of your test and gene files with no metadata line, and a line with an empty `sample_id`.
+
+1. Before the upload: check that the ids in the metadata are those of your test and gene files.
+2. After the upload: open "Show the log of the ids" in the red block above the tabs. The block gives counts for each table; the ids are in the log. A line with an empty `sample_id` is counted as a line with no usable id. The block can be there after a correct upload too, for example when a result file has no line for a sample.
+3. If the metadata holds a wrong id: a corrected metadata file uploaded alone is refused, because it lacks the wrong id. Open the app again, choose this recipe, press "Start a new session with data I choose" when HOME lists your sessions, and upload all files together.
 
 Example of three lines (invented values), with a tab between the columns:
 
