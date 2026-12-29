@@ -423,10 +423,12 @@ def apply_declared(lf: pl.LazyFrame, dataset_name: str, schema: Dict[str, Any], 
     # one pass finds every value that the declared type cannot read, so the error names the column and the values
     bad = lf.select([pl.col(slug).filter(flag).unique(maintain_order=True).head(EXAMPLES).implode().alias(slug) for slug, flag in checks.items()]).collect()
     problems, tips, holds_empty = [], [], []
+    refused: Dict[str, List[str]] = {}
     for slug in checks:
         values = bad[slug][0].to_list()
         if not values:
             continue
+        refused[slug] = values
         if fields[slug]["type"] == "Enum":
             levels = ", ".join(str(c) for c in fields[slug]["categories"])
             plural = len(values) != 1
@@ -448,5 +450,6 @@ def apply_declared(lf: pl.LazyFrame, dataset_name: str, schema: Dict[str, Any], 
     if problems:
         error = _fail(f"Data schema '{dataset_name}': values that do not fit the declared type. " + " ".join(problems), " ".join(dict.fromkeys(tips)))
         error.holds_empty_cell = bool(holds_empty)      # the app adds what it knows and the reader does not: whose copy of the recipe was read
+        error.refused_values = refused                   # the reader of the file says on which lines they stand (file_faults.value_places)
         raise error
     return lf.with_columns(parsed)

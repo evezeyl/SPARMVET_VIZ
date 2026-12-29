@@ -1,7 +1,7 @@
 # engine: python-polars (reads data files into Polars tables with the declared types)
 # @deps
 # provides: function:check_text_encoding (TL3: the words of a refusal; the detection is utils.text_encoding), function:ingest (W5: the caller names the file), function:find_dataset_file, function:read_as_declared, function:ingest_file, function:file_kind, function:validate_read, function:check_row_widths
-# consumes: libs/ingestion/src/ingestion/declared.py, libs/ingestion/src/ingestion/repeated_lines.py (the lines that are there more than once, D-0747)
+# consumes: libs/ingestion/src/ingestion/file_faults.py (the words of a refusal), libs/ingestion/src/ingestion/declared.py, libs/ingestion/src/ingestion/repeated_lines.py (the lines that are there more than once, D-0747)
 #           libs/utils/src/utils/pipeline_error.py (PipelineError — DIAG-RUNTIME-INGESTION-1)
 #           libs/utils/src/utils/text_encoding.py (detect: the one detector of the encoding of a text file, TL3)
 # consumed_by: app/modules/orchestrator.py (find_dataset_file, validate_read: the one full read of a source file at read time, ADR-034), app/modules/data_import_check.py (ingest_file, file_kind: the Data Import check is this read), libs/transformer/tests/debug_assembler.py
@@ -10,6 +10,7 @@
 import polars as pl
 from pathlib import Path
 from typing import Dict, Any, Tuple, Optional
+from ingestion import file_faults
 from ingestion.repeated_lines import RepeatFinder, of_parquet
 from utils import text_encoding
 from utils.errors import IngestionError, NotUtf8Error, OldLineEndsError
@@ -48,7 +49,8 @@ def import_declared_columns(lf: pl.LazyFrame, dataset_name: str, fields_data: Di
         pe = PipelineError(
             component="ingestion",
             problem=(f"Column(s) {sorted(absent)} declared in input_fields for '{dataset_name}' not found in the "
-                     f"source file (expected file headers: {sorted(absent.values())})."),
+                     f"source file (expected file headers: {sorted(absent.values())})."
+                     + file_faults.header_hints(list(absent.values()), available_cols, list(wanted.values()))),
             location=f"ingest(dataset_name='{dataset_name}')",
             fix=(
                 "The file header must match original_name exactly (spelling and case); the slug is used "
@@ -213,11 +215,14 @@ def ingest_file(path: Path, dataset_name: str, dataset_schema: Dict[str, Any], k
     try:
         lf = read_as_declared(lf, dataset_name, dataset_schema, shown)
     except IngestionError as err:
-        if err.__cause__ is None:
-            _short_row_first(None if kind == "parquet" else path, dataset_name, shown)
+        text_path = None if kind == "parquet" else path
         # a rule of the recipe (headers, types) has no cause and is kept as it is; a failure of the reading has the reader's error as cause
         if err.__cause__ is not None:
-            raise _unreadable(shown, err.__cause__) from err.__cause__
+            plain = _unreadable(shown, err.__cause__)
+            plain.__cause__ = err.__cause__      # before the rewording: a failure of the reader is not looked at again for a short row
+            _explain_refusal(plain, text_path, dataset_name, dataset_schema, shown)
+            raise plain
+        _explain_refusal(err, text_path, dataset_name, dataset_schema, shown)
         raise
     validate_read(lf, dataset_name, shown, path=None if kind == "parquet" else path, repeats_to=repeats_to)
     if kind == "parquet" and repeats_to is not None:
@@ -225,26 +230,50 @@ def ingest_file(path: Path, dataset_name: str, dataset_schema: Dict[str, Any], k
     return lf
 
 
-def _short_row_first(path: Optional[Path], dataset_name: str, file_name: str) -> None:
-    """Called when a declared type cannot read a file (`path`: a tab-separated file, None for another kind). A line with too few fields is read as empty cells
-    (D-1855), so the type refusal would name a cell the person never wrote: the short line is the fault and is told, with its number."""
-    if path is not None:
-        check_row_widths(path, dataset_name, file_name)
+def _reword(error: IngestionError, message: str, tip: str) -> None:
+    """Change the words of a refusal; its type, its cause and what the app reads from it stay."""
+    error.message, error.tip, error.args = message, tip, (message,)
 
 
-def _numbered_rows(path: Path):
-    """(the line a row starts on, its fields) of every row of a tab-separated file, the header and the blank lines included; a blank line has no field. A quoted
-    field may hold a newline, so a row can take several lines."""
-    import csv
-    # WHY replace is safe: the whole file was already checked as strict UTF-8 by check_text_encoding (validate_read, ingest); only field counts, line numbers and
-    # the comparison of rows with rows of the same file leave here
-    with open(path, newline="", encoding="utf-8", errors="replace") as handle:
-        reader = csv.reader(handle, delimiter="\t", quotechar='"')
-        previous_end = 0
-        for row in reader:
-            start = previous_end + 1
-            previous_end = reader.line_num
-            yield start, row
+def _add_line_ends(error: IngestionError, path: Path) -> None:
+    """Name the mixed line ends of a refused file, when it has them."""
+    found = file_faults.line_end_fault(path)
+    if found and found[0] not in error.message:
+        _reword(error, error.message + found[0], f"{error.tip} {found[1]}")
+
+
+def _explain_refusal(error: IngestionError, path: Optional[Path], dataset_name: str, dataset_schema: Dict[str, Any], file_name: str) -> None:
+    """Make the refusal of a tab-separated file (`path`; None for another kind, which is left as it is) say what to correct in the file: another separator or
+    lines above the column names, the line of a short row, the lines of the refused values, mixed line ends. It only rewords `error`, or raises the refusal
+    of the short row in its place; a file that is refused stays refused."""
+    if path is None:
+        return
+    evidence = error.pipeline_error.evidence if error.pipeline_error is not None else None
+    layout = None
+    if evidence and "missing" in evidence:
+        headers = file_faults.wanted_headers(dataset_schema)
+        layout = file_faults.layout_fault(path, headers)
+        if layout:
+            _reword(error, f"The file '{file_name}' (table '{dataset_name}') is not read: {layout[0]} "
+                           f"(expected file headers: {[file_faults.shown(h) for h in sorted(headers)]}).", layout[1])
+            error.pipeline_error = None      # WHY: the panel would else advise to respell the headers
+    if not layout and error.__cause__ is None:
+        # A line with too few fields is read as empty cells (D-1855), so the type refusal would name a cell the person never wrote: the short line is the fault
+        try:
+            check_row_widths(path, dataset_name, file_name)
+        except IngestionError as short:
+            _add_line_ends(short, path)
+            raise short from None
+    refused = getattr(error, "refused_values", None)
+    if refused:
+        fields = dataset_schema.get("input_fields") or {}
+        headers = {slug: (fields[slug] or {}).get("original_name") or slug for slug in refused}
+        strips = {slug: (fields[slug] or {}).get("strip", dataset_schema["strip"]) for slug in refused}
+        types = {slug: fields[slug]["type"] for slug in refused}
+        _reword(error, error.message + file_faults.value_places(path, refused, headers, strips)
+                + file_faults.decimal_comma_hint(refused, types), error.tip)
+    if not layout:
+        _add_line_ends(error, path)
 
 
 def _data_rows(path: Path):
@@ -252,7 +281,7 @@ def _data_rows(path: Path):
     row of one empty value (as Polars reads it); no other accepted table has a blank line between rows."""
     header_seen = False
     blank: list = []
-    for start, row in _numbered_rows(path):
+    for start, row in file_faults.numbered_rows(path):
         if not row:
             if header_seen:
                 blank.append(start)
@@ -283,7 +312,7 @@ def check_row_widths(path: Path, dataset_name: str, file_name: str, repeats_to: 
     width = None
     first_blank = None          # the line of the first blank line of a run of blank lines after the header (D-1486)
     blank_rows = 0              # the blank lines of that run: rows of a one-column table when a row follows them
-    for start, row in _numbered_rows(path):
+    for start, row in file_faults.numbered_rows(path):
         if not row:
             if width is not None:       # a blank FIRST line is skipped by Polars and changes no row: not recorded
                 blank_rows += 1
@@ -338,13 +367,18 @@ def validate_read(lf: pl.LazyFrame, dataset_name: str, file_name: str, path: Opt
     if path is not None:
         check_text_encoding(Path(path), dataset_name, file_name, full=True)    # before the collect: the reader's own error would hide the encoding
     try:
-        lf.null_count().collect(engine="streaming")
-    except CONTENT_ERRORS as exc:
+        try:
+            lf.null_count().collect(engine="streaming")
+        except CONTENT_ERRORS as exc:
+            if path is not None:
+                check_row_widths(Path(path), dataset_name, file_name)    # raises with the line number when the cause is a row of the wrong width
+            raise _unreadable(file_name, exc, dataset_name) from exc
         if path is not None:
-            check_row_widths(Path(path), dataset_name, file_name)    # raises with the line number when the cause is a row of the wrong width
-        raise _unreadable(file_name, exc, dataset_name) from exc
-    if path is not None:
-        check_row_widths(Path(path), dataset_name, file_name, repeats_to=repeats_to)
+            check_row_widths(Path(path), dataset_name, file_name, repeats_to=repeats_to)
+    except IngestionError as err:
+        if path is not None:
+            _add_line_ends(err, Path(path))
+        raise
 
 
 def ingest(path: Path, dataset_name: str, dataset_schema: Dict[str, Any]) -> pl.LazyFrame:
@@ -364,8 +398,7 @@ def ingest(path: Path, dataset_name: str, dataset_schema: Dict[str, Any]) -> pl.
     try:
         return read_as_declared(lf, dataset_name, dataset_schema, path.name)
     except IngestionError as err:
-        if err.__cause__ is None:      # a type refusal; with a cause the reader itself failed, and its own words are told
-            _short_row_first(None if file_kind(path) == "parquet" else path, dataset_name, path.name)
+        _explain_refusal(err, None if file_kind(path) == "parquet" else path, dataset_name, dataset_schema, path.name)
         raise
 
 

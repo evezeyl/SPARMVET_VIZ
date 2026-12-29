@@ -227,7 +227,7 @@ def test_a_tsv_whose_content_is_comma_separated_is_refused_by_the_ingestions_rea
 
 # -- formats the stored path cannot hold ------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("name,words", [("T.csv", "comma-separated"), ("T.xlsx", "Excel"), ("T.xls", "Excel"), ("T.parquet", "Parquet"), ("T.txt", "not a file type")])
+@pytest.mark.parametrize("name,words", [("T.csv", "is a .csv file"), ("T.xlsx", "Excel"), ("T.xls", "Excel"), ("T.parquet", "Parquet"), ("T.txt", "not a file type")])
 def test_a_file_the_stored_tsv_cannot_hold_is_refused_with_why_and_what_to_do(world, name, words):
     before = world.t.read_bytes()
     out = run(world, world.upload(name, T_OWN.replace("\t", ",") if name.endswith("csv") else T_OWN, "T"))

@@ -2246,7 +2246,8 @@ def define_server(input, output, session, *,
             )
 
         except Exception as e:      # told: the alert in the place of the theater carries the reason
-            return ui.div(plain_markdown(f"**Data Assembly Failed**: {e}"), class_="alert alert-danger")
+            # the reason may quote a header or a cell of a data file: it is shown as plain text
+            return ui.div(ui.tags.strong("Data Assembly Failed"), f": {e}", class_="alert alert-danger")
         lf_full.collect_schema().names()      # the stored table can be read (a failure here was never the alert above)
         return None
 
