@@ -283,6 +283,18 @@ def test_a_refused_validate_says_the_join_step_its_line_and_the_repeated_key(tmp
     assert "did not fulfill" not in text and str(tmp_path) not in text, text
 
 
+def test_two_refused_joins_each_say_their_step_and_line(tmp_path):
+    joined_recipe(tmp_path, "nothing after")
+    (tmp_path / "steps.yaml").write_text("steps:\n" + SORT + JOIN_STEP + JOIN_STEP, encoding="utf-8")
+    orchestrator = DataOrchestrator(tmp_path, allowed_data_folders=[tmp_path])
+    with pytest.raises(TransformationError) as caught:
+        orchestrator.materialize_tier1("joined", "J", tmp_path / "out.parquet")
+    text = str(caught.value)
+    assert "assembly step 2:" in text and "assembly step 3:" in text, text
+    assert "File steps.yaml, line 3 (included from joined.yaml, line 31) (joins.J.tier1.steps[2])" in text, text
+    assert "File steps.yaml, line 4 (included from joined.yaml, line 31) (joins.J.tier1.steps[3])" in text, text
+
+
 # -- a message that holds a line of the template is made again when the template changes ---------------------------------------
 
 def test_the_kept_check_of_a_session_copy_is_made_again_when_the_template_changes(tmp_path):
