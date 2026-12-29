@@ -281,3 +281,10 @@ def test_a_csv_that_is_too_large_to_be_read_is_not_looked_into(tmp_path, monkeyp
     with size_limits.using(max_data_file_mb=1):
         error = upload(tmp_path, "sample_id;value\n" + "s1;1\n" * 300_000, name="D.csv")
     assert not looked and "is a .csv file." in error
+
+
+@BOTH
+@pytest.mark.parametrize("above", ["# columns;sample_id;value", "Run of Jane Doe, sample_id, value"], ids=["semicolons", "commas"])
+def test_a_line_that_lists_the_names_above_a_tab_header_is_a_title_line_not_a_separator(tmp_path, told, above):
+    message = told(tmp_path, f"{above}\nsample_id\tvalue\ns1\t1\n")
+    assert "separated by" not in message and "the column names stand in line 2" in message

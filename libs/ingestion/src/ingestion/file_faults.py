@@ -121,9 +121,11 @@ def separator_of(path: Path, wanted: List[str]) -> Optional[str]:
     rows = _head(path)
     if len(wanted) < 2 or not rows:
         return None          # one name among the pieces of a line says too little: "MIC, value" may be the header of one column
+    if any(sum(1 for cell in cells if cell) > 1 for _, cells in rows):
+        return None          # tabs cut a line into columns, so it may be a tab-separated file: the header can stand below a line that lists the names
     filled = [cell for cell in rows[0][1] if cell]
-    if len(filled) != 1:
-        return None          # tabs cut the line into columns, so it is a tab-separated file whose headers hold the character
+    if not filled:
+        return None
     for mark, name in SEPARATORS.items():
         if mark in filled[0] and _holds_all([cell.strip('"') for cell in filled[0].split(mark)], wanted):
             return name
