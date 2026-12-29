@@ -305,11 +305,14 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             what: List[Any] = [str(m.session.folder), id(m)]
             if kind == "add":          # the form of "Add a table" stands beside the parts: its file and kind, not the part chosen
                 return stamp(kind, *what, add_rev.get(), add_kind())
-            held = drawn_as.get("history")
-            what += [selected.get(), held[1] if held and held[0] is m else None]
+            what.append(selected.get())
             if kind in ("step", "params"):
+                # A step form stands for its step, not for the place of the step: the same step moved up or down keeps its form (and the save checks the place itself).
                 step = editing.get()
-                what += [None if step is None else (step.index, step.mark), adding.get()]
+                what += [None if step is None else (step.mark, step.rank), adding.get()]
+            else:
+                held = drawn_as.get("history")
+                what.append(held[1] if held and held[0] is m else None)
             if kind == "params":
                 what.append(chosen_action.get())
             elif kind == "branch":

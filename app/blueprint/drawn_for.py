@@ -66,23 +66,26 @@ def script(typed_text_id: str, drawn_id: str, typed_in_id: str, file_id: str) ->
     names = json.dumps({"text": typed_text_id, "drawn": drawn_id, "typed": typed_in_id, "file": file_id})
     return ui.tags.script(f"""(function () {{
   var ids = {names};
-  function send(id, value) {{ if (window.Shiny && Shiny.setInputValue) Shiny.setInputValue(id, value, {{priority: 'event'}}); }}
+  function send(id, value, priority) {{ if (window.Shiny && Shiny.setInputValue) Shiny.setInputValue(id, value, priority ? {{priority: priority}} : undefined); }}
   function drawnOf(node) {{ var form = node && node.closest ? node.closest('[data-drawn]') : null; return form ? form.getAttribute('data-drawn') : null; }}
-  ['click', 'change', 'focusin', 'input', 'drop'].forEach(function (type) {{
-    document.addEventListener(type, function (event) {{
-      var target = event.target;
-      if (type === 'input' && target.matches && target.matches('textarea[data-box]')) {{
-        send(ids.text, {{box: Number(target.getAttribute('data-box')), text: target.value}});
-        return;
-      }}
-      var value = drawnOf(target);
-      if (value === null) return;
-      var isFile = target.matches && target.matches('input[type=file]');
-      if (type === 'input') {{ send(ids.typed, value); }}
-      else if (type === 'drop' || (isFile && type === 'change')) {{ send(ids.file, value); }}
-      else {{ send(ids.drawn, value); }}
-    }}, true);
-  }});
+  function note(event) {{
+    var type = event.type, target = event.target;
+    if (type === 'input' && target.matches && target.matches('textarea[data-box]')) {{
+      send(ids.text, {{box: Number(target.getAttribute('data-box')), text: target.value}}, 'event');
+      return;
+    }}
+    var value = drawnOf(target);
+    if (value === null) return;
+    var isFile = target.matches && target.matches('input[type=file]');
+    if (type === 'input') {{ send(ids.typed, value, 'event'); }}
+    else if (type === 'drop' || (isFile && type === 'change')) {{ send(ids.file, value, 'event'); }}
+    // No priority: the value waits for the click or the change it belongs to and travels in the same message. Sent on its own (on focus, or at once) it makes the
+    // server busy and idle once more before the click, and the page then looks ready while the next form is still to come.
+    else {{ send(ids.drawn, value); }}
+  }}
+  ['click', 'change', 'input', 'drop'].forEach(function (type) {{ document.addEventListener(type, note, true); }});
+  // A choice made in a list of choices (selectize) is announced by jQuery only, which the listener above does not hear.
+  $(document).on('change', note);
 }})();""")
 
 

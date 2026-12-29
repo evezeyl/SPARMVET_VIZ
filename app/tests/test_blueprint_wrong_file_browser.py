@@ -231,6 +231,7 @@ def test_rename_in_the_form_of_one_place_does_not_rename_the_place_chosen_since(
     keys = page.locator("button.spv-bp-node").evaluate_all("nodes => nodes.map(n => n.getAttribute('onclick'))")
     other = next(m.group(0) for k in keys if "hits_by_gene_count" not in k for m in [re.search(r"tier:named_t2:\w+:tier2", k)] if m)
     page.click("#bp-place_rename_open")
+    expect(page.locator("#bp-place_new_id")).to_be_visible()    # held before the form is there, the test would have nothing to type in
     _wait(page)
     before = _files()
     with line.held(page):
