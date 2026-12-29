@@ -96,6 +96,17 @@ def test_another_user_space_shows_no_row(world, monkeypatch):
     assert not _row_exists(home)
 
 
+def test_a_visit_to_another_user_space_leaves_the_row_as_it_was(world, monkeypatch):
+    """A row emptied at the departure was drawn again at the return, and that draw could undo a click made on the control before it arrived (MODE-AFTER-GALLERY)."""
+    home = Home(world, monkeypatch, flags=AUDIT)
+    home.bootloader.data_status.return_value.usable = True
+    assert _row_exists(home)
+    home.inputs["sidebar_nav"] = "Gallery"
+    with reactive.isolate():
+        home.effects["_sync_active_space"]()
+    assert _row_exists(home)
+
+
 def test_without_the_audit_there_is_no_row_output_content(world, monkeypatch):
     home = Home(world, monkeypatch, flags=("interactivity_enabled",))
     assert not _row_exists(home)
