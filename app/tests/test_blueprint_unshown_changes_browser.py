@@ -29,11 +29,11 @@ def _draft_text() -> str:
 def _open_text(window: Page) -> None:
     window.click("#bp-show_recipe")
     _wait(window)
-    expect(window.locator("#bp-text_edit")).to_be_visible(timeout=30000)
+    expect(window.locator(".spv-bp-textbox textarea")).to_be_visible(timeout=30000)
 
 
 def _apply(window: Page, line: str) -> str:
-    box = window.locator("#bp-text_edit")
+    box = window.locator(".spv-bp-textbox textarea")
     typed = box.input_value() + line
     box.fill(typed)
     _wait(window)
@@ -58,14 +58,14 @@ def test_apply_this_text_keeps_the_other_windows_change_and_the_typed_text(page:
         _apply(other, "# from window B\n")
         typed = _apply(page, "# from window A\n")
         expect(page.locator("#bp-text_stale")).to_contain_text(words.TEXT_CHANGED, timeout=30000)
-        expect(page.locator("#bp-text_edit")).to_have_value(typed)
+        expect(page.locator(".spv-bp-textbox textarea")).to_have_value(typed)
         assert "# from window B" in _draft_text() and "# from window A" not in _draft_text()
         page.click("#bp-text_apply")
         _wait(page)
         assert "# from window A" not in _draft_text(), "a second press does not write over it either"
         page.click("#bp-text_reload")
         _wait(page)
-        expect(page.locator("#bp-text_edit")).to_have_value(re.compile("# from window B"))
+        expect(page.locator(".spv-bp-textbox textarea")).to_have_value(re.compile("# from window B"))
     finally:
         other.close()
 
@@ -86,7 +86,7 @@ def test_undo_does_not_take_back_the_other_windows_change(page: Page, browser, s
 
 def test_apply_this_text_that_does_not_read_keeps_the_typed_text_and_says_the_line(page):  # noqa: F811
     _open_text(page)
-    box = page.locator("#bp-text_edit")
+    box = page.locator(".spv-bp-textbox textarea")
     typed = box.input_value() + "b: [1,\n"
     box.fill(typed)
     page.locator("#bp-text_apply").click()
@@ -98,7 +98,7 @@ def test_apply_this_text_that_does_not_read_keeps_the_typed_text_and_says_the_li
 def test_typed_text_stays_when_the_box_is_drawn_again_until_it_is_taken_back(page):  # noqa: F811
     _open_text(page)
     _apply(page, "# first\n")
-    box = page.locator("#bp-text_edit")
+    box = page.locator(".spv-bp-textbox textarea")
     typed = box.input_value() + "# typed, not applied\n"
     box.fill(typed)
     _wait(page)

@@ -146,7 +146,7 @@ def test_the_recipe_text_is_read_only_without_the_flag(bp_page: Page):
     page.click("a[data-value='Recipe text']")
     _wait(page)
     expect(page.locator("#bp-recipe_text")).to_contain_text("iso")
-    assert page.locator("#bp-text_edit").count() == 0
+    assert page.locator(".spv-bp-textbox textarea").count() == 0
 
 
 def test_import_a_recipe_and_a_shared_file_is_asked_before_it_changes_two_places(bp_page: Page):
