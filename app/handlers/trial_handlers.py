@@ -43,8 +43,8 @@ Why the reason, the initials and the buttons are inputs with the number of the T
 new trial with the same ids could read a click or text of an OLDER trial before the new widget reports its own value. A new id has no value yet, so nothing is inherited.
 
 # @deps
-# provides: function:define_trial_server, output:trial_panel_ui, output:trial_entry_ui, output:trial_places_ui, effect:_try_step (the button Try of a condition, in the Filters panel), effect:_try_step_drop (the column drop's own Try, beside the table), effect:_discard, effect:_add, effect:_track_reason, effect:_watch_the_world
-# consumes: app/modules/restore_gate.py (RestoreGate: the question before a Restore, D-1706), app/modules/recipe_open.py (RECIPE_CANNOT_OPEN), app/modules/t3_audit_engine.py (rows_built_elsewhere), app/modules/audit_try.py, app/modules/audit_add.py, app/modules/audit_trial.py (PlaceTrial through the callers' `get_trial`, TrialRefused), libs/utils/src/utils/timestamps.py (now_iso), app/modules/audit_places.py (nodes_signature), app/modules/metadata_update.py (stamp: S7, the metadata a step was measured on; effect_place), app/shared/notices.py, app/modules/log_wait.py (LogWait: a step waits for its line in the audit log, item 577), libs/utils/src/utils/key_drop.py (DropGate: the refusal of a key drop by place at Try; drop_warning), app/shared/catalogues.py (action_schemas: the label of a step in a refusal)
+# provides: function:define_trial_server, output:trial_panel_ui, output:trial_entry_ui, output:trial_places_ui, effect:_try_step (the button Try of a condition, in the Filters panel), effect:_try_step_drop (the column drop's own Try, beside the table), effect:_discard, effect:_add, effect:_add_asked, effect:_track_reason, effect:_watch_the_world
+# consumes: app/src/www/adding_step.js (holds "Confirm and add" from the click until `_add_asked` answers), app/modules/restore_gate.py (RestoreGate: the question before a Restore, D-1706), app/modules/recipe_open.py (RECIPE_CANNOT_OPEN), app/modules/t3_audit_engine.py (rows_built_elsewhere), app/modules/audit_try.py, app/modules/audit_add.py, app/modules/audit_trial.py (PlaceTrial through the callers' `get_trial`, TrialRefused), libs/utils/src/utils/timestamps.py (now_iso), app/modules/audit_places.py (nodes_signature), app/modules/metadata_update.py (stamp: S7, the metadata a step was measured on; effect_place), app/shared/notices.py, app/modules/log_wait.py (LogWait: a step waits for its line in the audit log, item 577), libs/utils/src/utils/key_drop.py (DropGate: the refusal of a key drop by place at Try; drop_warning), app/shared/catalogues.py (action_schemas: the label of a step in a refusal)
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/design/spaces/HOME.md sections 2 to 14, .claude/rules/ui_implementation_contract.md#14, .claude/knowledge/decision_ledger.md (D-0650, D-0656, D-0662, D-0671, D-0778, D-0780, D-0782)
 # @end_deps
@@ -97,6 +97,9 @@ from utils.step_for_one_plot import NoPlaceError, with_place_for_one_plot
 
 
 # PROVISIONAL words: by "Confirm and add" for a condition prepared from the rows a figure does not draw, so that nobody expects the other marks to stay as they are
+# PROVISIONAL words: under the buttons "Confirm and add" from the click until the app has answered (shown by `adding_step.js`)
+ADDING = "The app is working. This can take a while; the buttons work again when it is done."
+
 RECALCULATED = "The figure is calculated again without these rows: axes, categories, panels, colours, sizes and jittered points can change. Compare with the original."
 
 
@@ -634,6 +637,17 @@ def define_trial_server(input, output, session, *,
         with reactive.isolate(), _notify.action():              # one click, ONE result line: "Written at 1 of 2 places" and "the trial ... was recomputed" are shown together (ui_implementation_contract.md section 14, result lines)
             _add_at(record, clicked)
 
+    @reactive.Effect
+    @reactive.event(input.place_add_asked)
+    def _add_asked():
+        """The page holds the buttons "Confirm and add" from a click until this answer (`adding_step.js`). The event is sent after the click, so it is handled after `_add` (in the same round after it,
+        by priority, or in the next one), whatever `_add` did; the answer goes out after the outputs of the round."""
+
+        async def done() -> None:
+            await session.send_custom_message("place_add_done", {})
+
+        session.on_flushed(done, once=True)
+
     def _again(record, place: str):
         """"Try again" after the log could not be written (item 577): the same click, on the trial as it is now; everything is checked again."""
         def retry() -> None:
@@ -978,4 +992,5 @@ def define_trial_server(input, output, session, *,
                                    ui.input_action_button(f"place_add_{record.serial}_{index}", ADD_LABEL, class_="btn-primary btn-sm", disabled=not ok,
                                                           title=f"{ADD_HELP} Place: {place_name(node)}."),
                                    class_="spv-trial-place"))
-        return ui.div(ui.tags.ul(*rows, class_="spv-trial-places"), ui.div(why, class_="spv-trial-note", role="status") if why else ui.span(), class_="spv-trial-add")
+        return ui.div(ui.tags.ul(*rows, class_="spv-trial-places"), ui.div(why, class_="spv-trial-note", role="status") if why else ui.span(),
+                      ui.div(ADDING, class_="spv-step-adding", role="status"), class_="spv-trial-add")
