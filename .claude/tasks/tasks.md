@@ -30,7 +30,7 @@ To reproduce first: **READING-ERRORS-1** (silent changes of Decimal and Date val
 
 Words on screen are PROVISIONAL.
 
-- [ ] **BROWSER-LIST-AFTER-MERGE-21** `[sonnet/low]` (D-1937, D-1938): the whole browser list on the head of merge 21, on one state. A failure stops new merges and pushes until corrected.
+- [ ] **BROWSER-LIST-AFTER-MERGE-21** `[sonnet/low]` (D-1937, D-1938): the whole browser list on the head of merge 21 (dcdc2f98a), on one state. A failure stops new merges and pushes until corrected.
   - Was BROWSER-LIST-AFTER-MERGE-19, on 4087998cf: the run stopped after 15 of 169 files (`tmpAI/reports/browser_progress.log`, lines `l19_`); its one failure (`test_shiny_session_restore`) was corrected in merge 20 (501ef4d61). Not run on the head of merge 21 yet.
 - [ ] **RELEASE-FLAGS** `[haiku/low]` (D-1166, D-1185): `release/app_features_release.yaml` has BLUEPRINT and TEST_LAB off, the decisions say on. Change it when a release is prepared.
 - [ ] **UML-SESSION-HASHES** `[haiku/low]`: `docs/UML/app.mdj` (near line 15735) names the two hashes of the run record only under `session`.
@@ -40,7 +40,7 @@ Words on screen are PROVISIONAL.
 - [ ] **DEMO-FIGURE-NUMBERS-OVERLAP** `[sonnet/low]`: the numbers in two demo figures (predicted MDR; ResFinder by sequence type) overlap at the small sizes 450x440 and 700x440.
   - 2026-12-28: looked at, nothing built; waits for question 163 (`tmpAI/reports/demo_numbers_overlap/index.md`).
 - [ ] **RESTORE-DROP-WARNING** `[sonnet/low]`: at the refactor, decide the Restore warning for a drop of a key column that only the plan of the data can judge (D-1747: the split stays until then; `split_key_drops` in `app/handlers/session_handlers.py`). Nothing to do before.
-- [ ] **QUESTIONS-WAITING-FOR-EVE** `[user]`: the questions that wait for Eve: `FOR_EVE/QUESTIONS.md` and the agent channel; open on 2026-12-28: 130, 142.3, 159, 162 to 168; posted since: 177 to 179 (in `tmpAI/agent_channel.md`, M-coord-question-177 to 179).
+- [ ] **QUESTIONS-WAITING-FOR-EVE** `[user]`: the questions that wait for Eve: `FOR_EVE/QUESTIONS.md` and the agent channel; open on 2026-12-28: 130, 142.3, 159, 162 to 168; posted since: 177 to 180 (in `tmpAI/agent_channel.md`, M-coord-question-177 to 179; 180: palette colours close to the grey of "no value", page `tmpAI/reports/missing_value_grey/index.md`, options A to D).
   - Also waiting: she looks at the cgMLST figures with their legends (544, in dev with merge 17).
 - [ ] **HELPER-COMPONENT-SUMMARIES** `[opus/high design]` (idea): the helper's list of components could carry short descriptions; a longer text costs more for each question.
 
