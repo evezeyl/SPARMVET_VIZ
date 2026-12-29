@@ -11,11 +11,13 @@ MUTATION (seen failing, then restored): taking "trial_entry_ui" off `home_return
 # consumes: app/modules/home_return.py, app/src/www/return_state.js, app/tests/test_audit_save_restore_browser.py (dev_app, _open), app/tests/test_audit_add_browser.py, app/tests/test_audit_try_browser.py
 # @end_deps
 """
+import pytest
 from playwright.sync_api import Page, expect
 
 from app.tests.browser_view import set_compare, set_mode, show_place, wait_shiny
 from app.tests.test_audit_add_browser import ADD, CARDS, REASON, reason_box
 from app.tests.test_audit_save_restore_browser import _open, dev_app  # noqa: F401
+from app.tests.test_home_no_recipe_at_start_browser import _App, _deployment
 from app.tests.test_audit_try_browser import PANEL, build_condition, build_list_condition, enter_audit, press_try, tables, world  # noqa: F401
 
 ANSWERS_THE_SESSION_LIST = True      # `_open` starts a new session by hand
@@ -31,6 +33,13 @@ new MutationObserver((records) => {
   if (seen.size) window.__moved = Date.now();
   for (const el of seen) if (el.querySelector(CONTROLS)) window.__draws[el.id] = (window.__draws[el.id] || 0) + 1;
 }).observe(document, {childList: true, subtree: true});
+"""
+
+
+# The draws of the theater itself (`#dynamic_tabs`), also those that hold no control.
+COUNT_TABS = r"""
+window.__tabs = 0;
+new MutationObserver((records) => { if (records.some(r => r.type === 'childList' && r.target.id === 'dynamic_tabs')) window.__tabs += 1; }).observe(document, {childList: true, subtree: true});
 """
 
 
@@ -201,3 +210,36 @@ def test_a_change_of_the_table_shown_with_no_filter_row_does_not_draw_the_filter
     draws = page.evaluate("() => window.__draws")
     assert draws, "the count saw no draw at a change of the table shown"
     assert draws.get("filter_controls_ui", 0) == 0, draws
+
+
+NAMED = "1_test_data_ST22_dummy"
+
+
+@pytest.fixture(scope="module")
+def named_app(tmp_path_factory):
+    """The same app with a deployment that names the recipe HOME opens."""
+    tmp_path = tmp_path_factory.mktemp("drawn_once_named")
+    dep, _user = _deployment(tmp_path, "testing/recipes/", default_data_analysis_recipe=NAMED)
+    app = _App(dep, tmp_path)
+    app.env["SPARMVET_APP_FEATURES"] = "developer"
+    with app:
+        yield app
+
+
+@pytest.mark.parametrize("fixture, chosen", [("named_app", NAMED), ("dev_app", "")], ids=["recipe named", "no recipe named"])
+def test_the_tabs_are_drawn_once_when_the_page_opens(request, browser, fixture, chosen):
+    """HOME-TABS-DRAWN-TWICE: the selector reaches the server after the first draw, with what the app already used (the named recipe, or none); nothing of the theater is drawn
+    again for it, and nothing again for the user space. The page answers nothing by itself, so what is counted is the draw of the page as it opens."""
+    app = request.getfixturevalue(fixture)
+    context = browser.new_context()
+    try:
+        page = context.new_page()
+        page.add_init_script(COUNT_DRAWS)
+        page.add_init_script(COUNT_TABS)
+        page.goto(app.url)
+        page.wait_for_selector("#data_analysis_recipe_id", state="attached", timeout=240_000)
+        _settle(page)
+        assert page.evaluate("() => window.__tabs") == 1
+        expect(page.locator("#data_analysis_recipe_id")).to_have_value(chosen)
+    finally:
+        context.close()

@@ -17,8 +17,7 @@ from playwright.sync_api import Page, expect
 from app.tests.browser_view import set_mode
 from app.tests.conftest import browser  # noqa: F401
 from app.tests.example_data_page import auto_continue
-from app.tests.test_shiny_seed_places import (BRINGS_ITS_OWN, LOCAL, PID, SHINY_WAIT_MS, open_phenotype_plot, running_app, seed_line, settle, staged_deployment,
-                                              wait_theater_quiet)
+from app.tests.test_shiny_seed_places import (BRINGS_ITS_OWN, LOCAL, PID, SHINY_WAIT_MS, open_phenotype_plot, running_app, seed_line, settle, staged_deployment)
 from app.tests.test_shiny_smoke import _navigate_to_phenotype_plot, _wait_shiny
 
 DEMO, COPY = "1_test_data_ST22_dummy", "2_copy_of_the_demo"
@@ -51,7 +50,6 @@ def _choose_and_click(page: Page, recipe: str, button_id: str) -> None:
 
 def _open_the_plot_again(page: Page) -> None:
     _wait_shiny(page, SHINY_WAIT_MS)
-    wait_theater_quiet(page)
     set_mode(page, "exploration", wait_timeout=SHINY_WAIT_MS)
     _navigate_to_phenotype_plot(page)
     set_mode(page, "audit", wait_timeout=SHINY_WAIT_MS)

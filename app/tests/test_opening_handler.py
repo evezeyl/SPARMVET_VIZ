@@ -111,7 +111,7 @@ class Opening:
             return world.orch.compute_data_analysis_recipe_keys("tiny")
 
         define_server(mock.MagicMock(), mock.MagicMock(), self.session, bootloader=self.bootloader, orchestrator=world.orch, viz_factory=self.factory,
-                      safe_input=lambda i, k, d: self.inputs.get(k, d), view_keys=view_keys, recipe_gate_version=self.gate_version,
+                      chosen_recipe=lambda: self.inputs.get("data_analysis_recipe_id") or None, safe_input=lambda i, k, d: self.inputs.get(k, d), view_keys=view_keys, recipe_gate_version=self.gate_version,
                       opening_state=self.state, notify=lambda text, type="message", duration=5: self.notes.append((type, text)), proven=self.proven,
                       id_run_state=id_run_state, home_state=home_state, reader_fault=make_reader_fault_teller(lambda entry, message, kind: self.faults.append((kind, message))))
 
@@ -297,7 +297,7 @@ def real_opening(gate_world, tmp_path, monkeypatch):
     orchestrator = DataOrchestrator(gate_world.folder)
     notes, state, version, shown = [], reactive.Value({}), reactive.Value(0), reactive.Value(None)
     define_server(mock.MagicMock(), mock.MagicMock(), mock.MagicMock(), bootloader=gate_world.boot, orchestrator=orchestrator, viz_factory=PlotEngines(),
-                  safe_input=lambda i, k, d: {"sidebar_nav": "Home", "data_analysis_recipe_id": "tiny"}.get(k, d),
+                  chosen_recipe=lambda: "tiny", safe_input=lambda i, k, d: {"sidebar_nav": "Home", "data_analysis_recipe_id": "tiny"}.get(k, d),
                   view_keys=lambda: orchestrator.compute_data_analysis_recipe_keys("tiny"), recipe_gate_version=version, opening_state=state,
                   notify=lambda text, type="message", duration=5: notes.append((type, text)), proven=ProvenDrawings(), shown_recipe=shown,
                   reader_fault=make_reader_fault_teller(lambda entry, message, kind: None))

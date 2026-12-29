@@ -59,7 +59,7 @@ def _download(monkeypatch, manager, session_id: str, said: list | None = None, a
     for name in ("session_import_upload", "session_delete_all_btn", "session_delete_all_confirm", "session_delete_one_confirm"):
         live.set(name, None)
     session_handlers.define_session_server(
-        live, lambda fn: fn, SimpleNamespace(), session_manager=manager, current_app_features=None,
+        live, lambda fn: fn, SimpleNamespace(), chosen_recipe=lambda: None, session_manager=manager, current_app_features=None,
         home_state=reactive.Value({"session_id": session_id}), notification_log=reactive.Value([]))
 
     async def run():

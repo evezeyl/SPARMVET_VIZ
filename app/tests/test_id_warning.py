@@ -399,7 +399,7 @@ def test_the_warning_on_the_screen_names_the_log_from_the_apps_own_folder_on(tmp
     bootloader = SimpleNamespace(project_root=str(tmp_path / "project"), allowed_data_folders=(), get_location=lambda key: str(folder), is_enabled=lambda flag: False,
                                  get_default_data_analysis_recipe=lambda: "w")
     handlers.define_server(SimpleNamespace(id_warning_read=None, id_warning_show=None, id_warning_hide=None), lambda fn: fn, None, bootloader=bootloader,
-                           safe_input=lambda _input, key, default: default, id_run_state=state)
+                           chosen_recipe=lambda: "w", safe_input=lambda _input, key, default: default, id_run_state=state)
     with reactive.isolate():
         html = str(drawn["id_warning_ui"]())
     assert str(tmp_path) not in html, html
