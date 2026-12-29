@@ -1,7 +1,7 @@
 # engine: python-polars (runs the join steps of a collection on Polars LazyFrames)
 # @deps
 # provides: class:DataAssembler, method:assemble
-# consumes: libs/transformer/src/transformer/actions/ (all registered actions via registry)
+# consumes: libs/transformer/src/transformer/actions/ (all registered actions via registry), libs/utils/src/utils/build_failure.py (computed_failure: a refused join before a later fault),
 #           libs/utils/src/utils/pipeline_error.py (PipelineError — DIAG-RUNTIME-ASSEMBLER-1)
 # consumed_by: libs/transformer/src/transformer/engine_python_polars.py (the entry that app/shared/engines.py hands to app/modules/orchestrator.py), libs/transformer/tests/debug_assembler.py
 # doc: .claude/rules/rules_data_analysis_recipe_structure.md#7, .claude/knowledge/architecture_decisions.md#ADR-094
