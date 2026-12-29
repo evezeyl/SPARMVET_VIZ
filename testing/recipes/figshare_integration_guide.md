@@ -1,4 +1,4 @@
-Written for recipe version: 1.3
+Written for recipe version: 1.4
 
 This guide describes the recipe as its author wrote it. It does not describe the steps you add in Audit mode. You choose those steps, and you are responsible for them.
 
@@ -70,6 +70,41 @@ These are Audit mode steps: choose the table on "Path of the data", then add a f
 - A test that is written twice (for example again in a later batch) is counted twice. The recipe does not remove it.
 
 The example data are those of Chung et al. 2023 (doi 10.6084/m9.figshare.21737288.v1). The numbers in this guide are from these data and change with other data.
+
+### Your metadata
+
+The metadata is your own table about the samples: one tab-separated text file (`.tsv`, saved as UTF-8). The first line holds the column names, spelled exactly as below (capitals count), in any order. Other columns may be there; they are not read.
+
+| Column, as in the file | Type | Must the column be there | May a cell be empty | What it is |
+|---|---|---|---|---|
+| `sample_id` | text | yes | no: such a line belongs to no sample | the sample; it links the metadata to the test and gene files |
+| `host_animal_species` | text | yes | yes | host species (the example data write the scientific name). In no figure |
+| `host_animal_common` | text | yes | yes | host animal. The two figures "by host" group by it |
+| `specimen_source_tissue` | text | yes | yes | where the specimen is from. In no figure |
+| `final_diagnosis` | text | yes | yes | final diagnosis. In no figure |
+| `animal_infection_site_uti` | text | yes | yes | infection site: urinary tract or not. In no figure |
+
+The recipe sets no list of allowed values in any column.
+
+- **The link:** write each `sample_id` exactly as the test and gene files write it (capitals and leading zeros count; spaces at the start and end are removed).
+- **One line per sample.**
+- **Empty cell:** it means "no value". Leave it empty. In `final_diagnosis`, `NA` and `n/a` also mean no value; in every other column they are read as text.
+- **What no value does:** the sample stays. With no host, it is in a group of its own, with no host name, in the two figures by host.
+
+**The app refuses the file** when a column above is missing or spelled differently; a `sample_id` is there twice; a line has too few or too many fields; it is not a `.tsv` file; or it is exactly the file already in use. When you replace only the metadata, it also refuses a `sample_id` that is not among the samples of your analysis.
+
+**The app accepts it and warns** when you replace only the metadata and some samples are not described: the metadata is then not complete, and the app adds a line for each of them. It does not ask you to confirm the ids.
+
+**Check the ids yourself when you upload the metadata together with new test and gene files.** A `sample_id` that neither has is then accepted: lines are added for it, and it is not counted as tested. A line with an empty `sample_id` belongs to no sample and is accepted too. After the upload, read the red block above the tabs: it says which lines were added.
+
+Example of three lines (invented values), with a tab between the columns:
+
+```text
+sample_id	host_animal_species	host_animal_common	specimen_source_tissue	final_diagnosis	animal_infection_site_uti
+sample_A	Bos taurus	cattle	milk	mastitis	Not UTI/urine/urinary tract
+sample_B	Canis familiaris	dog	urine	cystitis	UTI/urine/urinary tract
+sample_C	Equus caballus	horse	lung		Not UTI/urine/urinary tract
+```
 
 ### The steps and places, and what happens there
 
