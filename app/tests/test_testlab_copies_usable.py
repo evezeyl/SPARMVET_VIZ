@@ -88,7 +88,7 @@ def _convert(tmp_path: Path, name: str, data: bytes, named, sep) -> Path:
 class _OneTable:
     """What HOME's Data Import asks of the orchestrator for a recipe with one table and no stored session."""
 
-    runs_a_copy = False
+    copy_advice = ""
 
     def dataset_schemas(self, recipe_id):
         return {"T": SCHEMA}

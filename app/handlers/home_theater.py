@@ -233,6 +233,21 @@ def _collect_all_group_plot_ids(bootloader) -> list[tuple[str, dict]]:
     return results
 
 
+def register_comments_lines(output, bootloader, line) -> None:
+    """The line about the recipe's comments in the Export panel and in the Session panel: an output exists only where the flag of its panel is on (ADR-071).
+    `line` draws it."""
+    def export_comments_line():
+        return line()
+
+    def session_comments_line():
+        return line()
+
+    if bootloader.is_enabled("export_enabled"):
+        output(render.ui(export_comments_line))
+    if bootloader.is_enabled("session_management_enabled"):
+        output(render.ui(session_comments_line))
+
+
 class Picture(NamedTuple):
     """One figure of HOME as it is now: what is drawn (None when the recipe has no such plot), its plot entry, and the lines the app says about its drawing."""
     figure: object
@@ -452,15 +467,7 @@ def define_server(input, output, session, *,
             words = ""
         return ui.tags.small(words, class_="text-muted d-block mb-1", style="font-size:0.7em;") if words else ui.div()
 
-    @output
-    @render.ui
-    def export_comments_line():
-        return _comments_travel_line()
-
-    @output
-    @render.ui
-    def session_comments_line():
-        return _comments_travel_line()
+    register_comments_lines(output, bootloader, _comments_travel_line)
 
     def _resolve_t1_lf(spec: dict | None):
         """Return the T1 LazyFrame for spec, whatever the data choice."""
@@ -2269,13 +2276,15 @@ def define_server(input, output, session, *,
 
     # The mode row exists while HOME shows its theater (MODE-ROW-REDRAW-1). It is its own output above `dynamic_tabs`: the radio is mounted by an output that is
     # drawn again only when the row appears or goes, never by what redraws the theater (section 14 R4). The value is written by an effect with an equality guard (R3).
+    # While another user space is open the value is left as it is (the page hides the row, `only_in_space`): emptied at the departure, the row was drawn again at the return with
+    # the mode the app knew then, and a click made on the control before that draw arrived was undone (MODE-AFTER-GALLERY).
     _mode_row_shown = reactive.Value(False)
 
     @reactive.Effect
     def _sync_mode_row_shown():
-        shown = False
-        if _mode_row_exists() and _active_space.get() == frame_widths.HOME:
-            shown = _home_gate() is None
+        if _active_space.get() != frame_widths.HOME:
+            return
+        shown = _mode_row_exists() and _home_gate() is None
         with reactive.isolate():
             if _mode_row_shown.get() != shown:
                 _mode_row_shown.set(shown)

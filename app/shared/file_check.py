@@ -126,7 +126,7 @@ def size_refusal(path: Path | str, shown_name: str) -> Optional[str]:
     return say(*refused) if refused else None
 
 
-def reason(exc: BaseException, test_lab_offered: bool = False, session_copy: bool = False) -> str:
+def reason(exc: BaseException, test_lab_offered: bool = False, copy_advice: str = "") -> str:
     """The plain reason of the ingestion (its message and its way out), in the form the panel shows on two lines.
     For headers the file lacks the message is the ingestion's own, the way out is the one for the person who uploads (`HEADERS_WAY_OUT`).
     A file that is not UTF-8 (`NotUtf8Error`, by its type, never by its words) gets the way out `TEST_LAB_WAY_OUT` where TEST_LAB is offered, the ingestion's own where it is not."""
@@ -145,7 +145,7 @@ def reason(exc: BaseException, test_lab_offered: bool = False, session_copy: boo
     evidence = getattr(getattr(exc, "pipeline_error", None), "evidence", None)
     if isinstance(evidence, dict) and "missing" in evidence:
         return str(exc) + SEPARATOR + HEADERS_WAY_OUT
-    tip = tip_of(exc, session_copy) if isinstance(exc, SPARMVET_Error) else ""
+    tip = tip_of(exc, copy_advice) if isinstance(exc, SPARMVET_Error) else ""
     return str(exc) + (SEPARATOR + tip if tip else "")
 
 
@@ -183,7 +183,7 @@ class FileCheck:
 
 def check_file(path: Path, shown_name: str, tables: Mapping[str, dict], *, test_lab_offered: bool = False,
                before_read: Optional[Callable[[str], Optional[str]]] = None,
-               after_read: Optional[Callable[[Any], Optional[str]]] = None, session_copy: bool = False) -> FileCheck:
+               after_read: Optional[Callable[[Any], Optional[str]]] = None, copy_advice: str = "") -> FileCheck:
     """Whether the file at `path` (shown to the user as `shown_name`) can be the data of every table of `tables` (`{table id: its schema}`; the FIRST is the table
     the file is for, the others are the tables that read the same file). Nothing is written; the first reason found is returned, in this order:
 
@@ -220,7 +220,7 @@ def check_file(path: Path, shown_name: str, tables: Mapping[str, dict], *, test_
     try:
         read = ingest_file(path, ds_id, schema, kind=kind, file_name=shown_name, repeats_to=repeats)
     except Exception as exc:  # noqa: BLE001 - the ingestion's own reason, whatever its type, goes to the user
-        return FileCheck(kind, reason(exc, test_lab_offered, session_copy))
+        return FileCheck(kind, reason(exc, test_lab_offered, copy_advice))
     repeated = _repeated_metadata_ids(ds_id, schema, read, path)
     if repeated:
         return FileCheck(kind, repeated)
@@ -231,7 +231,7 @@ def check_file(path: Path, shown_name: str, tables: Mapping[str, dict], *, test_
         try:
             other_read = ingest_file(path, other, other_schema, kind=kind, file_name=shown_name)
         except Exception as exc:  # noqa: BLE001
-            message, way_out = _split(reason(exc, session_copy=session_copy))
+            message, way_out = _split(reason(exc, copy_advice=copy_advice))
             return FileCheck(kind, say(f"This file is also the data file of the table '{other}', and '{other}' cannot read it: {message}", way_out))
         repeated = _repeated_metadata_ids(other, other_schema, other_read, path)
         if repeated:

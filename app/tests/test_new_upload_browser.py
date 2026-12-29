@@ -71,13 +71,13 @@ def _open_tool(page: Page, app: ShinyAppProc, tool: str, box: str) -> None:
 
 
 def _gives_no_file(page: Page, url: str) -> None:
-    """The server refuses the request after its headers are sent, so the client sees a broken answer or an empty one; never the zip."""
-    try:
-        body = page.request.get(url).body()
-    except Exception as broken:      # Playwright: "aborted" when the connection is closed before the answer ends
-        assert "abort" in str(broken) or "socket hang up" in str(broken), broken
-        return
-    assert body == b"", f"the server gave {len(body)} bytes for a download that no longer matches the settings"
+    """The server answers with an error and no file: nothing for the browser to save, not even an empty file."""
+    answer = page.request.get(url)
+    assert answer.status == 500, f"status {answer.status} and {len(answer.body())} bytes for a download that no longer matches the settings"
+    assert "content-disposition" not in answer.headers, answer.headers
+    with page.expect_download() as clicked:
+        page.evaluate("u => { const a = document.createElement('a'); a.href = u; a.download = ''; document.body.appendChild(a); a.click(); a.remove(); }", url)
+    assert clicked.value.failure(), "the browser saved a file for a refused download"
 
 
 @pytest.mark.parametrize("tool, box, run, status, button, columns", [

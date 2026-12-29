@@ -271,7 +271,7 @@ completion:
 renamed:
   top:
     plots: "move each plot into a group of analysis_groups"
-    wrangling: "put wrangling inside a schema of data_schemas"
+    wrangling: "write tier1 (a mapping with steps: [...]), and its named places under tier2 and tier3, in a table of data_schemas"
     input_fields: "put input_fields inside a schema of data_schemas"
     output_fields: "removed: end the step list of a schema or join with a polars_select step"
     final_contract: "removed: end the step list of the join with a polars_select step"

@@ -17,6 +17,7 @@ from app.modules.orchestrator import DataOrchestrator
 from app.modules.recipe_copy import CopyOpener
 from app.shared.build import SESSION_COPY_ADVICE
 from app.shared.file_check import check_file
+from utils.recipe_fault import OWN_COPY_ADVICE
 from app.tests.test_id_completion_in_the_app import quiet
 
 TEXT = "sample_id\tnote\tcountry\ns1\t\tNO\ns2\tx\t\n"
@@ -75,7 +76,7 @@ def test_the_recipes_the_app_writes_name_the_empty_text():
 
 
 def test_tables_stored_before_this_change_are_not_served():
-    assert ENGINE_CACHE_VERSION == "9"
+    assert ENGINE_CACHE_VERSION == "10"
 
 
 # -- what the advice says: a session's own copy cannot be changed, and a column with its own list is named ---------------------
@@ -120,7 +121,8 @@ def test_the_refusal_names_the_list_of_the_column_that_has_its_own(tmp_path):
 
 @pytest.mark.parametrize("session_copy", [False, True])
 def test_a_refused_upload_says_the_session_advice_only_for_a_session_copy(tmp_path, session_copy):
-    result = quiet(check_file, tmp_path / "n.tsv", "n.tsv", {"T": refused_table(tmp_path)}, session_copy=session_copy)
+    result = quiet(check_file, tmp_path / "n.tsv", "n.tsv", {"T": refused_table(tmp_path)},
+                  copy_advice=SESSION_COPY_ADVICE if session_copy else "")
     assert "empty cell" in result.error and (SESSION_COPY_ADVICE in result.error) is session_copy
 
 
@@ -132,3 +134,9 @@ def test_a_refused_read_of_the_data_check_says_the_session_advice_only_for_a_ses
     write_recipe(tmp_path / "w.yaml", minimal_recipe("w", schemas={"T": schema}), data={"T": "d/t.tsv"})
     (problem,) = quiet(check_data_analysis_recipe_data, tmp_path / "w.yaml", session_copy=session_copy).problems
     assert (SESSION_COPY_ADVICE in problem.tip) is session_copy
+
+
+def test_without_a_session_panel_the_warning_names_no_session(tmp_path):
+    staged(tmp_path, [])
+    (line,) = said(quiet(check_data_analysis_recipe_data, tmp_path / "w.yaml", session_copy=True, session_panel=False).warnings)
+    assert OWN_COPY_ADVICE in line and "session" not in line.lower() and "audit" not in line.lower()

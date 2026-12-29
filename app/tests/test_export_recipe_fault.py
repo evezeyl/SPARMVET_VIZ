@@ -15,6 +15,7 @@ import zipfile
 import pytest
 
 from app.modules.export_audit_check import StepFailure, blocked_audit_notice
+from app.shared.build import SESSION_COPY_ADVICE
 from app.tests.audit_export_harness import FLAGS, audit_kwargs
 from app.tests.test_export_audited_tables import _fresh_cache, step, world_of  # noqa: F401 (the fixture is used by name)
 from app.tests.test_export_download_path import _download_function, _run
@@ -439,3 +440,12 @@ def test_a_data_file_that_changes_between_two_audit_runs_gives_tables_equal_to_p
     got = home.place_lazy("tiny", "T1:T", nodes).collect()
     expected = pl.read_csv(io.StringIO(new), separator="\t").filter(pl.col("score") != 4)
     assert sorted(got["sample_id"].to_list()) == sorted(expected["sample_id"].to_list())
+
+
+def test_in_a_session_copy_the_notice_also_says_how_the_recipe_can_be_corrected(tmp_path, monkeypatch):
+    """HOME runs a session's own copy of the recipe: "correct the recipe" alone is an advice the user cannot follow there."""
+    from app.modules.orchestrator import DataOrchestrator
+    monkeypatch.setattr(DataOrchestrator, "runs_a_copy", property(lambda self: True))
+    archive = exported(tmp_path, monkeypatch, [step("T2:u2", reason="keep the higher scores")])
+    text = archive.read("EXPORT_NOT_CREATED.txt").decode()
+    assert "recipe is at fault" in text and text.count(SESSION_COPY_ADVICE) == 1

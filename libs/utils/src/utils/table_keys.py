@@ -1,7 +1,7 @@
 # engine: python-polars (puts the installed polars version into every key of a stored table)
 """
 @deps
-provides: function:audit_steps_hash (D-1330), function:load_data_analysis_recipe, function:load_error_text, function:tier1_material, function:tier1_engines, function:place_data_engine, function:place_key, function:tier3_key, function:tier1_key, function:tier2_key, function:table_key_parts, function:table_definition_for_key, function:dataset_file_hashes, function:batch_hash_of, constant:ENGINE_CACHE_VERSION, constant:CACHE_VERSION_META, constant:STORED_TABLES_REBUILT_NOTICE, constant:STORED_TABLES_REBUILT_NOTICE_VERSION, function:data_analysis_recipe_fileset_hash, function:fileset_hash_of, function:data_analysis_recipe_keys, class:LoadedDataAnalysisRecipe, class:DataAnalysisRecipeKeys, class:TableKeyParts, class:ResolvedRecipe, function:loaded_from_resolved, function:tier1_audit_part, function:audit_part, function:audit_operations
+provides: function:audit_steps_hash (D-1330), function:load_data_analysis_recipe, function:load_error_text, function:tier1_material, function:tier1_engines, function:place_data_engine, function:place_key, function:tier3_key, function:tier1_key, function:tier2_key, function:table_key_parts, function:table_definition_for_key, function:dataset_file_hashes, function:batch_hash_of, constant:ENGINE_CACHE_VERSION, constant:CACHE_VERSION_META, constant:STORED_TABLES_CHANGES, function:stored_tables_rebuilt_notice, function:data_analysis_recipe_fileset_hash, function:fileset_hash_of, function:data_analysis_recipe_keys, class:LoadedDataAnalysisRecipe, class:DataAnalysisRecipeKeys, class:TableKeyParts, class:ResolvedRecipe, function:loaded_from_resolved, function:tier1_audit_part, function:audit_part, function:audit_operations
 consumes: libs/utils/src/utils/id_completion.py (plan_material: what the completion of the ids reads of the recipe, part of the key of a table that reads a table that takes part), libs/utils/src/utils/config_loader.py, libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/engines.py (tier_engine: the one reading of the engine of a tier), libs/utils/src/utils/recipe_graph.py (build_graph: lineage_back, source_tables, parents: which definitions and which data files a table depends on, ADR-101), libs/utils/src/utils/audit_copy.py (audit_operation), libs/utils/src/utils/recipe_tiers.py (named_place_index, place_parts, plot_from, without_named_places, audit_steps_of, without_audit_steps, is_audit_step: the audit steps of a copy are the audit parts of a key, not its definition)
 consumed_by: app/modules/data_analysis_recipe_validator.py, app/modules/orchestrator.py, app/modules/session_manager.py, app/src/server.py, app/src/bootloader.py, app/handlers/export_handlers.py, app/tests/test_cache_keys.py, app/tests/test_engine_keys.py, app/tests/test_table_keys.py, app/tests/test_audit_keys.py, app/modules/audit_run.py
 doc: .claude/knowledge/architecture_decisions.md#adr-089, .claude/knowledge/architecture_decisions.md#adr-101, docs/foundations/reproducibility_hash_schema.qmd
@@ -81,9 +81,9 @@ from utils.recipe_tiers import (
     without_audit_steps, without_data_engines, without_named_places)
 
 # Bump when an action's behaviour or these key rules change: it invalidates every stored stage.
-# The sentence the user is told when stored tables are removed (`STORED_TABLES_REBUILT_NOTICE`, below) says what THIS version changed: rewrite it at every bump
-# and set `STORED_TABLES_REBUILT_NOTICE_VERSION` to the new number (a test fails until both agree).
-ENGINE_CACHE_VERSION = "9"   # 9: an empty cell is "no value" only when the recipe names "" (D-1855): a table stored before may hold no value where it is an empty text now; 8: the read and the run got stricter (a Decimal keeps its written scale, a number too large is refused, a date is read only with its written format): a table stored before may hold what is refused now (items 409, 417, 418); 7: the `from:` form: a key per named T2 and per named T3, each from its own steps and the key of the place it reads, no tier 2 or tier 3 in the definition of a table (D-1473, D-1472); 6: a key per stored table, a series of labelled parts (ADR-101); 5: the engine of a tier is an argument of the key of that tier, the plot engine is in no table key (D-0240); 4: recipe format 1 (the published columns are a polars_select step, no final_contract; new actions and ingestion); 3: the key order of final_contract (issue #86); 2: deterministic row order (ADR-090)
+# What the user is told when stored tables are removed (`stored_tables_rebuilt_notice`, below) names what each version changed: add the line of the new version to
+# `STORED_TABLES_CHANGES` at every bump (a test fails until it is there).
+ENGINE_CACHE_VERSION = "10"   # 10: a Parquet column that already has its type is read by the declared type: a value it cannot keep is refused (a fraction was cut off when declared Int), a column of numbers is not taken as text, a value listed in null_values is "no value"; a number declared Float32 is rounded, as in a text file: a table stored before may hold another value; 9: an empty cell is "no value" only when the recipe names "" (D-1855): a table stored before may hold no value where it is an empty text now; 8: the read and the run got stricter (a Decimal keeps its written scale, a number too large is refused, a date is read only with its written format): a table stored before may hold what is refused now (items 409, 417, 418); 7: the `from:` form: a key per named T2 and per named T3, each from its own steps and the key of the place it reads, no tier 2 or tier 3 in the definition of a table (D-1473, D-1472); 6: a key per stored table, a series of labelled parts (ADR-101); 5: the engine of a tier is an argument of the key of that tier, the plot engine is in no table key (D-0240); 4: recipe format 1 (the published columns are a polars_select step, no final_contract; new actions and ingestion); 3: the key order of final_contract (issue #86); 2: deterministic row order (ADR-090)
 
 # Length of one part of a key, in hex characters (128 bits, ADR-101 point 2).
 KEY_PART_LENGTH = 32
@@ -101,11 +101,24 @@ _TABLE_SECTIONS = (*SCHEMA_SECTIONS, METADATA_SCHEMA, "joins")
 # of another version is never served; the mark lets the sweep find such a table without knowing its recipe (D-0240).
 CACHE_VERSION_META = "sparmvet_cache_version"
 
-# The one sentence for the user when stored tables of another cache version were removed at the start of the app.
-# PROVISIONAL: the wording is the review session's proposal (ledger D-0240), NOT approved by Eve.
-STORED_TABLES_REBUILT_NOTICE = ("The tables of your recipes are rebuilt once because the app changed how it reads empty cells. "
-                                "A result can differ from before, and a file that was read before can be refused.")
-STORED_TABLES_REBUILT_NOTICE_VERSION = "9"   # the cache version the sentence above was written for
+# What the user is told when stored tables of another cache version were removed at the start of the app: every change since the oldest version that was stored,
+# because an update can pass over several versions. One line per version that changed what a result can be: add the line at every bump (a test fails until then).
+# PROVISIONAL: the wording is NOT approved by Eve (the first sentence is the review session's proposal, ledger D-0240).
+STORED_TABLES_CHANGES = {
+    8: "numbers and dates are read more strictly (a number too large and a date without the written format are refused)",
+    9: 'an empty cell is "no value" only when the recipe says so',
+    10: "in a Parquet file, a column is read by the declared type: a value that the type cannot keep is refused, numbers are not taken as text, "
+        "and a value the recipe lists as missing is \"no value\"",
+}
+
+
+def stored_tables_rebuilt_notice(stored_versions: Iterable[Any]) -> str:
+    """The sentence for the user when stored tables were removed: `stored_versions` are the version marks they carried (None: no mark, the oldest)."""
+    oldest = min((int(v) if str(v).isdigit() else 0 for v in stored_versions), default=0)
+    changes = [text for version, text in sorted(STORED_TABLES_CHANGES.items()) if version > oldest]
+    listed = ": " + "; ".join(changes) if changes else ""
+    return (f"The tables of your recipes are rebuilt once because the app changed how it reads data files{listed}. "
+            "A result can differ from before, and a file that was read before can be refused.")
 
 
 def hash_text(text: str) -> str:

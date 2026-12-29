@@ -29,6 +29,7 @@ from datetime import datetime
 import json
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
+from utils.recipe_fault import SESSION_COPY_ADVICE
 from utils.t3_translator import UntranslatableNode, node_words, translate_t3_node
 from utils.place_names import place_name, place_namer
 from app.modules.renamed_keys import FIX_IN_APP, audit_step_defect
@@ -223,7 +224,9 @@ def audit_copy_for(original_raw: dict, nodes: Iterable[dict], plans: Optional[Pl
             raise
         except AuditCopyError as problem:   # say which step it is: the export writes this sentence into its ERROR.txt
             reason = f', reason: "{node["reason"]}"' if node.get("reason") else ", no reason"
-            raise AuditCopyError(f"The audit step {number} (id {node.get('id', '?')}{reason}) at {place_name(audit.recipe, node.get('place', ''))} is refused: {problem}", recipe_fault_place=problem.recipe_fault_place, **node_facts(node)) from problem
+            # HOME builds the audit copy from the session's own copy of the recipe, so a sentence that says to correct the recipe says how
+            told = f"{problem} {SESSION_COPY_ADVICE}" if problem.recipe_fault_place else str(problem)
+            raise AuditCopyError(f"The audit step {number} (id {node.get('id', '?')}{reason}) at {place_name(audit.recipe, node.get('place', ''))} is refused: {told}", recipe_fault_place=problem.recipe_fault_place, **node_facts(node)) from problem
     return audit
 
 

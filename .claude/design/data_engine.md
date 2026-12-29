@@ -203,7 +203,7 @@ Clean-up. A stored table that cannot be served is removed when the change is det
 
 | When | What is removed | Where |
 |---|---|---|
-| App start | Tables of another cache version; tables of the older naming (no `@`), in `tables` AND in `audit_tables` | The functions are defined in `libs/transformer/src/transformer/anchor.py` (`remove_orphan_temporaries` :42, `remove_tables_of_other_version` :70, `remove_tables_without_separator` :102); `app/src/bootloader.py:264-301` calls them (step 6b loops over `tables` and `audit_tables`); notice `STORED_TABLES_REBUILT_NOTICE` (PROVISIONAL words) |
+| App start | Tables of another cache version; tables of the older naming (no `@`), in `tables` AND in `audit_tables` | The functions are defined in `libs/transformer/src/transformer/anchor.py` (`remove_orphan_temporaries` :42, `remove_tables_of_other_version` :70, `remove_tables_without_separator` :102); `app/src/bootloader.py:264-301` calls them (step 6b loops over `tables` and `audit_tables`); notice `stored_tables_rebuilt_notice`, which names every change since the oldest stored version (PROVISIONAL words) |
 | App start | Orphan temporary files | `remove_orphan_temporaries` |
 | Opening of a recipe | Tables of the older naming, again (`opening_build.py`, `remove_tables_without_separator`) | D-0771; `rules_data_engine.md` at dev 4122f00f, line 24 (the passage is now section 6 of this page) |
 | Opening of a recipe | `__T3_` and `__PS_` files of THIS recipe that no place of the plan owns (a named T3 removed, renamed or without steps) | `opening_build.py` (`orphan_tier3_files`, `sweep_orphan_tier3`) |
@@ -212,7 +212,7 @@ Clean-up. A stored table that cannot be served is removed when the change is det
 
 ## 7. Keys
 
-Code: `libs/utils/src/utils/table_keys.py`. Decided in D-0025 (ADR-101 supersedes points 1 and 2 of ADR-089 on the form of the key) and D-1473 (a key is the hash of a place and of its parents); `ENGINE_CACHE_VERSION = "7"` (line 83).
+Code: `libs/utils/src/utils/table_keys.py`. Decided in D-0025 (ADR-101 supersedes points 1 and 2 of ADR-089 on the form of the key) and D-1473 (a key is the hash of a place and of its parents); the engine cache version is the constant `ENGINE_CACHE_VERSION` there.
 
 ### 7.1 The series key
 
@@ -245,7 +245,7 @@ Rules of the series key:
 - The loaded recipe is revalidated by a content digest of its files, not by size and modification time (`files_signature`, ADR-089 point 5).
 - Where the key is stored: the Parquet footer keys `sparmvet_tier1_key`, `sparmvet_tier2_key` (a named T2), `sparmvet_tier3_key` (a named T3 and the place "steps for this plot") and `sparmvet_cache_version`; the key names are `TIER1_KEY_META`, `TIER2_KEY_META`, `TIER3_KEY_META` and `CACHE_VERSION_META` (`app/shared/build.py`, `table_keys.py`).
 
-The cache version changes when the meaning of a key or the form of a stored table changes: 2 deterministic row order; 3 `final_contract` key order; 4 recipe format 1; 5 the engine as an argument, the plot engine in no key; 6 one key per table; 7 the `from:` form, a key per named place (`ENGINE_CACHE_VERSION` in `table_keys.py`).
+The cache version changes when the meaning of a key or the form of a stored table changes: 2 deterministic row order; 3 `final_contract` key order; 4 recipe format 1; 5 the engine as an argument, the plot engine in no key; 6 one key per table; 7 the `from:` form, a key per named place; 8 a stricter read; 9 an empty cell is "no value" only when the recipe names it; 10 a Parquet column with a type is read by the declared type: a value it cannot keep is refused, numbers are not taken as text, a listed missing value is "no value", and a number declared `Float32` is rounded as in a text file (`ENGINE_CACHE_VERSION` in `table_keys.py`).
 
 Properties of the series (D-0025, the hash model of 2026-11-12):
 

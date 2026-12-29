@@ -284,7 +284,7 @@ def test_after_the_metadata_is_added_and_joined_with_a_left_join_homes_gate_has_
 
 
 def test_a_metadata_with_no_id_column_is_saved_in_the_draft_and_the_check_says_so(tmp_path):
-    """The screens still let a metadata table be added with "This table has no id column" (D-1878 refuses it in the check). The draft is written and can be edited on."""
+    """The screens no longer offer "This table has no id column" for the metadata; a draft made before may hold such a table (D-1878 refuses it in the check). It is written and can be edited on."""
     out = tmp_path / "scaffold"
     scaffold_tables("r", [TableChoice(_tsv(tmp_path, "data.tsv"), "code", table_id="d"),
                           TableChoice(_tsv(tmp_path, "meta.tsv"), None, kind=KIND_METADATA)], out)

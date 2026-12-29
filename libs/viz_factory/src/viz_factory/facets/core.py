@@ -208,7 +208,7 @@ def handle_facet_scales(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     """Helper to modify facet scales (free, free_x, free_y)."""
     scales = spec.get('scales', spec.get('value', 'fixed'))
     if scales not in ("fixed", "free", "free_x", "free_y"):
-        raise CannotAct(f"facet_scales does not know the value '{scales}'", "write fixed, free, free_x or free_y")
+        raise CannotAct(f"step_facet_scales does not know the value '{scales}'", "write fixed, free, free_x or free_y")
     facet = _facet_before(p, "step_facet_scales", "scales", grid_only=False)
     facet.free = {"x": scales in ("free", "free_x"), "y": scales in ("free", "free_y")}
     return p + facet
@@ -226,14 +226,14 @@ def handle_facet_scales(p: ggplot, spec: Dict[str, Any]) -> ggplot:
         "space": {"widget": "enum", "label": "Panel space", "required": True,
                   "default": "fixed", "options": ["fixed", "free", "free_x", "free_y"]},
     },
-    "description": "Allocate panel space proportionally to data range when scales are free; combine with facet_scales to size panels by their content. Not in plotnine: changes the `space` setting of the facet already on the plot (plotnine sets it inside facet_grid); with no facet_grid before it the plot is refused, with the fix.",
+    "description": "Allocate panel space proportionally to data range when scales are free; combine with step_facet_scales to size panels by their content. Not in plotnine: changes the `space` setting of the facet already on the plot (plotnine sets it inside facet_grid); with no facet_grid before it the plot is refused, with the fix.",
     "yaml_example": "layers:\n  - name: modif_facet_grid\n    params:\n      rows: Country\n      cols: Year\n      scales: free_y\n  - name: step_facet_space\n    params:\n      space: free_y",
 })
 def handle_facet_space(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     """Helper to modify facet space (fixed, free)."""
     space = spec.get('space', spec.get('value', 'fixed'))
     if space not in ("fixed", "free", "free_x", "free_y"):
-        raise CannotAct(f"facet_space does not know the value '{space}'", "write fixed, free, free_x or free_y")
+        raise CannotAct(f"step_facet_space does not know the value '{space}'", "write fixed, free, free_x or free_y")
     facet = _facet_before(p, "step_facet_space", "space", grid_only=True)
     facet.space = space
     return p + facet

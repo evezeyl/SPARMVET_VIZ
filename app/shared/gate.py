@@ -450,7 +450,9 @@ def check_data(path: Union[str, Path], reader: TableReader, with_ids: bool = Tru
                 kind=fault_kind_of(exc) or "wrong_file", table=ds_id, file=reader.file_problem_kind(path.stem, ds_id, spec)[1]))
     # Item 418: a join or a named place can read a date from text in a column whose type no declaration says; only planning its steps shows it.
     for location, exc in date_from_text_refusals(path.stem, raw, tables):
-        problems.append(DataAnalysisRecipeProblem(name, location, f"the recipe cannot be built: {exc}", getattr(exc, "tip", None)))
+        tip = getattr(exc, "tip", None)
+        advice = getattr(reader, "copy_advice", "")      # HOME's reader runs its own copy of the recipe; BLUEPRINT's reads the draft itself
+        problems.append(DataAnalysisRecipeProblem(name, location, f"the recipe cannot be built: {exc}", f"{tip} {advice}" if tip and advice else tip))
     # The checks of the ids (D-0581, D-0590): warnings only. A table that could not be read is already a problem above; the checks need every table that takes part.
     ids, ids_error = None, None
     try:

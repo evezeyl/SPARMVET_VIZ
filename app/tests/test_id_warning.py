@@ -15,18 +15,21 @@ PROVISIONAL (D-0613): the words, the read state per recipe and data batch, the w
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_id_warning.py -q
 """
+from dataclasses import replace
+
 import pytest
 
 from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 from app.modules.app_root import app_folder
-from app.modules.id_check_run import id_log_folder, run_id_checks
+from app.modules.id_check_run import id_log_folder, run_id_checks, tables_not_compared
 from app.modules.id_warning import (READ_IN_APP, ReadStatus, export_sentences, has_warning, ids_differ, log_place_text, mark_read, quiet_line, read_status,
                                     warning_lines)
 from app.modules.orchestrator import DataOrchestrator
 from app.tests.test_id_completion_in_the_app import DEMO, PIPELINES, ROOT, quiet, world
+from app.shared.build import schemas_of
 from app.tests.live_session import live_session
 from utils.id_completion import added_line_words, starting_meaning
-from utils.id_log import AUTOMATIC, log_path, read_log
+from utils.id_log import AUTOMATIC, LogOutcome, log_path, read_log
 
 SID = "s_20261124T100000_abc123"
 WHEN = "2026-11-24T10:00:00+01:00"
@@ -202,6 +205,34 @@ def test_the_export_says_the_warning_was_read_in_the_app_after_a_click(tmp_path)
 def test_the_export_says_the_ids_are_equal_when_they_are_and_asks_nothing_of_the_reader(tmp_path):
     run, _, _ = run_of(tmp_path, {"A": ["s1"], "B": ["s1"]})
     assert export_sentences(run, ReadStatus(False)) == ["The ids are equal in every table of the recipe; the log of the ids (id_log.yaml) says so."]
+
+
+def test_equal_is_said_only_of_the_compared_tables_and_the_others_are_named(tmp_path):
+    """A table with no id column and a look-up table take no part: the export must not say "equal in every table" of them."""
+    orchestrator, recipe = world(tmp_path, {"A": ["s1"], "B": ["s1"]})
+    keys = quiet(orchestrator.compute_data_analysis_recipe_keys, "w")
+    live_session(tmp_path / "user", SID)
+    wider = {**recipe, "data_schemas": {**recipe["data_schemas"], "notes": {"input_fields": {"text": {"type": "String"}}}},
+             "additional_datasets_schemas": {"genes": {"input_fields": {"gene": {"type": "String"}}}}}
+    report = quiet(orchestrator.id_report, "w", recipe)
+    assert tables_not_compared(wider, report) == ("notes", "genes") and tables_not_compared(recipe, report) == () and tables_not_compared(wider, None) == ()
+    run = quiet(run_id_checks, orchestrator, "w", recipe, keys, tmp_path / "user", WHEN, session_id=SID)
+    partial = replace(run, not_compared=("notes", "genes"))
+    left = "Not compared, because they take no part in the check of the ids: 'notes', 'genes'."
+    assert export_sentences(partial, ReadStatus(False)) == [
+        "The ids are equal in every table that was compared ('A', 'B'); the log of the ids (id_log.yaml) says so.", left]
+    broken = replace(partial, outcome=LogOutcome(written=False, new=True, path=None, text="the entry", problem="the folder cannot be written"))
+    said = export_sentences(broken, ReadStatus(False))
+    assert said[0].startswith("The ids of the tables are equal in every table that was compared ('A', 'B'), but") and left in said
+    assert "every table of the recipe" not in "\n".join(said)
+
+
+def test_the_check_of_a_recipe_names_the_table_that_takes_no_part(tmp_path):
+    run, _ = demo_run(tmp_path)
+    loaded = load_data_analysis_recipe(PIPELINES / f"{DEMO}.yaml")
+    compared = {t.table for t in run.report.tables}
+    assert run.not_compared and not compared & set(run.not_compared)
+    assert compared | set(run.not_compared) == set(schemas_of(loaded.raw))
 
 
 def test_the_export_has_no_sentence_when_no_table_takes_part_and_names_a_failed_check(tmp_path):

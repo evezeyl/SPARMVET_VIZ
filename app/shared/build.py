@@ -39,7 +39,7 @@ Consumed by: `app/modules/orchestrator.py` (every read of a source table and eve
 If deleted: no source table is read and no table is built.
 
 # @deps
-# provides: function:refuse_an_unsound_audit_form (the engine's own refusal before any build or plan: the removed two-list key, an unsound audit copy), class:SourceFile, constant:SESSION_COPY_ADVICE, function:tip_of, class:ReadMemo, constant:IDS_MEMO_LIMIT, function:read_plain, function:read_table, function:table_ids_as_read, function:id_report, function:duplicate_ids_of, function:repeated_lines_of, function:empty_cells_of, constant:TIER1_KEY_META, constant:TIER2_KEY_META, constant:TIER3_KEY_META, constant:STORED_SEPARATOR, function:stored_stem, function:tier1_path_for, function:tier2_path_for, function:tier3_path_for, function:plot_steps_path_for, function:named_place_path_for, function:store_table, function:schemas_of, function:ingredient_parts, class:JoinParts, function:join_parts, function:tier2_parts, function:tier3_parts, function:tier3_frames, function:explain_table_failure, function:explain_join_failure, function:explain_tier2_failure, function:explain_tier3_failure, class:FailedAt, function:inputs_changed_during_build_notice, function:draw_plot, function:draw_plot_proof, function:rows_of
+# provides: function:refuse_an_unsound_audit_form (the engine's own refusal before any build or plan: the removed two-list key, an unsound audit copy), class:SourceFile, constant:SESSION_COPY_ADVICE, function:tip_of, class:ReadMemo, constant:IDS_MEMO_LIMIT, function:read_plain, function:read_table, function:table_ids_as_read, function:id_report, function:duplicate_ids_of, function:repeated_lines_of, function:empty_cells_of, constant:TIER1_KEY_META, constant:TIER2_KEY_META, constant:TIER3_KEY_META, constant:STORED_SEPARATOR, function:stored_stem, function:tier1_path_for, function:tier2_path_for, function:tier3_path_for, function:plot_steps_path_for, function:named_place_path_for, function:store_table, function:schemas_of, function:ingredient_parts, class:JoinParts, function:join_parts, function:tier2_parts, function:tier3_parts, function:tier3_frames, function:explain_table_failure, function:explain_join_failure, function:broken_table_of_join, function:explain_tier2_failure, function:explain_tier3_failure, class:FailedAt, function:inputs_changed_during_build_notice, function:draw_plot, function:draw_plot_proof, function:rows_of
 # consumes: libs/utils/src/utils/portable_names.py (nfc: the stored name is written in NFC, D-1283), libs/ingestion/src/ingestion/ingestor.py (ingest, validate_read, file_kind), libs/ingestion/src/ingestion/repeated_lines.py (of_parquet, RepeatedLines), libs/ingestion/src/ingestion/declared.py (unsaid_empty_cells, empty_cell_lists), libs/transformer/src/transformer/anchor.py (write_anchor), app/shared/engines.py (data_entry: the engine that runs a tier, D-0219), libs/utils/src/utils/build_failure.py (first_failing_step, without_step_words, with_tip, step_failure_error, table_failure_error, computed_failure, whole_column_failure, without_counts), libs/utils/src/utils/id_completion.py (participants, participant_of, candidate_tables, plan_material, read_ids, union_of, complete_table, build_report, duplicate_ids, declared_id_columns), libs/utils/src/utils/place_names.py (place_name: the name of a place, D-1766), libs/utils/src/utils/recipe_tiers.py (join_from, named_place_index, place_kind, PLOT_STEPS, plot_entries), libs/utils/src/utils/table_keys.py (canonical_hash, CACHE_VERSION_META, ENGINE_CACHE_VERSION), libs/utils/src/utils/plot_render_recipe.py (plot_render_recipe: the recipe the plot engine draws from), libs/viz_factory/src/viz_factory/checked_plot.py (draw_checked: the checked draw), libs/utils/src/utils/errors.py
 # consumed_by: app/modules/orchestrator.py, app/shared/plan_composer.py, app/shared/opening_build.py, app/modules/audit_run.py, app/modules/audit_trial.py, app/modules/steps_effect.py, app/modules/t3_audit_engine.py, app/modules/name_budget.py, app/modules/data_import_check.py, app/modules/gallery_examples.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/handlers/opening_handlers.py, app/src/bootloader.py, assets/scripts/golden_baseline.py, assets/scripts/recipe_pictures.py, assets/scripts/retest_walkthrough.py, app/tests/test_shared_read_table.py, app/tests/test_shared_build_parts.py, app/blueprint/preview_service.py, app/tests/test_blueprint_preview_service.py
 # doc: .claude/knowledge/decision_ledger.md (D-1137, D-0613, D-1190, D-1034, D-0968, D-0771, D-0219, D-0176, D-0326, D-0343), .claude/rules/rules_data_engine.md
@@ -62,6 +62,7 @@ from ingestion.repeated_lines import RepeatedLines, of_parquet
 from transformer.anchor import write_anchor
 from app.shared.plot_rows_line import has_no_row, no_row_line
 from app.shared.engines import data_entry
+from utils.recipe_fault import SESSION_COPY_ADVICE      # noqa: F401 - the one sentence, offered to the readers of the build
 from utils.place_names import place_name
 from utils.build_failure import (computed_failure, first_failing_step, step_failure_error, table_failure_error, whole_column_failure, without_counts,
                                  with_tip, without_step_words)
@@ -85,19 +86,26 @@ class SourceFile:
     hash, a name nobody saw, so the caller hands in the name the file had when it came in."""
     path: Path
     shown: str
-    session_copy: bool = False      # the recipe that reads this file is a session's own copy, which the user cannot change: the advice says what to do instead
+    copy_advice: str = ""      # the recipe that reads this file is the view's own copy, which the user cannot change: the sentence that says what to do (`copy_advice_for`)
 
 
-# PROVISIONAL words. Said with every advice to change `null_values` when the recipe read is a session's own copy.
-SESSION_COPY_ADVICE = ("This session runs its own copy of the recipe, which you cannot change: make the change in the recipe file, then start a new session. "
-                       "The audit steps stay in the old session.")
+def _with_advice(tip: str, copy_advice: str) -> str:
+    """An advice to change the recipe, with what to do when the recipe read is the view's own copy (`utils.recipe_fault.copy_advice_for`)."""
+    return f"{tip} {copy_advice}" if copy_advice else tip
 
 
-def tip_of(error: IngestionError, session_copy: bool) -> str:
-    """The way out of a refused read, with what to do when the recipe read is a session's own copy (`SESSION_COPY_ADVICE`)."""
-    if session_copy and getattr(error, "holds_empty_cell", False):
-        return f"{error.tip} {SESSION_COPY_ADVICE}"
-    return error.tip
+def _advice(tip: str, locate: Callable, table_id: str, schema: dict) -> str:
+    """`_with_advice` for the table `table_id`. A table whose file cannot be found adds nothing: the explanation of a failure never fails."""
+    try:
+        copy_advice = locate(table_id, schema).copy_advice
+    except Exception:      # noqa: BLE001 - the advice is added to the explanation of another failure, which is what the user must read
+        copy_advice = ""
+    return _with_advice(tip, copy_advice)
+
+
+def tip_of(error: IngestionError, copy_advice: str) -> str:
+    """The way out of a refused read, with what to do when the recipe read is the view's own copy and the advice is to change it (empty cells)."""
+    return _with_advice(error.tip, copy_advice) if getattr(error, "holds_empty_cell", False) else error.tip
 
 
 # The file of another table that takes part in the completion of the ids. Raises its own plain error when the table has no file.
@@ -121,7 +129,7 @@ def read_plain(file: SourceFile, table_id: str, schema: dict, memo: ReadMemo) ->
         lf = ingest(file.path, table_id, schema)
     except IngestionError as error:
         # a rule of the recipe (a header, a type) names the table; the file it was read from is added so that the person knows which file to correct
-        tip = tip_of(error, file.session_copy)
+        tip = tip_of(error, file.copy_advice)
         named = file.shown in error.message or Path(file.path).name in error.message
         if named and tip == error.tip:
             raise
@@ -177,7 +185,7 @@ def empty_cells_of(table_id: str, schema: dict, locate: Locate, memo: ReadMemo) 
     columns = ", ".join(f"{column} ({count} {'cell' if count == 1 else 'cells'})" for column, count in found.items())
     said = (f"The table '{table_id}' has empty cells that are kept as empty text, not as \"no value\": {columns}. "
             f"If an empty cell means no value there, add \"\" to {empty_cell_lists(list(found), fields)} in the recipe.")
-    return f"{said} {SESSION_COPY_ADVICE}" if file.session_copy else said
+    return _with_advice(said, file.copy_advice)
 
 
 def read_table(file: SourceFile, table_id: str, schema: dict, recipe: Optional[dict], locate: Locate, memo: ReadMemo) -> pl.LazyFrame:
@@ -241,7 +249,7 @@ def table_ids_as_read(recipe: dict, parts: list[Participant], locate: Locate, me
         except Exception as exc:
             refusal = IngestionError(
                 f"The ids of the table '{p.table}' could not be read, so the ids of the tables cannot be made equal: {exc}",
-                tip=getattr(exc, "tip", None) or f"Check the file and the input_fields of '{p.table}' in the data analysis recipe.")
+                tip=getattr(exc, "tip", None) or _advice(f"Check the file and the input_fields of '{p.table}' in the data analysis recipe.", locate, p.table, schemas[p.table]))
             refusal.cause_table = p.table      # the table that could not be read: a table that only fails because of it is told under it (opening_build.run_opening)
             raise refusal from exc
     return read
@@ -507,7 +515,7 @@ def tier3_parts(recipe_id: str, raw: dict, place_id: str) -> tuple[dict, str, An
     return place, source, engine, engine.wrangler.tier_steps(inner, "tier3")
 
 
-def tier3_frames(runner: Any, lf: pl.LazyFrame, steps: list, recipe_id: str, place_id: str, *, raw: Any):
+def tier3_frames(runner: Any, lf: pl.LazyFrame, steps: list, recipe_id: str, place_id: str, *, raw: Any, copy_advice: str = ""):
     """The table after step 1, after step 2, ... of a place of tier 3 (a named T3, or the steps for one plot): (number, lazy table), one step at a time through the same runner.
 
     A copy of each step is run (the dicts belong to the recipe kept in memory). The schema is read after each step so that a missing column or a wrong type
@@ -523,7 +531,7 @@ def tier3_frames(runner: Any, lf: pl.LazyFrame, steps: list, recipe_id: str, pla
             why = (with_tip(said, exc) if isinstance(exc, SPARMVET_Error) else said).strip()
             raise TransformationError(
                 f"{_place_shown(raw, place_id, 3)} cannot be applied: step {number} ('{action}') failed: {why}",
-                tip=f"Correct or remove step {number} of {_in_recipe(raw, place_id, 3)} in the data analysis recipe '{recipe_id}'.") from exc
+                tip=_with_advice(f"Correct or remove step {number} of {_in_recipe(raw, place_id, 3)} in the data analysis recipe '{recipe_id}'.", copy_advice)) from exc
         yield number, lf
 
 
@@ -628,6 +636,7 @@ def explain_table_failure(exc: BaseException, recipe_id: str, recipe: dict, tabl
     first step that fails, found by running the steps again a prefix at a time. Without a step: the table and the engine's sentence. Only runs after a failure."""
     where = _place_shown(recipe, table_id)
     tip = f"Correct the step the message names, or the values of the column it reads in the data, in {_in_recipe(recipe, table_id)} of the data analysis recipe '{recipe_id}'."
+    tip = _advice(tip, locate, table_id, schema)
     try:
         source, engine, steps = ingredient_parts(table_id, schema, recipe, locate, memo)
     except Exception:
@@ -645,6 +654,7 @@ def explain_join_failure(exc: BaseException, recipe_id: str, recipe: dict, join_
             return explain_table_failure(exc, recipe_id, recipe, ds_id, all_schemas[ds_id], locate, memo)
     where = _place_shown(recipe, join_id)
     tip = f"Correct the step the message names, or the values of the column it reads in the data, in {_in_recipe(recipe, join_id)} of the data analysis recipe '{recipe_id}'."
+    tip = _advice(tip, locate, parts.ingredient_ids[0], all_schemas[parts.ingredient_ids[0]])
     steps = parts.steps
     def prefix(k: int) -> pl.LazyFrame:
         return parts.new_assembler().assemble(copy.deepcopy(steps[:k])) if k else ingredients[parts.ingredient_ids[0]]
@@ -657,21 +667,32 @@ def explain_join_failure(exc: BaseException, recipe_id: str, recipe: dict, join_
     return _explained(exc, where, tip, steps, prefix, join_id, 1, apply)
 
 
-def explain_tier2_failure(exc: BaseException, recipe_id: str, place_id: str, engine: Any, steps: list, lf_t1: pl.LazyFrame, *, raw: Any) -> Exception:
+def broken_table_of_join(exc: BaseException, recipe_id: str, recipe: dict, join_id: str, parts: JoinParts, ingredients: dict, all_schemas: dict,
+                         locate: Locate, memo: ReadMemo) -> Optional[Exception]:
+    """For a join whose steps could not be put together: the plain error that names the table it reads and its step, when such a table cannot be computed
+    (a wrong step of a table is told only where its columns are first read); else None, and the caller keeps the error of the join step. Only runs after a failure."""
+    if all(computed_failure(ingredients[ds_id]) is None for ds_id in parts.ingredient_ids):
+        return None
+    return explain_join_failure(exc, recipe_id, recipe, join_id, parts, ingredients, all_schemas, locate, memo)
+
+
+def explain_tier2_failure(exc: BaseException, recipe_id: str, place_id: str, engine: Any, steps: list, lf_t1: pl.LazyFrame, *, raw: Any, copy_advice: str = "") -> Exception:
     """The plain error for a named T2 that failed when the table was computed: the place and the first step that fails, run again on the tier 1 of its table a prefix at a
     time. Only runs after a failure."""
     where = _place_shown(raw, place_id, 2)
     tip = f"Correct the step the message names, or the values of the column it reads in the data, in {_in_recipe(raw, place_id, 2)} of the data analysis recipe '{recipe_id}'."
+    tip = _with_advice(tip, copy_advice)
     return _explained(exc, where, tip, steps, lambda k: engine.wrangler().run(lf_t1, copy.deepcopy(steps[:k])), place_id, 2,
                       lambda lf, step: engine.wrangler().run(lf, [step]))
 
 
-def explain_tier3_failure(exc: BaseException, recipe_id: str, place_id: str, runner: Any, steps: list, lf_before: pl.LazyFrame, *, raw: Any) -> Exception:
+def explain_tier3_failure(exc: BaseException, recipe_id: str, place_id: str, runner: Any, steps: list, lf_before: pl.LazyFrame, *, raw: Any, copy_advice: str = "") -> Exception:
     """The plain error for a place of tier 3 (a named T3, or the steps for one plot) that failed when the table was computed (a failure that depends on the values, a cast of a value that does not fit: a step
     that cannot be applied to the columns is told by `tier3_frames`): the place and the first step that fails, run again on the table it reads (`lf_before`) a prefix at a
     time through the same `runner`. Only runs after a failure."""
     where = _place_shown(raw, place_id, 3)
     tip = f"Correct the step the message names, or the values of the column it reads in the data, in {_in_recipe(raw, place_id, 3)} of the data analysis recipe '{recipe_id}'."
+    tip = _with_advice(tip, copy_advice)
 
     def prefix(k: int) -> pl.LazyFrame:
         frame = lf_before

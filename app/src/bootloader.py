@@ -1,6 +1,6 @@
 # @deps
 # provides: Bootloader (class), bootloader (global singleton instance), SidebarConfig (dataclass), method:get_palettes, method:get_contact, method:get_session_import_limits (D-0283), method:get_session_growth_limits, attr:available_data_analysis_recipes, attr:rejected_data_analysis_recipes (ADR-094 HOME load gate, structure check only since D1), method:data_status (the data check of one chosen recipe, D-0760/D-0768), method:named_recipe_failure (D-0767), property:recipe_named, method:recipe_selector_choices (D2), method:recheck_changed_data_analysis_recipes + attr:data_analysis_recipe_gate_version + attr:discovered_data_analysis_recipes (GATE-GAP-1), method:get_default_data_analysis_recipe (None = no recipe chosen, D2), attr:has_usable_data_analysis_recipe (issue #38 empty-state gate), attr:rejected_gallery_examples, attr:stale_gallery_pictures (D-0400), attr:gallery_index_status (gallery check at start, DEC48), method:take_stored_tables_notice (the one notice of the cache version sweep)
-# consumes: libs/utils/src/utils/portable_names.py (nfc, collision_groups: the recipe id is the file name in NFC, two names that are one id are refused), app/modules/app_root.py (build_app_root, app_root, app_folder), yaml, os, pathlib, typing, dataclasses, connector (get_connector), utils.config_loader (project_root_of, inside_root), utils.recipe_loader (load_recipe: the list of the files the loader reads, for the watch list of recipes), utils.table_keys (CACHE_VERSION_META, ENGINE_CACHE_VERSION, STORED_TABLES_REBUILT_NOTICE: the sweep of stored tables of another cache version at start, D-0240), libs/transformer/src/transformer/anchor.py (remove_tables_of_other_version, deferred import), app.modules.steps_effect (clean_trials: the trial folders of tried audit steps are removed at start, deferred import), app.modules.deployment_error, app.shared.gate (validate_data_analysis_recipe, checker_advices — HOME's gate, with name_check=name_problem of app.modules.name_budget), app.modules.home_data_check (check_data_analysis_recipe_data, data_paths_of), app.modules.data_analysis_recipe_validator (read_data_analysis_recipe_header, resolve_contact, DataStatus — ADR-094), app.modules.gallery_examples (check_gallery_at_start, deferred import), app.modules.renamed_keys, app.modules.session_manager (session_import_limits_from, deferred import), utils.path_expansion, utils.recipe_guide (max_kb_from, set_max_kb: the limit of a shown guide, D-1768), app/shared/build.py (STORED_SEPARATOR), app/shared/helper_deployment.py (helper_off_reason, D-1300)
+# consumes: libs/utils/src/utils/portable_names.py (nfc, collision_groups: the recipe id is the file name in NFC, two names that are one id are refused), app/modules/app_root.py (build_app_root, app_root, app_folder), yaml, os, pathlib, typing, dataclasses, connector (get_connector), utils.config_loader (project_root_of, inside_root), utils.recipe_loader (load_recipe: the list of the files the loader reads, for the watch list of recipes), utils.table_keys (CACHE_VERSION_META, ENGINE_CACHE_VERSION, stored_tables_rebuilt_notice: the sweep of stored tables of another cache version at start, D-0240), libs/transformer/src/transformer/anchor.py (remove_tables_of_other_version, deferred import), app.modules.steps_effect (clean_trials: the trial folders of tried audit steps are removed at start, deferred import), app.modules.deployment_error, app.shared.gate (validate_data_analysis_recipe, checker_advices — HOME's gate, with name_check=name_problem of app.modules.name_budget), app.modules.home_data_check (check_data_analysis_recipe_data, data_paths_of), app.modules.data_analysis_recipe_validator (read_data_analysis_recipe_header, resolve_contact, DataStatus — ADR-094), app.modules.gallery_examples (check_gallery_at_start, deferred import), app.modules.renamed_keys, app.modules.session_manager (session_import_limits_from, deferred import), utils.path_expansion, utils.recipe_guide (max_kb_from, set_max_kb: the limit of a shown guide, D-1768), app/shared/build.py (STORED_SEPARATOR), app/shared/helper_deployment.py (helper_off_reason, D-1300)
 # consumed_by: app.src.server, app.src.ui, app.handlers.home_theater, app.handlers.gallery_handlers, app.modules.sidebar_registry
 # doc: ADR-031, ADR-026, ADR-048, ADR-073, ADR-076, ADR-078, ADR-087, ADR-094 (issue #38 closure note), project_conventions.md §"Deployment Resolution"
 # @end_deps
@@ -37,7 +37,7 @@ from utils.config_loader import inside_root, project_root_of
 from utils.example_data import example_data_file_of
 from utils.size_limits import size_limits_from
 from utils.recipe_loader import load_recipe
-from utils.table_keys import CACHE_VERSION_META, ENGINE_CACHE_VERSION, STORED_TABLES_REBUILT_NOTICE, files_signature
+from utils.table_keys import CACHE_VERSION_META, ENGINE_CACHE_VERSION, stored_tables_rebuilt_notice, files_signature
 from utils.path_expansion import expand_deployment_paths
 from utils import location_overrides, portable_names, recipe_guide
 from app.modules.app_root import AppRootError, app_folder, app_root, blueprint_folder_inside_home, build_app_root
@@ -329,15 +329,16 @@ class Bootloader:
         # start finds none (they are gone), and a folder with nothing stored, or only tables of this version, says nothing.
         self._stored_tables_notice_lock = threading.Lock()
         self._stored_tables_notice: str | None = None
+        stored_versions: list = []
         try:
-            old_tables = remove_tables_of_other_version(anchors, CACHE_VERSION_META, ENGINE_CACHE_VERSION)
+            old_tables = remove_tables_of_other_version(anchors, CACHE_VERSION_META, ENGINE_CACHE_VERSION, stored_versions)
         except OSError as error:
             old_tables = []
             print("[Bootloader] " + write_failure_text("The stored tables, to clean up those of another cache version", anchors, error, reading=True) + " The app starts anyway.")
         if old_tables:
             print(f"[Bootloader] Removed {len(old_tables)} stored table(s) of another cache version (they are rebuilt when a recipe "
                   f"is opened): {', '.join('tables/' + name for name in old_tables)}")
-            self._stored_tables_notice = STORED_TABLES_REBUILT_NOTICE
+            self._stored_tables_notice = stored_tables_rebuilt_notice(stored_versions)
         # 6b. Stored tables of the older naming (no recipe id in the file name, D-0771): they belong to no recipe and cannot be served; removed once, here and in the
         # audit folder, and again when a recipe is opened (`opening_build.run_opening`). A second start finds none.
         for folder_key in ("tables", "audit_tables"):
@@ -353,7 +354,7 @@ class Bootloader:
     def take_stored_tables_notice(self) -> str | None:
         """The one sentence that tells the user that the stored tables are rebuilt, the first time it is asked for after a start
         that removed tables of another cache version; None every time after, and at a start that removed nothing. PROVISIONAL
-        wording (`table_keys.STORED_TABLES_REBUILT_NOTICE`)."""
+        wording (`table_keys.stored_tables_rebuilt_notice`)."""
         with self._stored_tables_notice_lock:
             text, self._stored_tables_notice = self._stored_tables_notice, None
             return text
@@ -744,7 +745,8 @@ class Bootloader:
         try:
             check = check_data_analysis_recipe_data(path, with_ids=False, session_files=session_files or None,
                                                     session_only=bool(session_only), allowed_data_folders=self.allowed_data_folders,
-                                                    uploads=Uploads.of_setup(self.is_enabled), session_copy=recipe_path is not None)
+                                                    uploads=Uploads.of_setup(self.is_enabled), session_copy=recipe_path is not None,
+                                                    session_panel=self.is_enabled("session_management_enabled"))
             status = data_status_of(check)
         except Exception as e:
             status = DataStatus(other=(f"the check of the data could not run: {e}",))

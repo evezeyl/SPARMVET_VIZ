@@ -298,9 +298,9 @@ def define_server(
         return ui.div(ui.download_button("tl_dummy_download", words.DOWNLOAD_DUMMY, class_="spv-tl-btn spv-tl-primary"), class_="mt-1")
 
     @render.download(filename=lambda: f"dummy_data_seed{_dummy_result()['seed']}.zip")
-    async def tl_dummy_download():
+    def tl_dummy_download():
         _refuse_outdated(_dummy_outdated())
-        yield _dummy_result()["zip"]      # the button is there only when this exists; never an empty file
+        return iter([_dummy_result()["zip"]])      # the button is there only when this exists; never an empty file
 
     # ── end DUMMY-DATA-SHARED-IDS ────────────────────────────────────────
 
@@ -395,7 +395,10 @@ def define_server(
         )
 
     def _refuse_outdated(outdated):
-        """A request that reaches the server after a change (a slow click) gets no file."""
+        """A request that reaches the server after a change (a slow click) gets no file.
+
+        WHY the download functions below return their bytes and are not generators: a generator runs after the answer "200, here is the file" is sent, so a refusal
+        there saves an empty file. Raised before the function returns, it is an error answer and the browser saves nothing."""
         if outdated:
             raise RuntimeError(words.CHANGED_RUN_AGAIN)
 
@@ -526,9 +529,9 @@ def define_server(
         return ui.download_button("tl_anon_download", words.DOWNLOAD_ANON, class_="spv-tl-btn spv-tl-primary")
 
     @render.download(filename=lambda: f"{_anon_result()['stem']}_anonymised.zip")
-    async def tl_anon_download():
+    def tl_anon_download():
         _refuse_outdated(_anon_outdated())
-        yield _anon_result()["zip_bytes"]      # the button is there only when this exists; never an empty file
+        return iter([_anon_result()["zip_bytes"]])      # the button is there only when this exists; never an empty file
 
     _close_on_change("dummy", "tl_dummy_generate", _dummy_result)
     _close_on_change("anonymise", "tl_anon_run", _anon_result)

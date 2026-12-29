@@ -12,7 +12,7 @@ Why a module of its own: the order is part of the meaning (strip, then the words
 Consumed by: DataIngestor.ingest_declared (ingestor.py). If deleted: no recipe in format 1 can be read.
 """
 import re
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Any, Dict, List
 
 import polars as pl
@@ -201,6 +201,29 @@ def _refuse_summer_time(lf: pl.LazyFrame, dataset_name: str, fields: Dict[str, A
                     "Suggestion: correct the time in the data.")
 
 
+def _refuse_typed(lf: pl.LazyFrame, dataset_name: str, fields: Dict[str, Any], changed: Dict[str, pl.Expr], other_kind: Dict[str, Any]) -> None:
+    """Refuse what a column that already has a type in the file cannot give: another kind of type (String too: the app turns nothing into text), and a value the
+    declared type does not keep. A decimal number declared as a smaller Float type is rounded to it, as a written number is (`_changed`)."""
+    problems, tips = [], []
+    for slug, source in other_kind.items():
+        problems.append(f"The column '{slug}' is declared as {fields[slug]['type']}, and the file holds it as {source}. The app does not convert it.")
+        if fields[slug].get("is_entity_id"):                     # a number type is no way out: an id is String or Categorical (E03)
+            tips.append(f"Suggestion: save the id column '{slug}' as text in the file. An id is declared as String or Categorical, not as a number.")
+        else:
+            tips.append(f"Suggestion: declare the type that column '{slug}' has in the file, or change the file.")
+    if changed:
+        found = lf.select([pl.col(slug).filter(flag).unique(maintain_order=True).head(EXAMPLES).cast(pl.String).implode().alias(slug)
+                           for slug, flag in changed.items()]).collect()
+        for slug in changed:
+            values = found[slug][0].to_list()
+            if values:
+                problems.append(f"The column '{slug}' is declared as {fields[slug]['type']}. The file holds {_what_is_held(', '.join(values), len(values))}, "
+                                "which that type cannot keep unchanged.")
+                tips.append(f"Suggestion: declare a type for '{slug}' that holds these values, or correct the data.")
+    if problems:
+        raise _fail(f"Data schema '{dataset_name}': values that do not fit the declared type. " + " ".join(problems), " ".join(dict.fromkeys(tips)))
+
+
 def _what_is_held(shown: List[str], count: int) -> str:
     """'the value X' for one value, 'the values X, Y' for several."""
     return f"the value {shown}" if count == 1 else f"the values {shown}"
@@ -256,6 +279,82 @@ def _type_hint(slug: str, type_name: str) -> str:
     return f"{base}. "
 
 
+# The types of a column that holds text: what a TSV read gives, and a Parquet column of texts, of categories or of no value at all
+TEXT_TYPES = (pl.String, pl.Categorical, pl.Enum, pl.Null)
+
+
+def _fits(source, name: str, dtype, field: Dict[str, Any]):
+    """The Polars type a column that already has a type (a Parquet file) is converted to for the declared type, or None when the two are different kinds."""
+    if name.startswith(("Int", "UInt", "Float")) or name == "Decimal":
+        return dtype if source.is_numeric() else None
+    if name == "Datetime":
+        same = source.base_type() == pl.Datetime and source.time_zone == field.get("time_zone")
+        return pl.Datetime(field.get("time_unit", "us"), field.get("time_zone")) if same else None
+    return dtype if name in ("Date", "Time", "Boolean") and source.base_type() == dtype else None
+
+
+def _changed(column: pl.Expr, source, target) -> pl.Expr:
+    """True where the conversion of a typed column would not keep the value: it gives no value, or another one. Between two Float types the precision is what the
+    declared type holds (as for a written number), so only a number that becomes infinite counts."""
+    converted = column.cast(target, strict=False)
+    if source.is_float() and target.is_float():
+        lost = converted.is_infinite() & column.is_infinite().not_()
+    else:
+        lost = converted.is_null() | converted.cast(source, strict=False).ne_missing(column)
+    return column.is_not_null() & lost
+
+
+_TOO_MANY_DIGITS = re.compile(r"\.\d{9}\d*[1-9]")
+
+
+def _value_of(word: str, source, field: Dict[str, Any]):
+    """The value of the type `source` that the text `word` writes, as a Series of one value; None when the column cannot hold what is written ("NA" in a number
+    column, 999 in Int8, a finer time than the column keeps). That is no error: such a word names no cell of this column, as in a text file."""
+    text = pl.Series("word", [word], dtype=pl.String)
+    base = source.base_type()
+    try:
+        if source.is_integer():
+            value = text.cast(source, strict=False)
+        elif source.is_float():
+            value = text.cast(pl.Float64, strict=False).cast(source, strict=False)         # in the column's own precision: -99.9 of a Float32 column is its Float32 value
+            if value[0] is not None and ((value[0] == 0 and Decimal(word) != 0) or (value.is_infinite()[0] and "inf" not in word.lower())):
+                return None                                 # too small or too large for the column: it writes no value the column holds
+        elif source.is_decimal():
+            value = text.cast(source, strict=False)
+            if value[0] is not None and value[0] != Decimal(word):     # the reader rounds -99.999 to -100.00: not what is written
+                return None
+        elif base == pl.Boolean:
+            value = text.str.to_lowercase().replace_strict({"true": True, "false": False}, default=None, return_dtype=pl.Boolean)
+        elif base in (pl.Date, pl.Time, pl.Datetime) and field.get("type") == base.__name__:
+            read = text.to_frame().select(_parse(pl.col("word"), field["type"], None, field))["word"]      # the recipe's format, unit and time zone
+            value = read.cast(source, strict=False)         # then the column's own unit
+            if value[0] is None or value.cast(read.dtype, strict=False)[0] != read[0] or _cut_by_the_read(text, read, field):
+                return None
+        else:
+            return None
+    except (pl.exceptions.PolarsError, InvalidOperation):
+        return None
+    return value if value[0] is not None else None
+
+
+def _cut_by_the_read(word: pl.Series, read: pl.Series, field: Dict[str, Any]) -> bool:
+    """True when the text writes a finer time than `read`, its value, holds (a fraction below the unit; a time of day in a date): the value is another one then."""
+    if _TOO_MANY_DIGITS.search(word[0]):
+        return True                                             # below a nanosecond, which every parse cuts
+    time = word.str.to_time(format=field["format"], strict=False)       # the time of day that is written, in ns, for any year; None: no time is written
+    if time[0] is None:
+        return False
+    if read.dtype == pl.Date:
+        return time.cast(pl.Int64)[0] != 0
+    return time.dt.nanosecond()[0] != read.dt.nanosecond()[0]
+
+
+def _listed_as_missing(column: pl.Expr, source, words: List[str], field: Dict[str, Any]):
+    """True where a typed column holds a value that a text of `null_values` writes, compared in the column's own type; None when no text of the list writes one."""
+    values = [value for value in (_value_of(word, source, field) for word in words) if value is not None]
+    return column.is_in(pl.concat(values).implode()) if values else None
+
+
 def apply_declared(lf: pl.LazyFrame, dataset_name: str, schema: Dict[str, Any], fields: Dict[str, Any]) -> pl.LazyFrame:
     """Strip, apply the null words, then parse each declared column with its declared dtype (all text on entry)."""
     schema_keys(dataset_name, schema)
@@ -268,6 +367,8 @@ def apply_declared(lf: pl.LazyFrame, dataset_name: str, schema: Dict[str, Any], 
     decimals: Dict[str, pl.Expr] = {}
     too_large: Dict[str, pl.Expr] = {}
     outside_ns: Dict[str, pl.Expr] = {}
+    changed: Dict[str, pl.Expr] = {}
+    other_kind: Dict[str, Any] = {}
     for slug, field in fields.items():
         field = field or {}
         name, dtype = field_dtype(dataset_name, slug, field)
@@ -275,10 +376,15 @@ def apply_declared(lf: pl.LazyFrame, dataset_name: str, schema: Dict[str, Any], 
             continue
         words = field.get("null_values", schema["null_values"])
         strip = field.get("strip", schema["strip"])
-        # WHY: a column that already has a type (a Parquet file) holds no empty text: an empty cell is null there, and looking for "" in numbers is an error
-        if columns[slug].base_type() not in (pl.String, pl.Categorical):
-            words = [w for w in words if w != ""]
-        text = pl.col(slug).str.strip_chars() if strip else pl.col(slug)
+        # WHY: a column that already has a type (a Parquet file) holds no text to strip; a value that `null_values` writes becomes "no value", as in a text file
+        if columns[slug].base_type() not in TEXT_TYPES:
+            found = _listed_as_missing(pl.col(slug), columns[slug], words, field)
+            if found is not None:
+                cleaned.append(pl.when(found).then(None).otherwise(pl.col(slug)).alias(slug))
+            continue
+        text = pl.col(slug).cast(pl.String)
+        if strip:
+            text = text.str.strip_chars()
         if words:
             text = pl.when(text.is_in(words)).then(None).otherwise(text)
         cleaned.append(text.alias(slug))
@@ -288,6 +394,15 @@ def apply_declared(lf: pl.LazyFrame, dataset_name: str, schema: Dict[str, Any], 
         if slug not in present:
             continue
         name, dtype = field_dtype(dataset_name, slug, field)
+        source = columns[slug]
+        if source.base_type() not in TEXT_TYPES:
+            target = _fits(source, name, dtype, field)
+            if target is None:
+                other_kind[slug] = source
+                continue
+            parsed.append(pl.col(slug).cast(target, strict=False).alias(slug))
+            changed[slug] = _changed(pl.col(slug), source, target)
+            continue
         if name == "String":
             continue
         parsed.append(_parse(pl.col(slug), name, dtype, field).alias(slug))
@@ -301,6 +416,7 @@ def apply_declared(lf: pl.LazyFrame, dataset_name: str, schema: Dict[str, Any], 
             too_large[slug] = _parse(pl.col(slug), name, dtype, field).is_infinite() & pl.col(slug).str.to_lowercase().str.contains("inf", literal=True).not_()
         if name == "Decimal":
             decimals[slug] = _may_be_rounded(pl.col(slug), field["scale"]) & _parse(pl.col(slug), name, dtype, field).is_not_null()
+    _refuse_typed(lf, dataset_name, fields, changed, other_kind)
     if not parsed:
         return lf
     _refuse_summer_time(lf, dataset_name, fields, list(checks))

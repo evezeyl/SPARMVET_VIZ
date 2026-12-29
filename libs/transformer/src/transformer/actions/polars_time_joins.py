@@ -195,7 +195,7 @@ def _join_asof(lf: pl.LazyFrame, spec: Dict[str, Any]) -> pl.LazyFrame:
         if isinstance(value, (list, tuple)) and len(value) == 0:  # Polars panics on an empty list (a Rust panic, not an error)
             raise TransformationError(f"step polars_join_asof: `{name}` is an empty list, which Polars cannot take",
                                       tip="Leave `by` out to match on the key alone, or write the columns that must be equal")
-    fix = "Sort the table before the join with a polars_sort step (by: [{key}], maintain_order: true); the second table is sorted in its own wrangling"
+    fix = "Sort the table before the join with a polars_sort step (by: [{key}], maintain_order: true); the second table is sorted in its own tier1"
     _require_sorted(lf, left_key, by_left, "polars_join_asof", "the table at this step", fix.format(key=left_key))
     _require_sorted(right, right_key, by_right, "polars_join_asof", f"'{clean['right_ingredient']}'", fix.format(key=right_key))
     if clean.get("tolerance") is not None:
@@ -271,7 +271,7 @@ def _require_same_types(lf: pl.LazyFrame, right: pl.LazyFrame, predicates: List[
             if kinds["a"] != kinds["b"]:
                 raise TransformationError(f"step modif_join_where: cannot compare {kinds['a']} with {kinds['b']} in `{text}`",
                                           tip="Compare columns of the same type: declare the same type in input_fields of both tables, or write a polars_cast step "
-                                              "before the join for the first table (the second table is changed in its own input_fields or wrangling)")
+                                              "before the join for the first table (the second table is changed in its own input_fields or tier1)")
 
 
 def _join_where(lf: pl.LazyFrame, spec: Dict[str, Any]) -> pl.LazyFrame:
@@ -303,7 +303,7 @@ def _join_where(lf: pl.LazyFrame, spec: Dict[str, Any]) -> pl.LazyFrame:
     except pl.exceptions.SchemaError as exc:
         raise TransformationError(f"step modif_join_where: {str(exc).splitlines()[0]}",
                                   tip="Compare columns of the same type: declare the same type in input_fields of both tables, or write a polars_cast step "
-                                      "before the join for the first table (the second table is changed in its own input_fields or wrangling)") from exc
+                                      "before the join for the first table (the second table is changed in its own input_fields or tier1)") from exc
     return joined.sort([left_row, right_row]).drop([left_row, right_row])
 
 

@@ -924,6 +924,9 @@ def define_export_server(input, output, session, *,
     """
     from app.shared.notices import make_notifier
     from app.modules.session_manager import SessionManager
+    # Positive inclusion (ADR-071): with the export off nothing of it is registered, so that a changed page cannot reach it
+    if not bootloader.is_enabled("export_enabled"):
+        return
     _notify = make_notifier(notification_log, "export")
 
     # D-0288, D-0291, D-0296: the Export fields belong to the loaded recipe and its session (recipe plus data batch). They are
@@ -990,9 +993,6 @@ def define_export_server(input, output, session, *,
     @output
     @render.ui
     def system_tools_ui():
-        if not bootloader.is_enabled("export_enabled"):
-            return ui.div()
-
         # What the panel shows when it is drawn (first time, or again after a user-space switch): the remembered fields of the session that is loaded now. A return to HOME is the only thing
         # that draws it again. The page forgets the panel's last draw when HOME is left (`home_return.py`), so that one draw is made and nothing typed or chosen is wiped by a second one; the
         # user space itself is not read here, because a draw made when HOME is left would be replayed, old, on the return. A recipe switch or a plot tab change never draws it again, the
@@ -1094,6 +1094,10 @@ def define_export_server(input, output, session, *,
                     selected=remembered["export_report_format"],
                     inline=True,
                 ),
+                ui.panel_conditional(
+                    "input.export_plot_format === 'pdf' && input.export_report_format === 'html'",
+                    ui.tags.small("An HTML report shows PNG copies of the figures, not the PDF files.", class_="text-muted d-block mb-1", style="font-size:0.7em;"),
+                ),
                 ui.div(
                     ui.tags.label("Plot size (inches)", class_="d-block mb-1"),
                     ui.div(
@@ -1141,8 +1145,7 @@ def define_export_server(input, output, session, *,
         @reactive.effect(priority=1000)
         @reactive.event(lambda: safe_input(input, input_id, None), ignore_none=True)
         async def _say_the_session_is_changing():
-            if bootloader.is_enabled("export_enabled"):
-                await session.send_custom_message("export_session_changing", {})
+            await session.send_custom_message("export_session_changing", {})
 
     for _input_id in EXPORT_SESSION_CHANGE_INPUTS:
         _announce_change_of(_input_id)
@@ -1168,8 +1171,6 @@ def define_export_server(input, output, session, *,
         panel and takes the key in one step, so the key and the values it shows never part. The panel is not drawn again for
         this (EXPORT-FLAKE-1). Nothing here reads the Export inputs: the server's copy of them is whatever the page last sent,
         which is what the echo below compares with the screen (D-0270)."""
-        if not bootloader.is_enabled("export_enabled"):
-            return
         recipe = safe_input(input, EXPORT_RECIPE_SELECTOR, None)     # a dependency: the work of a recipe switch is done when this runs, so the key below is the key of THIS recipe
         safe_input(input, "export_page_ready", 0)           # a dependency: the page asks again after its handlers exist
         key = _key_now.get()
@@ -1196,8 +1197,6 @@ def define_export_server(input, output, session, *,
         This effect runs after the input messages were applied, so a download pressed after the echo reads the same values
         (the race of question 20: input messages are applied under the reactive lock, a download request is handled without
         it)."""
-        if not bootloader.is_enabled("export_enabled"):
-            return
         ping = safe_input(input, "export_client_ping", 0)
         held = {}
         for field in EXPORT_WATCHED_FIELDS:
@@ -1218,8 +1217,6 @@ def define_export_server(input, output, session, *,
         one (two quick recipe switches), and writing the value there would store one session's choice under the other (F2 of the
         review). A report for a key the server never announced is dropped; the page then gets the fields of the real session
         from the message above, so the user sees what the server holds and nothing is lost unseen (D-0050)."""
-        if not bootloader.is_enabled("export_enabled"):
-            return
         report = input.export_field_change() or {}
         key = str(report.get("key") or "")
         value = report.get("value")
@@ -1502,7 +1499,7 @@ def define_export_server(input, output, session, *,
                         + "). See EXPORT_NOT_CREATED.txt in the zip.", type="error", duration=None)
             _blocked = io.BytesIO()
             with zipfile.ZipFile(_blocked, mode="w") as _bz:
-                _bz.writestr("EXPORT_NOT_CREATED.txt", blocked_audit_notice(_failing, _named))
+                _bz.writestr("EXPORT_NOT_CREATED.txt", blocked_audit_notice(_failing, _named, copy_advice=orchestrator.copy_advice))
             yield _blocked.getvalue()
             return
 
@@ -2002,7 +1999,7 @@ def define_export_server(input, output, session, *,
                     id_log_line = ("  id_log.yaml       — the log of the ids: the ids that tables lack, the lines added for them (the app's words for such a line: "
                                    f"\"{added_line_words()}\"; what it means for each table is the sentence of the recipe maker, given beside) and the lines with no usable id"
                                    + (", and the lines that are in a data file more than once" if _id_run.repeated else "")
-                                   + "; read it before you rely on the results" + (" (the ids are equal in every table)" if not _id_run.lines else ""))
+                                   + "; read it before you rely on the results" + (f" (the ids are equal in {'every table that was compared' if _id_run.not_compared else 'every table'})" if not _id_run.lines else ""))
             elif _id_run.error:
                 zf.writestr(f"{bundle_dir}/id_log_ERROR.txt", _shown(_id_run.error))
                 _lost("the log of the ids", _id_run.fault)
@@ -2092,6 +2089,9 @@ def define_export_server(input, output, session, *,
                 f"Export preset: **{_qp(preset)}**  ",
                 f"Generated: {_qp(now.astimezone().isoformat(timespec='seconds', sep=' '))}  ",
                 "",
+                # said in the report itself: its reader has no other way to know that the figures are not the files of the plots folders (PROVISIONAL words)
+                *([f"The figures in this HTML report are PNG copies at {dpi} dpi, not the PDF files of the plots folders.", ""]
+                  if report_fmt == "html" and plot_fmt == "pdf" and qmd_plot_bytes else []),
                 "## Dataset → Plot Mapping",
                 "",
                 "| Dataset | Plots |",

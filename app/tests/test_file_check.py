@@ -63,7 +63,7 @@ def test_home_check_one_calls_the_shared_check_file(tmp_path, monkeypatch):
     monkeypatch.setattr(data_import_check, "check_file", spy)
     candidate = world.upload("T.tsv", T_OWN, "T")
     (verdict,) = quiet(check_candidates, world.orch, "tiny", [candidate])
-    assert verdict.ok and seen == [(candidate.tmp_path, "T.tsv", ["T"], ["after_read", "before_read", "session_copy", "test_lab_offered"])]
+    assert verdict.ok and seen == [(candidate.tmp_path, "T.tsv", ["T"], ["after_read", "before_read", "copy_advice", "test_lab_offered"])]
 
 
 def test_home_has_no_copy_of_the_rule_left():
