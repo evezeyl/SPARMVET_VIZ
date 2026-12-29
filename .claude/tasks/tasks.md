@@ -30,7 +30,7 @@ To reproduce first: **READING-ERRORS-1** (silent changes of Decimal and Date val
 
 Words on screen are PROVISIONAL.
 
-- [ ] **BROWSER-LIST-AFTER-MERGE-22** `[sonnet/low]` (D-1937, D-1938): the whole browser list on the head after merge 22 or 23, on one state. A failure stops new merges and pushes until corrected.
+- [ ] **BROWSER-LIST-AFTER-MERGE-22** `[sonnet/low]` (D-1937, D-1938): the whole browser list runs after merge 23, on one state. A failure stops new merges and pushes until corrected.
   - Was BROWSER-LIST-AFTER-MERGE-21: the list on `ecf23be58` (merge 21 in dev) was paused after 113 of 192 files (`tmpAI/gate_scripts/list21/`). Two failures, both read as faults of the test or of its wait: `test_export_restore_yes_browser.py` (the add was slower than the wait; the test waits for the answer since `task/confirm-click`, in merge 22) and `test_source_view_session_browser.py:105` (failed twice; the text of the table shown before was read; corrected by BROWSER-WAIT-HELPER-EARLY, closed 2026-12-29 (merge 22); the whole list still has to confirm it).
 - [ ] **RELEASE-FLAGS** `[haiku/low]` (D-1166, D-1185): `release/app_features_release.yaml` has BLUEPRINT and TEST_LAB off, the decisions say on. Change it when a release is prepared.
 - [ ] **UML-SESSION-HASHES** `[haiku/low]`: `docs/UML/app.mdj` (near line 15735) names the two hashes of the run record only under `session`.
