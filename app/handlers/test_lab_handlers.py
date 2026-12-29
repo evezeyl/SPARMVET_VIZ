@@ -48,6 +48,7 @@ def define_server(
     # All the logic is `test_lab.dummy` (pure, seeded). Here: the files and the choices go in, the plan and the zip come out; nothing is kept between runs.
 
     group_slots = choices.GROUP_SLOTS
+    absent = object()      # "the control has not reached the app", which is not the same as a control that holds nothing (an empty list, an empty box)
 
     def _closed_download(label, why):
         return ui.div(ui.tags.button(label, type="button", class_="btn btn-default spv-tl-btn spv-tl-primary", disabled=True), ui.p(why, class_="text-muted small mt-1"), class_="mt-1 spv-tl-closed-download")
@@ -254,7 +255,9 @@ def define_server(
         if error or not tables:
             return {"error": error or "Upload the files first."}
         u = choices.upload_token(input.tl_dummy_files())
-        if any(_control_value(f"tl_dummy_id_{u}_{i}") is None for i in range(len(tables))):
+        controls = [f"tl_dummy_{kind}_{u}_{i}" for i in range(len(tables)) for kind in ("id", "inv", "lines")]
+        controls += [f"tl_dummy_g_{u}_{i}_{k}" for i in range(len(tables)) for k in range(group_slots)]
+        if any(_control_value(name, absent) is absent for name in controls):      # one that is missing would be taken as "none chosen": real values would be copied
             return {"error": words.CHOICES_NOT_SHOWN_DUMMY, "not_drawn": u}
         seed = dummy.parse_seed(input.tl_dummy_seed())
         if seed is None:
@@ -436,10 +439,11 @@ def define_server(
             return {"error": _not_utf8(info) or words.ANON_COLUMNS_UNREAD}
         u = choices.upload_token(input.tl_anon_file())
         id_col = _control_value(f"tl_anon_id_column_{u}")
-        if id_col is None:      # the two controls reach the app together; without them nothing is made (a file would look safe with its personal columns in it)
+        ticked = _control_value(f"tl_anon_personal_cols_{u}", absent)
+        if id_col is None or ticked is absent:      # without either control nothing is made (a file would look safe with its personal columns in it); no tick is a choice
             return {"error": words.CHOICES_NOT_SHOWN_ANON, "not_drawn": u}
         try:
-            personal = list(_control_value(f"tl_anon_personal_cols_{u}") or [])
+            personal = list(ticked or [])
         except Exception:
             return {"error": words.ANON_PERSONAL_UNREAD}    # never go on without them: the file would look safe with them in it
 

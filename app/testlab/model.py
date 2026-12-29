@@ -123,6 +123,7 @@ class FileEntry:
     tables: list = field(default_factory=list)
     replaced_gone: Optional[tuple[str, ...]] = None      # None: not a file that replaced one of the same name; else the choices of the former file that are gone
     replaced_had_choices: bool = False                   # the file it replaced had at least one choice of the user
+    mark: str = field(default_factory=lambda: uuid.uuid4().hex[:TOKEN_HEX])      # of THIS upload: the page's card carries it, so that a late click on a former card is not applied
 
 
 @dataclass(frozen=True)
@@ -334,6 +335,15 @@ class PrepareModel:
     def _open(self) -> None:
         if self._run is not None:
             raise FileRefused(words.FILES_LOCKED)
+
+    def mark_of(self, label: str) -> str:
+        """The mark of the file that holds the table `label` ("" when no file holds it now)."""
+        return next((f.mark for f in self._files.values() if any(t.label == label for t in f.tables)), "")
+
+    def still_shown(self, mark: str) -> None:
+        """Refuse, quietly (`StaleItem`), what was pressed on a card whose file is no longer there: removed, or replaced by a new upload of the same name."""
+        if not any(f.mark == mark for f in self._files.values()):
+            raise StaleItem(words.STALE)
 
     def add_path(self, path) -> FileEntry:
         """Add a file the user has on disk (a test, or a command line): its bytes are copied; the file is never written."""
