@@ -17,6 +17,7 @@ from shiny.run import ShinyAppProc
 from test_lab import dummy
 
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
+from app.tests.page_quiet import wait_quiet
 
 _LAUNCH_APP_FEATURES = os.environ.get("SPARMVET_APP_FEATURES", "developer")
 
@@ -26,7 +27,7 @@ OPENING_WAIT_MS = 120_000
 
 
 def _wait_shiny(page: Page, timeout: int = OPENING_WAIT_MS) -> None:
-    page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=timeout)
+    wait_quiet(page, timeout)
 
 
 @pytest.mark.skipif(_LAUNCH_APP_FEATURES not in ("developer", "qa"), reason="Test Lab is only enabled for developer and qa app features")

@@ -15,6 +15,7 @@ from pathlib import Path
 from playwright.sync_api import Page, expect
 
 from app.tests.fresh_user_data import with_fresh_user_data
+from app.tests.page_quiet import wait_quiet
 from app.tests.subprocess_env import app_command, app_env
 from app.tests.testlab_samples import write_example
 
@@ -42,7 +43,7 @@ def _free_port() -> int:
 
 def _wait(page: Page) -> None:
     page.wait_for_timeout(300)
-    page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=OPENING_WAIT_MS)
+    wait_quiet(page, OPENING_WAIT_MS)
     page.wait_for_timeout(300)
 
 

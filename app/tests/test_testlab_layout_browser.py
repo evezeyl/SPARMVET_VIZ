@@ -27,6 +27,7 @@ from shiny.run import ShinyAppProc
 
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
 from app.tests.browser_view import panel_title
+from app.tests.page_quiet import wait_quiet
 from app.tests.test_shiny_smoke import _open_app, _wait_shiny
 from app.tests.testlab_samples import write_example
 
@@ -40,7 +41,7 @@ PREPARE_LINE = "Prepare and check files for HOME"          # the grey line of th
 
 def _wait(page: Page) -> None:
     page.wait_for_timeout(300)
-    page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=30_000)
+    wait_quiet(page, 30_000)
     page.wait_for_timeout(300)
 
 

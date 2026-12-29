@@ -16,6 +16,7 @@ from shiny.pytest import create_app_fixture
 
 from app.tests.blueprint_recipe_fixture import KEEP_ALL, write_source
 from app.tests.conftest import own_run_folder
+from app.tests.page_quiet import wait_quiet
 from utils.recipe_loader import load_recipe
 
 FOLDER = own_run_folder("blueprint_step_value_state")
@@ -29,7 +30,7 @@ TEXT_ZERO = {"action": "polars_fill_null", "columns": ["score"], "value": "0"}
 
 
 def _wait(page: Page) -> None:
-    page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=60_000)
+    wait_quiet(page, 60_000)
     page.wait_for_timeout(300)
 
 

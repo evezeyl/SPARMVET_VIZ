@@ -24,6 +24,7 @@ from app.blueprint import used_lists, words
 from app.blueprint.screen_model import ScreenModel
 from app.blueprint.settings import BlueprintSettings
 from app.tests.conftest import own_run_folder
+from app.tests.page_quiet import wait_quiet
 from blueprint_arch.draft_session import DraftStore
 from utils.recipe_edit import SetValue
 
@@ -37,7 +38,7 @@ KEY = "not-a-real-key"
 
 
 def _wait(page: Page) -> None:
-    page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=60000)
+    wait_quiet(page, 60000)
     page.wait_for_timeout(300)
 
 
