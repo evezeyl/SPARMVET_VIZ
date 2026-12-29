@@ -16,7 +16,7 @@ Run (one file, through the runner): PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.ven
 """
 from playwright.sync_api import Page, expect
 
-from app.tests.browser_view import clear_notices, notices_said, open_left_panel, show_place, wait_shiny
+from app.tests.browser_view import clear_notices, confirm_and_add, notices_said, open_left_panel, show_place, wait_shiny
 from app.tests.test_audit_add_browser import ADD, NEEDS_AUDIT, PANEL, REASON, reason_box
 from app.tests.test_audit_try_browser import back_to_a_clean_page, build_list_condition, enter_audit, press_try, ready, tables, world  # noqa: F401
 from app.tests.test_lineage_view_browser import _line
@@ -40,8 +40,7 @@ def _write_one_place(page: Page) -> None:
     reason_box(page).fill(REASON)
     reason_box(page).press("Tab")
     expect(page.locator(ADD).first).to_be_enabled(timeout=15_000)
-    page.locator(ADD).first.click()
-    wait_shiny(page, 60_000)
+    confirm_and_add(page, page.locator(ADD).first)
     expect(page.locator(ADD)).to_have_count(1, timeout=15_000)
 
 
@@ -91,8 +90,7 @@ def test_restore_with_a_trial_written_everywhere_asks_nothing(ready: Page, table
     page = ready
     _try_at_two_places(page, tables)
     _write_one_place(page)
-    page.locator(ADD).first.click()
-    wait_shiny(page, 60_000)
+    confirm_and_add(page, page.locator(ADD).first)
     expect(page.locator(PANEL)).to_have_count(0, timeout=15_000)
     _press_restore(page)
     expect(page.locator(".modal-dialog")).to_have_count(0)

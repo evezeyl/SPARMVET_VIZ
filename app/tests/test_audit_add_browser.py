@@ -30,7 +30,7 @@ import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
-from app.tests.browser_view import preview_rows, show_place, set_mode, wait_preview_rows, wait_shiny
+from app.tests.browser_view import confirm_and_add, preview_rows, show_place, set_mode, wait_preview_rows, wait_shiny
 from app.tests.conftest import shiny_app  # noqa: F401
 from app.modules.audit_tiers import tier_value
 from app.tests.test_audit_try_browser import (AREA, app_dir, HEATMAP_PLACE, LAUNCH, NEEDS_AUDIT, PANEL, PLOT, RECIPE, back_to_a_clean_page, build_condition, build_list_condition, close_notices, enter_audit,  # noqa: F401
@@ -199,6 +199,66 @@ def test_two_places_are_written_one_at_a_time_with_one_reason_and_the_other_plac
     remove_every_step(page)
     if GHOST:
         assert [n for n in newest_session_steps() if n["reason"] == REASON] == []
+
+
+# Both clicks and the reading of the page happen before any answer of the server can be handled: one script, and the reading waits one timer turn only.
+_PRESS_BOTH = """async () => {
+    const buttons = () => [...document.querySelectorAll("button[id^='place_add_']")];
+    const [first, second] = buttons();
+    first.click();
+    await new Promise(r => setTimeout(r, 0));
+    const held = buttons().map(b => b.disabled);
+    const line = [...document.querySelectorAll('.spv-step-adding')].some(e => e.getClientRects().length > 0);
+    second.click();      // the other place, while the app works
+    return {held, line};
+}"""
+
+
+@NEEDS_AUDIT
+def test_from_the_click_until_the_answer_the_buttons_are_off_and_the_page_says_so(ready: Page, tables):
+    """The add takes many seconds. Before, both buttons stayed on and nothing was said, and a press on the other place was dropped without a word (the places still pending are drawn under a new
+    number when the first one is written)."""
+    page = ready
+    enter_audit(page)
+    victim = tables["resfinder"]["sample_id"].drop_nulls().unique().sort()[0]
+    show_place(page, "T1:ResFinder", keep_chosen=True)
+    _line(page, "T1:Quality_metrics").click()
+    wait_shiny(page)
+    build_list_condition(page, "sample_id", "not_in", victim)
+    press_try(page)
+    expect(page.locator(ADD)).to_have_count(2, timeout=60_000)
+    reason_box(page).fill(REASON)
+    reason_box(page).press("Tab")
+    expect(page.locator(ADD).first).to_be_enabled(timeout=15_000)
+    expect(page.locator(".spv-step-adding")).to_be_hidden()
+    said = page.evaluate(_PRESS_BOTH)
+    assert said == {"held": [True, True], "line": True}, said
+    expect(page.locator("#shiny-notification-panel")).to_contain_text("Written at 1 of 2 places", timeout=90_000)
+    expect(page.locator(ADD), "the other place is still pending: the press on it was not possible").to_have_count(1, timeout=60_000)
+    expect(page.locator(ADD)).to_be_enabled(timeout=15_000)
+    expect(page.locator(".spv-step-adding")).to_be_hidden()
+    wait_shiny(page, 60_000)
+    expect(page.locator("[id^='t3_delete_']")).to_have_count(1, timeout=15_000)
+    confirm_and_add(page, page.locator(ADD))
+    expect(page.locator(PANEL)).to_have_count(0, timeout=15_000)
+    show_place(page, "T1:ResFinder", keep_chosen=False)
+    remove_every_step(page)
+    show_place(page, "T1:Quality_metrics", keep_chosen=False)
+    remove_every_step(page)
+
+
+@NEEDS_AUDIT
+def test_a_click_the_app_refuses_says_why_and_gives_the_button_back(ready: Page, tables):
+    page = ready
+    try_at_resfinder(page, tables)
+    reason_box(page).fill("counted, never stored")      # words the app keeps for its own counting copies (`trial_guard.py`): the step is refused at the click
+    reason_box(page).press("Tab")
+    expect(page.locator(ADD)).to_be_enabled(timeout=15_000)
+    confirm_and_add(page, page.locator(ADD))
+    expect(page.locator("#shiny-notification-panel")).to_contain_text("Nothing was written", timeout=30_000)
+    expect(page.locator(ADD)).to_be_enabled()
+    expect(page.locator(".spv-step-adding")).to_be_hidden()
+    assert page.locator("[id^='t3_delete_']").count() == 0
 
 
 @NEEDS_AUDIT
