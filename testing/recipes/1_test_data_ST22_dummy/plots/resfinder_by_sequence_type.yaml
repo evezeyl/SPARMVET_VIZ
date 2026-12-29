@@ -40,11 +40,13 @@ layers:
 - name: plotnine_scale_x_discrete
   params:
     expand: [0, 0.6]
+# The row of the samples with no determined sequence type has a panel of its own, under the types; its heading is hidden.
 - name: modif_facet_grid
   params:
+    rows: [sequence_type_unknown]
     cols: [category_heading]
-    scales: free_x
-    space: free_x
+    scales: free
+    space: free
 - name: modif_element_blank
   params:
     target: panel_grid
@@ -55,6 +57,12 @@ layers:
     strip_text_x:
       name: element_text
       params: {angle: 90, size: 7}
+    strip_text_y:
+      name: element_blank
+# Written out for the rows too: a panel of one row would lose the lower side of its frame.
+- name: plotnine_scale_y_discrete
+  params:
+    expand: [0, 0.6]
 - name: plotnine_labs
   params:
     title: Antimicrobial resistance genes reported by ResFinder, by sequence type

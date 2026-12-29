@@ -31,9 +31,12 @@ from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysi
 from app.shared.gate import validate_data_analysis_recipe
 from app.modules.home_data_check import check_data_analysis_recipe_data
 from app.modules.orchestrator import DataOrchestrator
+from app.tests.test_every_recipe_follows_the_spec import GALLERY_RECIPES, RECIPE_FILES
 from app.tests.test_id_completion_in_the_app import DEMO, NOT_IN_ORIGINAL, PIPELINES, ROOT, quiet
+from utils.recipe_loader import load_recipe
 
 METADATA = "metadata_schema"
+DEMO_FILE = ROOT / "testing/recipes/1_test_data_ST22_dummy.yaml"
 SHIPPED = sorted(p for p in PIPELINES.glob("*.yaml") if not p.name.endswith(".data.yaml"))      # an example-data file (`<id>.data.yaml`, D-1022) is not a recipe
 
 
@@ -247,22 +250,25 @@ def test_the_load_gate_keeps_every_shipped_pipeline_recipe():
     assert {p.stem for p in SHIPPED} <= set(gate.available_data_analysis_recipes)
 
 
-# -- the dry run of the big move lists nothing of the move on the shipped files ----------------------------
+# -- no look-up table declares the entity id (also in the Gallery and the other recipe folders) --------------
 
-def test_the_dry_run_finds_no_joined_table_that_starts_from_the_metadata_and_no_additional_table_with_an_id():
-    """`assets/scripts/dry_run_big_move.py` is the owner's list of what the move had to change: on the shipped recipes its sections 3 and 7 are now empty."""
-    import importlib.util
-    spec = importlib.util.spec_from_file_location("dry_run_big_move", ROOT / "assets/scripts/dry_run_big_move.py")
-    tool = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(tool)
-    lines = quiet(tool.build, ROOT)
 
-    def section(n):
-        start = next(i for i, l in enumerate(lines) if l.startswith(f"## {n}. "))
-        end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
-        return [l for l in lines[start + 1:end] if l.startswith(("- ", "* "))]
+def _look_up_tables_with_an_id(raw: dict) -> list[str]:
+    """The tables of `additional_datasets_schemas` that declare `is_entity_id`: a look-up list is not a table of entities, it takes no part in the completion of the ids."""
+    return [name for name, table in (raw.get("additional_datasets_schemas") or {}).items()
+            if any((field or {}).get("is_entity_id") for field in (table.get("input_fields") or {}).values())]
 
-    joins = [l for l in section(3) if "joined table" in l and "none" not in l]
-    assert joins == [], joins
-    assert [l for l in section(7) if "declares the entity id" in l] == []
-    assert any("0 joined table(s) (0 start from the metadata, 0 are made from it alone)" in l for l in lines)
+
+@pytest.mark.parametrize("path", [*RECIPE_FILES, *GALLERY_RECIPES], ids=lambda p: f"{p.parent.name}/{p.stem}")
+def test_no_shipped_look_up_table_declares_the_entity_id(path):
+    raw, problems = load_recipe(path)
+    assert raw is not None and not problems, problems
+    assert _look_up_tables_with_an_id(raw) == []
+
+
+def test_the_check_finds_a_look_up_table_that_declares_the_entity_id():
+    raw, _ = load_recipe(DEMO_FILE)
+    raw = copy.deepcopy(raw)
+    name, table = next(iter(raw["additional_datasets_schemas"].items()))
+    next(iter(table["input_fields"].values()))["is_entity_id"] = True
+    assert _look_up_tables_with_an_id(raw) == [name]

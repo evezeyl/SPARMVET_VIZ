@@ -36,12 +36,14 @@ layers:
     target: axis_text_x
     angle: 90
     hjust: 0.5
-# The column of the samples with no listed gene has a panel of its own, right of the genes; the panel headings are hidden.
+# The column of the samples with no listed gene has a panel of its own, right of the genes, and the row of the samples with
+# no determined sequence type has a panel of its own, under the types; the panel headings are hidden.
 - name: modif_facet_grid
   params:
+    rows: [sequence_type_unknown]
     cols: [after_the_genes]
-    scales: free_x
-    space: free_x
+    scales: free
+    space: free
 # The grid lines of the panel are off and every cell, also an empty one, is framed by the border of its tile.
 - name: modif_element_blank
   params:
@@ -50,12 +52,18 @@ layers:
   params:
     strip_text_x:
       name: element_blank
+    strip_text_y:
+      name: element_blank
     strip_background:
       name: element_blank
 # The long name is written on several lines (the column gene_axis_text of the table) so that it leaves room for the rows.
 - name: plotnine_scale_x_discrete
   params:
     # expand is written out: without it plotnine cuts off the right side of the frame in a panel of one column.
+    expand: [0, 0.6]
+# Written out for the rows too: a panel of one row would lose the lower side of its frame.
+- name: plotnine_scale_y_discrete
+  params:
     expand: [0, 0.6]
 - name: plotnine_labs
   params:

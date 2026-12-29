@@ -9,7 +9,7 @@ info:
   category: AMR Research
   description: Hyper-modular data analysis recipe structure with dedicated subdirectories and
     annotated assembly steps.
-  version: '1.27'
+  version: '1.28'
 
 # What is counted, in the words of the app, and the table that lists each one once.
 entity: {noun: sample, plural: samples, population: metadata_schema}
@@ -641,6 +641,11 @@ joins:
           comment: "The text of the gene axis: the name of the column with no listed gene is written on three lines, so that it leaves room for the rows. The gene column keeps the name on one line. The name holds the length of the gene list: change it together with the step that writes it."
           named_exprs:
             gene_axis_text: pl.col('Selected_Virulence_Genes').str.replace('None of the 11 preselected genes', 'None of the 11\npreselected\ngenes', literal=True)
+        - action: polars_with_columns
+          column_descriptions: {sequence_type_unknown: "1 = sequence type not determined (the row drawn apart, under the others); 0 = a determined sequence type"}
+          comment: "The figure draws the row 'Non Determined' apart, under the sequence types. 'Non Determined' is the value the MLST table writes for an unknown or empty one (MLST_wrangling.yaml); change it here too if it changes there."
+          named_exprs:
+            sequence_type_unknown: (pl.col('sequence_type') == 'Non Determined').cast(pl.Int8)
 
   ResFinder_by_ST:
     ui_label: "Samples, their sequence type and ResFinder genes"

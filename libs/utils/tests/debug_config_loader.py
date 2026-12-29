@@ -1,63 +1,59 @@
-from utils.config_loader import ConfigManager
-import sys
+"""Load one data analysis recipe as the app loads it (with its `!include` files) and print what it holds.
+
+Printed: every table with its number of declared fields, the steps of its tier 1 and its named places of tier 2 and
+tier 3; then every group with its plots and the place each plot reads. It checks nothing (the recipe check does,
+`scripts/audit_recipe_check.py`). Exit code 1 with one line when the recipe cannot be loaded.
+
+Example:
+  PYTHONPATH=. ./.venv/bin/python libs/utils/tests/debug_config_loader.py --yaml testing/recipes/1_test_data_ST22_dummy.yaml
+"""
 import argparse
-from pathlib import Path
+import sys
 
-# Automatically resolve the root directory relative to this script's location
-# libs/utils/tests/test_config_loader.py -> parents[3] is the project root
-root_dir = Path(__file__).resolve().parents[3]
-# STRICT BAN: sys.path.append / sys.path.insert are explicitly forbidden. Rely on pip install -e.
+from utils.config_loader import ConfigManager
+
+_TABLE_SECTIONS = ("data_schemas", "additional_datasets_schemas", "joins")
 
 
-def test_config_loader(yaml_path):
-    print("Testing ConfigManager with !include support...")
-    test_yaml_path = Path(yaml_path)
+def _table_lines(name: str, table: dict) -> list[str]:
+    fields = table.get("input_fields")
+    what = f"{len(fields)} input fields, " if fields is not None else ""
+    lines = [f"  {name}: {what}{len((table.get('tier1') or {}).get('steps') or [])} tier 1 steps"]
+    for tier in ("tier2", "tier3"):
+        for place, entry in (table.get(tier) or {}).items():
+            lines.append(f"    {tier} {place}: from {entry.get('from')}, {len(entry.get('steps') or [])} steps")
+    return lines
 
+
+def recipe_lines(raw: dict) -> list[str]:
+    """The lines to print for a loaded recipe (`ConfigManager.raw_config`)."""
+    lines = []
+    for section in _TABLE_SECTIONS:
+        lines.append(f"{section}:")
+        for name, table in (raw.get(section) or {}).items():
+            lines.extend(_table_lines(name, table))
+    if raw.get("metadata_schema"):
+        lines.append("metadata:")
+        lines.extend(_table_lines("metadata_schema", raw["metadata_schema"]))
+    lines.append("analysis_groups:")
+    for group, entry in (raw.get("analysis_groups") or {}).items():
+        lines.append(f"  {group}:")
+        lines.extend(f"    {plot}: from {spec.get('from')}" for plot, spec in (entry.get("plots") or {}).items())
+    return lines
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--yaml", required=True, help="path of the recipe file")
+    args = parser.parse_args(argv)
     try:
-        manager = ConfigManager(test_yaml_path)
-        print(f"\nSuccessfully loaded master file: {test_yaml_path.name}\n")
-
-        # Test 1: Can we get the full stitched data_schemas?
-        schemas = manager.get_data_schemas()
-        print(f"Loaded {len(schemas)} data schemas:")
-        for name, config in schemas.items():
-            input_fields = config.get(
-                "input_fields") or config.get("fields") or {}
-            output_fields = config.get("output_fields") or {}
-            wrangling = config.get("wrangling") or []
-            print(f"  - {name}:")
-            print(f"    └── {len(input_fields)} input fields defined")
-            print(f"    └── {len(output_fields)} output fields defined")
-            print(f"    └── {len(wrangling)} wrangling actions defined")
-
-        # Test 2: Can we get the stitched metadata_schema?
-        meta = manager.get_metadata_rules()
-        meta_input_fields = meta.get(
-            "input_fields") or meta.get("fields") or {}
-        meta_output_fields = meta.get("output_fields") or {}
-        meta_wrangling = meta.get("wrangling") or []
-        print(f"\nLoaded metadata schema:")
-        print(f"  └── {len(meta_input_fields)} input fields defined")
-        print(f"  └── {len(meta_output_fields)} output fields defined")
-        print(f"  └── {len(meta_wrangling)} wrangling actions defined")
-
-        # Test 3: Can we get a plot config?
-        plot_cfg = manager.get_plot_config("Example_Group", "demo_bar")
-        print("\nLoaded Plot Config (merged with defaults):")
-        for k, v in plot_cfg.items():
-            print(f"  - {k}: {v}")
-
-        print("\nAll tests passed successfully! The !include logic works beautifully.")
-
-    except Exception as e:
-        print(f"\nERROR loading configuration: {e}")
+        manager = ConfigManager(args.yaml)
+    except (Exception, SystemExit) as error:
+        print(f"Cannot load {args.yaml}: {error}", file=sys.stderr)
+        return 1
+    print("\n".join(recipe_lines(manager.raw_config)))
+    return 0
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(
-        description="Test the YAML ConfigManager loading visually.")
-    parser.add_argument("--yaml", required=True,
-                        help="Path to the master YAML configuration file to test.")
-    args = parser.parse_args()
-
-    test_config_loader(args.yaml)
+    sys.exit(main())
