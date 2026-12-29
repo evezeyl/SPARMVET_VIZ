@@ -51,6 +51,11 @@ def still_counted(who, their, columns):
     return f"Calculated values in this figure still count {who} you removed at one table ({columns}). If you removed only {their} lines of that table, this can be right."
 
 
+def still_one_of(columns):
+    return (f"Calculated values in this figure still count at least one of the entities you removed at one table ({columns}). "
+            "If you removed only their lines of that table, this can be right.")
+
+
 AFTER = "The values the recipe works out after your audit steps are worked out from what is left."
 
 
@@ -60,6 +65,20 @@ def case(steps, figures, *, hits=HITS, meta=META, join_steps=(), places=None, hi
 
 def J(column, op, value):
     return ("T1:J", column, op, value)
+
+
+# Jane alone has the gene g3, so a condition on the gene takes all her lines
+G3 = (["sample_id", "gene"], [(OLA, "g1"), (KARI, "g1"), (KARI, "g2"), (PER, "g2"), (JANE, "g3")])
+
+
+def H(column, op, value):
+    return ("T1:hits", column, op, value)
+
+
+def counted_by_the_metadata(steps, line, **kwargs):
+    """The count of each country is made in the metadata, before any step; the figure draws it beside the lines of the data table."""
+    kwargs = {"hits": G3, "types": {}, **kwargs}
+    return case(steps, {"p": ("J", {"x": "gene", "y": "n"}, line)}, meta_steps=[OVER_COUNTRY], **kwargs)
 
 
 HX = (["sample_id", "gene"], [(OLA, "g1_a"), (KARI, "g1"), (KARI, "g2"), (PER, "g2_b"), (JANE, "g1")])
@@ -141,8 +160,36 @@ CASES = {
     "an entity removed at one table, counted in another": case(
         [("T1:hits", "sample_id", "ne", OLA)], {"p": ("J", {"x": "gene", "y": "n"}, still_counted("an entity", "its", "n"))}, meta_steps=[OVER_COUNTRY]),
     "two entities removed at one table, counted in another": case(
-        [("T1:hits", "sample_id", "ne", OLA), ("T1:hits", "sample_id", "ne", KARI)], {"p": ("J", {"x": "gene", "y": "n"}, still_counted("2 entities", "their", "n"))},
+        [("T1:hits", "sample_id", "ne", OLA), ("T1:hits", "sample_id", "ne", KARI)], {"p": ("J", {"x": "gene", "y": "n"}, still_one_of("n"))},
         meta_steps=[OVER_COUNTRY]),
+    # the number is that of the entities the steps on the id column removed, never of those another step took out
+    "an id step, and a gene step at the same place that takes all lines of Jane": counted_by_the_metadata(
+        [H("sample_id", "ne", OLA), H("gene", "ne", "g3")], still_counted("an entity", "its", "n")),
+    "the gene step written before the id step": counted_by_the_metadata(
+        [H("gene", "ne", "g3"), H("sample_id", "ne", OLA)], still_counted("an entity", "its", "n")),
+    "the gene step at a later place than the id step": counted_by_the_metadata(
+        [H("sample_id", "ne", OLA), J("gene", "ne", "g3")], still_counted("an entity", "its", "n")),
+    "the gene step at an earlier place than the id step": counted_by_the_metadata(
+        [H("gene", "ne", "g3"), J("sample_id", "ne", OLA)], not_followed("n")),     # the id step is at a place built from the metadata: its count is stale there
+    "an entity removed by the id step and by the gene step": counted_by_the_metadata(
+        [H("sample_id", "ne", JANE), H("gene", "ne", "g3")], None),
+    "one entity removed by both, counted": counted_by_the_metadata(
+        [H("sample_id", "ne", OLA), H("gene", "ne", "g1")], still_counted("an entity", "its", "n"),
+        hits=(G3[0], [(OLA, "g1"), (KARI, "g2"), (PER, "g2"), (JANE, "g3")])),
+    "the same entity removed by two id steps at one place": counted_by_the_metadata(
+        [H("sample_id", "ne", OLA), H("sample_id", "not_in", [OLA])], still_counted("an entity", "its", "n")),
+    "the same entity removed by id steps at two places": counted_by_the_metadata(
+        [H("sample_id", "ne", OLA), J("sample_id", "ne", OLA)], not_followed("n")),
+    "a step that keeps (is one of)": counted_by_the_metadata(
+        [H("sample_id", "in", [OLA, KARI, JANE])], still_counted("an entity", "its", "n")),
+    # Jane is alone in SE and the figure shows no line of SE any more: only Ola changes what it shows, and the app does not measure which of the two it is
+    "two entities removed, one of them in no count that is shown": counted_by_the_metadata(
+        [H("sample_id", "ne", OLA), H("sample_id", "ne", JANE)], still_one_of("n")),
+    # the metadata has a line with no id: it is no entity, and the steps did not remove it from the metadata
+    "a metadata line with no id is no removed entity": counted_by_the_metadata(
+        [H("sample_id", "ne", JANE)], None, meta=(META[0], META[1] + [("", "NO")])),
+    # removal in the metadata (no audit step is written at the metadata table, D-0632): a condition on its column takes the entities out of every table
+    "a column of the metadata": counted_by_the_metadata([J("country", "ne", "SE")], None),
     # the second table of data keeps Ola; grouping leaves no row of hers to be seen
     "an entity removed at one table, counted over another table": case(
         [("T1:hits", "sample_id", "ne", OLA)], {"p": ("c", {"x": "country", "y": "n"}, still_counted("an entity", "its", "n"))}, places=COUNT_BY_COUNTRY,
