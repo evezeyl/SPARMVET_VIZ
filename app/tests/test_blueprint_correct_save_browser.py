@@ -297,3 +297,24 @@ def test_a_double_click_on_add_layer_adds_one_layer_and_says_nothing_more(opened
     expect(_message(page)).not_to_contain_text("Nothing was changed")
     page.click("#bp-undo")
     expect(layers).to_have_count(count, timeout=30000)
+
+
+def test_typed_text_that_another_button_left_unsaved_is_still_listed_when_save_is_refused(opened):
+    page, line = opened
+    _open_plot(page, "miaou")
+    layers = page.locator("[data-layer]")
+    count = layers.count()
+    box = page.locator("#bp-ef_ui_label")
+    box.fill("Jane unsaved")
+    part = page.locator("[data-part='layers']")
+    part.locator(".selectize-input").click()
+    page.locator(".selectize-dropdown-content [data-value='plotnine_coord_flip']:visible").click()
+    _wait(page)
+    part.locator("button", has_text="Add layer").click()          # changes the plot, saves no box
+    expect(layers).to_have_count(count + 1, timeout=30000)
+    expect(box).to_have_value("Jane unsaved")
+    _wait(page)
+    file = _draft("miaou.yaml")
+    file.write_text(re.sub(r"(?m)^ui_label:.*$", 'ui_label: "Elsewhere three"', file.read_text(), count=1))
+    page.click("#bp-elem_save")
+    expect(page.locator("#bp-kept_text")).to_contain_text("Jane unsaved", timeout=30000)

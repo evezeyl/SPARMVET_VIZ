@@ -69,7 +69,7 @@ def script(typed_text_id: str, drawn_id: str, typed_in_id: str, file_id: str, bo
     when that is the same form (the value up to the last colon of `data-drawn`) and the box was drawn with the same value as before, or with what was sent from it and not
     drawn yet. When the value in the recipe changed for another reason (Undo, Redo, another form, another writer), the box shows it and the typed text is kept below: an
     old text never stands over it. A value that was sent is forgotten when a drawing shows it, and everything remembered of a box when a drawing shows another value.
-    Only what a person typed is listed."""
+    Only what a person typed is listed, and no longer once its own Save wrote it."""
     names = json.dumps({"text": typed_text_id, "drawn": drawn_id, "typed": typed_in_id, "file": file_id, "boxes": boxes_id, "lost": lost_id})
     return ui.tags.script(f"""(function () {{
   var ids = {names};
@@ -92,11 +92,14 @@ def script(typed_text_id: str, drawn_id: str, typed_in_id: str, file_id: str, bo
   function boxesOf(root) {{ return Array.prototype.filter.call(root.querySelectorAll(BOXES), function (box) {{ return keyOf(box) !== null; }}); }}
   function clicked(target) {{
     var form = target && target.closest ? target.closest('[data-drawn]') : null;
-    var boxes = form ? boxesOf(form) : [], listed = [];
+    var boxes = form ? boxesOf(form) : [], listed = [], button = target && target.closest ? target.closest('button') : null;
+    function partOf(node) {{ return node.parentElement.closest('[data-part]'); }}
+    // the click writes a box when it is the Save button of the box's part, or the box itself (format, scale); another button leaves what is typed unsaved
+    function writes(box) {{ return button ? button.classList.contains('spv-bp-primary') && partOf(button) === partOf(box) : box === target; }}
     boxes.forEach(function (box) {{
       var key = keyOf(box);
       if (box.value !== '' && box.value === typed[key]) listed.push([labelOf(box), box.value]);
-      (sent[key] = sent[key] || []).push({{value: box.value, content: contentOf(box)}});
+      (sent[key] = sent[key] || []).push({{value: box.value, content: contentOf(box), writes: writes(box)}});
     }});
     send(ids.boxes, listed);
   }}
@@ -114,7 +117,7 @@ def script(typed_text_id: str, drawn_id: str, typed_in_id: str, file_id: str, bo
     var key = keyOf(box), now = box.defaultValue, i = valuesSent(key).indexOf(now);
     box.spvSeen = true;
     if (i >= 0) {{
-      if (contentOf(box) !== sent[key][i].content) delete typed[key];   // saved: the part holds something else than at the click
+      if (sent[key][i].writes && contentOf(box) !== sent[key][i].content) delete typed[key];   // saved by its own click
       sent[key].splice(0, i + 1);
     }} else if (key in shown && now !== shown[key]) {{                   // the value changed for another reason
       delete sent[key];
