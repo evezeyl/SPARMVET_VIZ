@@ -162,7 +162,7 @@ Say: "The pipeline user never uploads anything."
 ### C5 The recipe changed
 
 Safe way to show it live (checked on a scratch copy of the recipes folder, same flow):
-1. In `testing/recipes/1_test_data_ST22_dummy.yaml` change `version: '1.8'` to `version: '1.9'`.
+1. In `testing/recipes/1_test_data_ST22_dummy.yaml` change `version: '1.28'` to `version: '1.29'`.
 2. F5, choose the template: the list marks the older session; press "Continue this session"; the notice comes first, after that.
 3. An amber notice: "The template 'ST22 Dummy Dataset' has changed since this session took its copy (the template file was last changed on <date>). Parts that differ: the recipe's info (info). This session goes on with its own copy until you choose. 'Keep my copy' hides this notice until the template changes again. 'Start a new session on the new template' leaves this session as it is (it stays in the session list and can be restored) and starts a new session without audit steps and without data: you choose its data." Buttons "Keep my copy" and "Start a new session on the new template".
 4. "Keep my copy" continues the old session. "Start a new session" keeps the old session in the list; it asks first and names what the old session holds.
