@@ -15,7 +15,7 @@ from unittest import mock
 
 import pytest
 
-import app.handlers.home_theater as home_theater
+from app.shared import plan_composer
 from app.shared.plan_composer import PlanComposerBug
 from app.tests.home_harness import Home, ViewWorld
 from utils.plan_book import PlanBook
@@ -39,14 +39,14 @@ def plans_of(home: Home):
 
 
 def counting(monkeypatch):
-    """`compose_plan_book` as HOME calls it, counted; the real composer still runs."""
+    """`compose_plan_book` as `kept_plan_book` (what HOME calls) calls it, counted; the real composer still runs."""
     calls = []
-    real = home_theater.compose_plan_book
+    real = plan_composer.compose_plan_book
 
     def counted(orchestrator, recipe_id, loaded, *args, **kwargs):
         calls.append(recipe_id)
         return real(orchestrator, recipe_id, loaded, *args, **kwargs)
-    monkeypatch.setattr(home_theater, "compose_plan_book", counted)
+    monkeypatch.setattr(plan_composer, "compose_plan_book", counted)
     return calls
 
 
@@ -120,7 +120,7 @@ def test_a_recipe_that_cannot_be_read_gives_none_and_never_raises(world, monkeyp
 def test_a_bug_of_the_composer_is_told_and_raised_never_given_as_no_plan(world, monkeypatch):
     """The one case that does raise, by the same promise: a bug of the app is not "cannot tell" (the notice is the Alerts line of an error)."""
     home = Home(world, monkeypatch)
-    with mock.patch.object(home_theater, "compose_plan_book", side_effect=PlanComposerBug("a place was not composed")):
+    with mock.patch.object(plan_composer, "compose_plan_book", side_effect=PlanComposerBug("a place was not composed")):
         with pytest.raises(PlanComposerBug):
             plans_of(home)()
     errors = [m for kind, m in home.notes if kind == "error"]

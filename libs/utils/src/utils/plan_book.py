@@ -26,7 +26,7 @@ If deleted: the walk has no input.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Dict, Iterable, Mapping, Optional, Tuple, Union
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple, Union
 
 
 def is_pattern(name: str) -> bool:
@@ -88,6 +88,10 @@ class PlanBook:
 
     def __init__(self, entries: Mapping[Tuple[str, int], Union[Plan, PlanFailure]]) -> None:
         self._entries = entries
+
+    def failures(self) -> List["PlanFailure"]:
+        """Every entry that is a failure."""
+        return [entry for entry in self._entries.values() if isinstance(entry, PlanFailure)]
 
     @staticmethod
     def of(raw: Mapping[Tuple[str, int], object]) -> "PlanBook":
