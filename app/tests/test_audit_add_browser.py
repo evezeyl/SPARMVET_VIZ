@@ -71,12 +71,12 @@ def reason_box(page: Page):
 
 def remove_every_step(page: Page) -> None:
     for _ in range(5):
-        wait_shiny(page)    # a click while Shiny is busy can land on the busy overlay or on a card that is drawn again (found 2026-12-01 in a run of the whole file)
+        wait_shiny(page, 60_000)    # a click while Shiny is busy can land on the busy overlay or on a card that is drawn again (found 2026-12-01 in a run of the whole file)
         buttons = page.locator("[id^='t3_delete_']")
         if not buttons.count():
             return
         buttons.first.click()
-        wait_shiny(page)
+        wait_shiny(page, 60_000)
 
 
 def try_at_resfinder(page: Page, tables) -> None:
@@ -316,8 +316,9 @@ def test_what_is_typed_while_the_add_runs_stays_with_its_place_and_the_keyboard_
     page.wait_for_function("(name) => !document.documentElement.classList.contains(name)", arg=ADDING_CLASS, timeout=90_000)
     assert _focused(page) == "audit_sidebar"
     wait_shiny(page, 60_000)
+    show_place(page, "T1:Quality_metrics", keep_chosen=False)      # the cards are the steps of the item shown
     expect(page.locator(CARDS)).to_contain_text("Note at this place: asked Jane Doe", timeout=30_000)
-    expect(page.locator(CARDS)).to_contain_text("JD)")
+    expect(page.locator(CARDS)).to_contain_text("JD)")                # the initials typed during the first add are on the second step
     show_place(page, "T1:ResFinder", keep_chosen=False)
     remove_every_step(page)
     show_place(page, "T1:Quality_metrics", keep_chosen=False)

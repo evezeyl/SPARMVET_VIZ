@@ -91,18 +91,22 @@
     else delete typed[key];      // typed after the answer: it is the newer text
   }, true);
 
-  // a box that is drawn again gets what was typed into the one before it, and the focus the person had there
+  // a box that is drawn again gets what was typed into the one before it, and the focus the person had there. The answer can draw it more than once, so
+  // the text stays remembered and follows the newest box until the person types there or presses the button again
+  // one timer turn after Shiny has bound the box: Shiny reads a new box's first value before it says it is bound and sends it after, so a text put in at
+  // once would be shown on the page and then overwritten by the empty first value in the app
   function bound(box) {
+    if (!box.isConnected) return;
     var key = carryKey(box);
     if (key && typed[key] && typed[key].box !== box) {
       if (box.value !== typed[key].value) {
         box.value = typed[key].value;
         window.jQuery(box).trigger("change");
       }
-      delete typed[key];
+      typed[key].box = box;
     }
     if (key && inBox && inBox.key === key && inBox.box !== box) {
-      inBox = null;
+      inBox.box = box;
       if (focusLost()) box.focus();
     }
     if (wantNote && box.matches && box.matches(NOTE)) {
@@ -143,16 +147,17 @@
       box.removeAttribute("data-spv-readonly");
     });
     // the initials are one for the session: they are kept also when no box for them is left
-    if (typed.initials) window.Shiny.setInputValue("place_add_initials", typed.initials.value, {priority: "event"});
-    Object.keys(typed).forEach(function (key) { if (typed[key].box.isConnected) delete typed[key]; });      // that box kept its text
-    if (inBox && inBox.box.isConnected) inBox = null;
+    if (typed.initials) {
+      window.Shiny.setInputValue("place_add_initials", typed.initials.value, {priority: "event"});
+      delete typed.initials;      // the app holds them now: a box drawn later shows them
+    }
     giveFocusBack();
   }
 
   function listen() {
     if (!window.Shiny || !window.Shiny.addCustomMessageHandler || !window.jQuery) return;
     window.Shiny.addCustomMessageHandler("place_add_done", release);
-    window.jQuery(document).on("shiny:bound", function (e) { if (e.target && e.target.tagName === "INPUT") bound(e.target); });
+    window.jQuery(document).on("shiny:bound", function (e) { if (e.target && e.target.tagName === "INPUT") window.setTimeout(bound, 0, e.target); });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", listen);
   else listen();
