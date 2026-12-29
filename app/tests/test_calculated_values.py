@@ -8,6 +8,10 @@ import polars as pl
 import pytest
 
 from app.modules import calculated_values as CV
+from app.shared.engines import REGISTRY
+from transformer import DataWrangler
+from utils import engines
+from utils.engines import DataEngineEntry
 from utils.entity_words import EntityWords
 from utils.recipe_graph import build_graph
 from utils.table_keys import loaded_for_source_removal
@@ -28,7 +32,8 @@ def recipe(*, hits_steps=(), join_steps=(), count_steps=(), source="J"):
     j = join("hits", "metadata_schema")
     j["tier1"]["steps"] += list(join_steps)
     j["tier2"] = {"counts": {"from": "J", "steps": [group, *count_steps]}}
-    raw = {"data_schemas": {"hits": schema("sample_id", "gene", "identity", steps=hits_steps), "other": schema("isolate", "note", ident="isolate")},
+    raw = {"data_engine": "python-polars",
+           "data_schemas": {"hits": schema("sample_id", "gene", "identity", steps=hits_steps), "other": schema("isolate", "note", ident="isolate")},
            "metadata_schema": schema("sample_id", "country"), "joins": {"J": j},
            "analysis_groups": {"g": {"plots": {"p": {"from": source, "mapping": {"x": "gene"}}}}}}
     return raw, build_graph(raw)
@@ -169,6 +174,28 @@ def test_a_column_of_the_metadata_takes_the_entities_of_the_removed_lines_out_ev
     meta = pl.LazyFrame({"sample_id": ["s1", "s2"], "country": ["NO", "SE"]})
     out = removal(raw, graph, (step("country", "ne", "NO"), "T1:J"), tables={"T1:metadata_schema": (meta, meta)})
     assert out.entities and out.prepend["hits"] == [{"action": "modif_filter", "column": "sample_id", "op": "not_in", "value": ["s1"], "na": "keep"}]
+
+
+class EveryLineWrangler(DataWrangler):
+    """A second data engine for the test: its conditions take out every line, so the result shows that it ran them."""
+
+    def run(self, lf, wrangling_rules):
+        return super().run(lf, wrangling_rules).head(0)
+
+
+@pytest.mark.parametrize("name, edit, lost", [
+    ("the tier 1 of the metadata", lambda raw: raw["metadata_schema"]["tier1"].update(data_engine="python-standin"), ["s1", "s2"]),
+    ("the default of the recipe", lambda raw: raw.update(data_engine="python-standin"), ["s1", "s2"]),
+    ("the tier 1 of another table", lambda raw: raw["data_schemas"]["hits"]["tier1"].update(data_engine="python-standin"), ["s2"]),
+])
+def test_the_conditions_on_the_metadata_are_run_by_the_engine_the_recipe_names_for_it(monkeypatch, name, edit, lost):
+    monkeypatch.setitem(REGISTRY, "python-standin", DataEngineEntry(engine="python-standin", wrangler=EveryLineWrangler, assembler=REGISTRY["python-polars"].assembler))
+    monkeypatch.setattr(engines, "ENGINES", {**engines.ENGINES, "data_engine": ("python-polars", "python-standin")})
+    raw, graph = recipe()
+    edit(raw)
+    meta = pl.LazyFrame({"sample_id": ["s1", "s2"], "country": ["NO", "SE"]})
+    out = removal(raw, graph, (step("country", "ne", "SE"), "T1:J"), tables={"T1:metadata_schema": (meta, meta)})
+    assert out.prepend["hits"][0]["value"] == lost
 
 
 @pytest.mark.parametrize("changed", [{"action": "polars_with_columns", "named_exprs": {"gene": "pl.col('gene').str.to_lowercase()"}},
