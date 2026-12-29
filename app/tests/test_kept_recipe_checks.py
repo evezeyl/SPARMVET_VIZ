@@ -285,3 +285,33 @@ def test_a_change_of_the_metadata_of_a_joined_recipe_is_checked_again(tmp_path, 
     os.utime(meta, ns=(before.st_atime_ns, before.st_mtime_ns))
     boot.data_status(DEMO, session_files=files, recipe_path=str(run), session_only=True, kept_for=me)
     assert counted["data"] == 2
+
+
+def test_the_same_bytes_under_another_suffix_are_checked_again(tmp_path, counted):
+    first, second = Place(tmp_path / "intake"), Place(tmp_path / "session")
+    boot, me = boot_of(first), owner()
+    assert ask(boot, first, me).usable
+    renamed = second.data.rename(second.data.with_suffix(".parquet"))      # the suffix decides how a file is read
+    second.files = {"T": SessionFile(renamed, "data/t.parquet", sha256_of(renamed), "mine.tsv")}
+    assert not ask(boot, second, me).usable
+    assert counted["data"] == 2
+
+
+def test_a_refused_copy_is_checked_again(tmp_path, counted):
+    broken = tiny_recipe_text(ID).replace("tier1: {steps: []}", "tier1: {steps: [{action: no_such_action}]}")
+    assert broken != tiny_recipe_text(ID)
+    first, second = Place(tmp_path / "intake", broken), Place(tmp_path / "session", broken)
+    boot, me = boot_of(first), owner()
+    assert boot.copy_gate(str(first.recipe), kept_for=me)
+    assert boot.copy_gate(str(second.recipe), kept_for=me)
+    assert counted["structure"] == 2
+
+
+def test_another_set_of_allowed_folders_is_checked_again(tmp_path, counted):
+    first, second = Place(tmp_path / "intake"), Place(tmp_path / "session")
+    boot, me = boot_of(first), owner()
+    assert ask(boot, first, me).usable
+    other = boot_of(first)
+    other.allowed_data_folders = (tmp_path,)
+    assert ask(other, second, me).usable
+    assert counted["data"] == 2
