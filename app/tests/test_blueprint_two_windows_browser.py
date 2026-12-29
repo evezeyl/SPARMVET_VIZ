@@ -607,10 +607,12 @@ def test_a_double_click_on_add_layer_adds_one_layer(page: Page):
     _to(page, "plot")
     _choose(_box(_part(page, "layers"), "Component to add"), "plotnine_geom_point")
     _wait(page)
-    page.evaluate("() => { const b = [...document.querySelectorAll('button')].find(b => b.textContent === 'Add layer'); b.click(); b.click(); }")
+    page.locator("button:text-is('Add layer')").dblclick()
     page.wait_for_timeout(1500)
     _wait(page)
     _not_refused(page)
+    expect(page.locator("body")).not_to_contain_text("Choose a component. Nothing was changed.")      # the second click says nothing over what the first said
+    expect(page.locator("body")).to_contain_text("Add the layer plotnine_geom_point")
     assert _layer_names() == ["bar", "point"]
 
 
