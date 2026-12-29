@@ -13,6 +13,7 @@ button with a payload; a Save reads the boxes of one part and writes what change
 from __future__ import annotations
 
 import hashlib
+import itertools
 import json
 from typing import Any, Callable, List, Optional
 
@@ -23,7 +24,7 @@ from app.blueprint.field_mark import NEW_ENTRY, tagged
 from app.blueprint.form_model import Advice
 from app.blueprint.form_text import LIST_HELP, NOT_SET
 from app.blueprint.help_view import help_parts
-from app.blueprint.open_forms import CHANGED_MEANWHILE, Drawn, Held, is_there, mark
+from app.blueprint.open_forms import CHANGED_MEANWHILE, Drawn, Held, content_mark, is_there, mark, mark_at, unmoved
 from app.blueprint.screen_model import Done, Refused
 from app.blueprint.used_panel import click as _click
 
@@ -45,10 +46,13 @@ class FormPanels:
     """One per screen. `current`, `sel_of`, `val`, `finish`, `say`, `changed` are the screen's; `box` is its way to make an input from a `Control`."""
 
     def __init__(self, input: Any, ns: Callable[[str], str], *, current: Callable, sel_of: Callable, val: Callable, finish: Callable, say: Callable,
-                 changed: Callable, box: Callable, typed: Any, from_another_form: Callable[[str], bool]) -> None:
+                 changed: Callable, box: Callable, typed: Any, from_another_form: Callable[[str], bool], part_div: Callable, of_paths: Callable) -> None:
         self.input, self.ns, self.current, self.sel_of = input, ns, current, sel_of
         self.val, self.finish, self.say, self.changed, self.box, self.typed = val, finish, say, changed, box, typed
         self.from_another_form = from_another_form      # the screen's: True (and said) when a click came from a form of another part (`drawn_for.py`)
+        self.part_div, self.of_paths = part_div, of_paths      # the screen's: one form and its stamp (`drawn_for.py`)
+        self.added = None                        # (drawing of the button, component) of the last click of "Add layer" that added: its repeat adds nothing
+        self.drawing = itertools.count()         # a number for each drawing of the button "Add layer"
         self.layer = reactive.value(None)        # `Held`: the layer whose arguments are shown
         self.field = reactive.value(None)        # (selection key, name of the field whose keys are shown)
         self.drawn = {}                          # (selection key, form) -> `Drawn`: plain memory, written while a form is drawn
@@ -111,7 +115,7 @@ class FormPanels:
     def part_paths(self, m: Any, sel: Any, ident: str) -> Callable[[], Optional[List[Any]]]:
         def paths() -> Optional[List[Any]]:
             part = self._all_parts(m, sel).get(ident)
-            return None if part is None else [row.path for row in part.rows]
+            return None if part is None else part.written()
         return paths
 
     def refuse(self) -> None:
@@ -120,7 +124,7 @@ class FormPanels:
 
     # -- drawing ---------------------------------------------------------------------------------------------------------------------------------------------
     def part_view(self, m: Any, sel: Any, part: Any, *, heading: bool = True) -> Any:
-        self.remember(m, sel, part.ident, [row.path for row in part.rows])
+        self.remember(m, sel, part.ident, part.written())
         out: List[Any] = [ui.div(part.title, class_="spv-bp-h")] if heading else []
         if part.note:
             out.append(ui.div(part.note, class_="spv-bp-nodenote"))
@@ -145,7 +149,7 @@ class FormPanels:
                                              **{"data-part": part.ident}), class_="spv-bp-row"))
         if part.add:
             out.append(self._add_view(sel, part))
-        return ui.div(*out, class_="spv-bp-form", **{"data-part": part.ident})
+        return self.part_div(part.ident, self.of_paths(part.written()), *out, class_="spv-bp-form", **{"data-part": part.ident})
 
     def _add_view(self, sel: Any, part: Any) -> Any:
         keys, values = ("aesthetic", "column") if part.add == "mapping" else ("column", "shown as")
@@ -159,7 +163,12 @@ class FormPanels:
             value_box = ui.input_text(box_id, "Text shown", value=self.typed.shown(box_id, "", group), width="100%")
         path = (*sel.path, part.add, NEW_ENTRY)
         key_box, value_box = tagged(key_box, sel.key, path), tagged(value_box, sel.key, path)
-        return ui.div(key_box, value_box, ui.div(_button("Add", self.ns("part_add"), part.ident), class_="spv-bp-row"))
+        return self.part_div(f"add:{part.ident}", self._there(sel), key_box, value_box, ui.div(_button("Add", self.ns("part_add"), part.ident), class_="spv-bp-row"))
+
+    @staticmethod
+    def _there(sel: Any) -> Callable[[Any], str]:
+        """What a form that only adds compares: that what it adds to is there as when it was drawn. It writes over nothing, so a change inside it is no reason to refuse."""
+        return lambda m: content_mark(is_there(m.raw(), sel.path))
 
     def _open_list(self, box_id: str, label: str, offered: Any, group: str) -> Any:
         """A list that also takes a value typed in it."""
@@ -176,9 +185,10 @@ class FormPanels:
             held = layer if isinstance(layer, dict) else {}
             args = held.get("params") if isinstance(held.get("params"), dict) else {}
             said = ", ".join(f"{k}: {v}" for k, v in args.items())
-            buttons = [_button(label, self.ns("layer_act"), {"act": act, "i": i, "mark": mark(layer)})
-                       for label, act in (("Arguments", "open"), ("Up", "up"), ("Down", "down"), ("Remove", "remove"))]
+            buttons = [_button(label, self.ns("layer_act"), {"act": act, "i": i, "mark": mark(layer), "beside": mark_at(layers, i + step) if step else None})
+                       for label, act, step in (("Arguments", "open", 0), ("Up", "up", -1), ("Down", "down", 1), ("Remove", "remove", 0))]
             asked, told = help_parts("component", str(held.get("name", "(no name)")), self.ns(f"help_layer_{i}"), words.HELP_LAYER.format(number=i + 1))
+            # no stamp of its own: each button carries the mark of its layer (Up and Down also that of the layer it changes places with)
             out.append(ui.div(ui.div(ui.strong(f"{i + 1}. {held.get('name', '(no name)')}"), ui.span(f" {said}" if said else "", class_="spv-bp-nodenote")),
                               ui.div(*buttons, asked, class_="spv-bp-layerbuttons"), told, **{"data-layer": str(i), "data-open": "true" if i == chosen else "false"}))
         if not layers:
@@ -186,10 +196,11 @@ class FormPanels:
         if sel.kind == "plot":
             out.append(ui.output_ui(self.ns("layer_advices")))      # its own output: drawing the figure does not draw the form again
         new_id = self.box_id(sel, "layers", "new")
-        out.append(tagged(ui.input_selectize(new_id, "Component to add", choices={"": NOT_SET} | {n: n for n in m.component_names()},
-                                             selected=self.typed.shown(new_id, "", "new layer"), width="100%"), sel.key, (*sel.path, "layers", len(layers))))
-        out.append(ui.output_ui(self.ns("new_layer_help")))      # its own output: choosing a component does not draw the form again
-        out.append(ui.div(_button("Add layer", self.ns("layer_act"), {"act": "add", "i": len(layers)}), class_="spv-bp-row"))
+        out.append(self.part_div("new layer", self._there(sel),      # adds after the last layer and writes over nothing
+                                 tagged(ui.input_selectize(new_id, "Component to add", choices={"": NOT_SET} | {n: n for n in m.component_names()},
+                                                           selected=self.typed.shown(new_id, "", "new layer"), width="100%"), sel.key, (*sel.path, "layers", len(layers))),
+                                 ui.output_ui(self.ns("new_layer_help")),      # its own output: choosing a component does not draw the form again
+                                 ui.div(_button("Add layer", self.ns("layer_act"), {"act": "add", "drawing": next(self.drawing)}), class_="spv-bp-row")))
         return ui.div(*out, class_="spv-bp-form", **{"data-part": "layers"})
 
     def element_views(self, m: Any, sel: Any) -> List[Any]:
@@ -220,7 +231,8 @@ class FormPanels:
         types = {"": "Choose a type..."} | {t: t for t in m.type_names()}
         name_id, type_id = self.box_id(sel, "new field", "name"), self.box_id(sel, "new field", "type")
         new_path = (*sel.path, "input_fields", NEW_ENTRY)
-        out.append(ui.div(ui.div("Add a field (a column of the file)", class_="spv-bp-h"),
+        out.append(self.part_div("new field", self._there(sel),      # a field of that name written meanwhile is refused by `add_field`
+                          ui.div("Add a field (a column of the file)", class_="spv-bp-h"),
                           tagged(ui.input_text(name_id, "Name of the column", value=self.typed.shown(name_id, "", "new field"), width="100%"), sel.key, new_path),
                           tagged(ui.input_select(type_id, "Type", choices=types, selected=self.typed.shown(type_id, "", "new field"), width="100%"), sel.key, new_path),
                           ui.div(_button("Add field", self.ns("field_add"), sel.key), class_="spv-bp-row"), class_="spv-bp-form", **{"data-part": "new field"}))
@@ -311,21 +323,29 @@ class FormPanels:
             if m is None or self.from_another_form("panel"):
                 return
             act = input.layer_act()
-            kind, i = act["act"], int(act["i"])
+            kind = act["act"]
             if kind == "add":
                 name = str(self.val(self.box_id(sel, "layers", "new"), "") or "")
-                held = m.layers_of(sel)
-                if i < len(held) and name in ("", held[i].get("name") if isinstance(held[i], dict) else ""):
-                    return                  # this button added its layer already: a double click adds one and says nothing more
-                if do(lambda both: m.add_layer(sel, name, change_shared=both), ("new layer",)):
+                drawing, last = act["drawing"], len(m.layers_of(sel))
+                if self.added is not None and self.added[0] == drawing and name in ("", self.added[1]):
+                    return                  # the same click twice (a double click): one layer is added
+
+                def add(both: bool) -> Any:
+                    result = m.add_layer(sel, name, change_shared=both)
+                    if isinstance(result, Done):
+                        self.added = (drawing, name)
+                    return result
+                if do(add, ("new layer",)):
                     self.typed.drop("layer")
-                    self._hold_layer(m, sel, i)
+                    self._hold_layer(m, sel, last)
                 return
+
+            i = int(act["i"])
+            to = {"up": i - 1, "down": i + 1}.get(kind)
 
             def on_that_layer(write: Callable[[], Any]) -> Any:
                 m.session.reread()
-                layers = m.layers_of(sel)
-                return write() if 0 <= i < len(layers) and mark(layers[i]) == act["mark"] else Refused(CHANGED_MEANWHILE)
+                return write() if unmoved(m.layers_of(sel), i, act["mark"], to, act.get("beside")) else Refused(CHANGED_MEANWHILE)
 
             if kind == "open":
                 def toggle() -> Done:
@@ -340,7 +360,7 @@ class FormPanels:
             elif kind == "remove":
                 do(lambda both: on_that_layer(lambda: m.remove_layer(sel, i, change_shared=both)))
             else:
-                do(lambda both: on_that_layer(lambda: m.move_layer(sel, i, i - 1 if kind == "up" else i + 1, change_shared=both)))
+                do(lambda both: on_that_layer(lambda: m.move_layer(sel, i, to, change_shared=both)))
 
         @reactive.effect
         @reactive.event(input.field_open)
