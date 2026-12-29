@@ -134,8 +134,12 @@ def test_a_drop_is_tried_and_added_with_its_own_try_beside_the_table(ready: Page
     assert page.locator(".spv-stepbar #step_try_drop").count() == 1, "the drop's Try is in the bar, beside the table"
     expect(page.locator("#step_try_drop")).to_be_enabled(timeout=15_000)
     expect(page.locator("#step_try")).to_be_disabled()      # no condition is staged: the drop's columns do not enable the Try of a condition
-    page.locator("#step_try_drop").click()
+    # the drop's own line, put into an element that was in the page empty (a screen reader hears it); read in the same script as the click, before any answer
+    said = page.evaluate("""() => { const line = document.querySelector(".spv-try-counting[data-spv-try='step_try_drop']"), before = line.textContent;
+        document.querySelector('#step_try_drop').click(); return [before, line.textContent]; }""")
+    assert said == ["", "Counting what dropping the columns changes at each place..."], said
     wait_shiny(page, 90_000)
+    expect(page.locator(".spv-try-counting[data-spv-try='step_try_drop']")).to_be_empty()
     expect(page.locator(".spv-trial-panel")).to_contain_text("drops 1 column", timeout=60_000)
     add_to_pipeline(page, "a column nobody reads", expected_places=1)
     expect(page.locator("#audit_nodes_tier3")).to_contain_text("Drop Column", timeout=20_000)

@@ -229,6 +229,15 @@ def test_the_columns_the_chooser_does_not_select_are_tried_at_the_place_shown_as
     assert "the step drops 1 column of 3 here" in _html(w)
 
 
+def test_a_drop_that_cannot_be_tried_is_not_said_to_be_tried(monkeypatch):
+    w = _drop_world(monkeypatch)
+    w.trial.try_step = lambda recipe_id, applied, tried, plans=None: TrialResult(("sig",), (), (), error="no such column")
+    _try_drop(w, ["length"])
+    assert _peek(w.trial_state).result.error == "no such column" and "This step cannot be tried: no such column" in _html(w)
+    assert w.notes == ["The drop cannot be tried: the reason is in the bar above the table."], w.notes
+    assert not any("Confirm and add" in n or "is tried" in n for n in w.notes)
+
+
 def test_nothing_deselected_or_nothing_shown_tries_nothing_and_says_why(monkeypatch):
     w = _drop_world(monkeypatch)
     _try_drop(w, ["identity", "length"])
