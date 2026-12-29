@@ -292,7 +292,8 @@ def test_delete_of_a_field_of_one_table_does_not_delete_the_field_of_that_name_i
 
 def test_remove_of_a_layer_of_one_plot_does_not_remove_the_same_layer_of_the_plot_chosen_since(opened):
     page, line = opened
-    _open_plot(page, "MLST_counts_bar")
+    _choose(page, "plot:mlst_bar")
+    expect(page.locator("#bp-ef_ui_label")).to_have_value("MLST Bar", timeout=30000)      # its form, not the one left by the test before
     remove = page.locator("[data-layer='0'] button", has_text="Remove")
     expect(remove).to_be_visible(timeout=30000)
     before = _files()
