@@ -294,6 +294,9 @@ def test_what_is_typed_while_the_add_runs_stays_with_its_place_and_the_keyboard_
     notes = page.locator("input[id^='trial_note_']")
     initials = page.locator("input[id^='trial_initials_']")
     note_before = notes.nth(1).get_attribute("id")
+    initials.fill("AB")      # the page knows earlier initials: what is typed during the add has to replace them
+    initials.press("Tab")
+    wait_shiny(page)
     page.locator(ADD).first.focus()
     page.keyboard.press("Enter")
     page.wait_for_function("() => document.querySelector(\"input[id^='trial_reason_']\").readOnly", timeout=5_000)
@@ -323,6 +326,64 @@ def test_what_is_typed_while_the_add_runs_stays_with_its_place_and_the_keyboard_
     remove_every_step(page)
     show_place(page, "T1:Quality_metrics", keep_chosen=False)
     remove_every_step(page)
+
+
+# The answer of an add draws the boxes again, and the page fills a new box one timer turn after Shiny has bound it. The answer "done" can be handled before that turn: here the turn is made late on purpose, so
+# that order is met in every run and not only on a loaded machine. Only the timers that carry an input box are delayed (adding_step.js, `bound`).
+_LATE_BOXES = """() => {
+  window.__spvTimeout = window.setTimeout;
+  window.setTimeout = function (f, t, ...a) { return window.__spvTimeout.call(window, f, !t && a[0] instanceof HTMLInputElement ? 3000 : t, ...a); };
+}"""
+_BOXES_ON_TIME = "() => { window.setTimeout = window.__spvTimeout; }"
+
+
+@NEEDS_AUDIT
+@pytest.mark.parametrize("typed, leave", [("JD", True), ("JD", False), ("", True)], ids=["typed and left", "typed, still in the box", "emptied"])
+def test_the_initials_typed_last_are_shown_and_recorded_when_the_new_box_is_filled_after_the_answer(ready: Page, tables, typed, leave):
+    """The step being written gets what stood in the box at the press, the next one what the person typed last, and the box shows that."""
+    page = ready
+    enter_audit(page)
+    victim = tables["resfinder"]["sample_id"].drop_nulls().unique().sort()[0]
+    show_place(page, "T1:ResFinder", keep_chosen=True)
+    _line(page, "T1:Quality_metrics").click()
+    wait_shiny(page)
+    build_list_condition(page, "sample_id", "not_in", victim)
+    press_try(page)
+    expect(page.locator(ADD)).to_have_count(2, timeout=60_000)
+    reason_box(page).fill(REASON)
+    reason_box(page).press("Tab")
+    expect(page.locator(ADD).first).to_be_enabled(timeout=15_000)
+    initials = page.locator("input[id^='trial_initials_']")
+    initials.fill("AB")
+    initials.press("Tab")
+    wait_shiny(page)
+    box_before = initials.get_attribute("id")
+    page.evaluate(_LATE_BOXES)
+    try:
+        page.locator(ADD).first.focus()
+        page.keyboard.press("Enter")
+        page.wait_for_function("() => document.querySelector(\"input[id^='trial_reason_']\").readOnly", timeout=5_000)
+        initials.press("Control+a")
+        initials.press("Delete")
+        initials.press_sequentially(typed)
+        if leave:
+            initials.press("Tab")
+        assert _adding(page), "typed while the app worked; if not, the add was too fast for this test"
+        page.wait_for_function("(name) => !document.documentElement.classList.contains(name)", arg=ADDING_CLASS, timeout=90_000)
+        expect(page.locator(ADD)).to_have_count(1, timeout=60_000)
+        assert initials.get_attribute("id") != box_before, "the box is a new one"
+        expect(initials).to_have_value(typed, timeout=30_000)
+        wait_shiny(page, 60_000)
+    finally:
+        page.evaluate(_BOXES_ON_TIME)
+    confirm_and_add(page, page.locator(ADD))
+    expect(page.locator(PANEL)).to_have_count(0, timeout=15_000)
+    for place, who in (("T1:ResFinder", "AB"), ("T1:Quality_metrics", typed)):
+        show_place(page, place, keep_chosen=False)
+        expect(page.locator("[id^='t3_delete_']")).to_have_count(1, timeout=30_000)
+        for name in ("AB", "JD"):
+            (expect(page.locator(CARDS)).to_contain_text if name == who else expect(page.locator(CARDS)).not_to_contain_text)(f"{name})")
+        remove_every_step(page)
 
 
 @NEEDS_AUDIT
