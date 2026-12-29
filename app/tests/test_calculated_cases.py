@@ -142,6 +142,19 @@ CASES = {
     "an entity removed at one table, still shown from another": case(
         [("T1:hits", "sample_id", "ne", OLA)], {"p": ("J", {"x": "gene", "y": "n"}, cannot(CV.STILL_ELSEWHERE))}, meta_steps=[OVER_COUNTRY],
         other=(["sample_id", "seen"], [(OLA, "yes"), (KARI, "yes"), (PER, "yes"), (JANE, "yes")])),
+    # a word of the plot is no column: after_stat(count) is plotnine's own count and stat: count names a statistic, while the recipe's `count` stays stale and is not drawn
+    "a count of the figure's own, a stale column of that name": case(
+        [J("sample_id", "ne", OLA)], {"p": ("J", {"x": "gene", "y": "after_stat(count)"}, None)}, join_steps=[W(count="pl.len().over('gene')")]),
+    "a statistic named like a stale column": case(
+        [J("sample_id", "ne", OLA)], {"p": ("J", {"x": "gene"}, None, {"name": "plotnine_geom_bar", "params": {"stat": "count", "position": "count"}})},
+        join_steps=[W(count="pl.len().over('gene')")]),
+    "an axis title that is a column name": case(
+        [J("sample_id", "ne", OLA)], {"p": ("J", {"x": "gene"}, None, {"name": "plotnine_labs", "params": {"x": "count", "y": "count"}})},
+        join_steps=[W(count="pl.len().over('gene')")]),
+    # a setting the app does not know may name a column or not
+    "a setting that may name a stale column": case(
+        [J("sample_id", "ne", OLA)], {"p": ("J", {"x": "gene"}, cannot(CV.NOT_SURE_READ), {"name": "plotnine_geom_point", "params": {"color": "count"}})},
+        join_steps=[W(count="pl.len().over('gene')")]),
     # nothing to say, or a value that is right for what is left
     "equal by chance": case([J("sample_id", "ne", OLA)], {"p": ("J", {"x": "gene", "y": "m"}, None)}, join_steps=[W(m="pl.col('x').mean()")],
                             hits=(["sample_id", "gene", "x"], [(OLA, "g1", 5), (KARI, "g1", 5), (PER, "g2", 5), (JANE, "g1", 5)])),
@@ -184,7 +197,9 @@ def write_case(root, spec):
     joined = {"ui_label": "J", "from": tables, "tier1": {"steps": [*(joined_to(t) for t in tables[1:]), *spec["join_steps"]]}}
     if spec["places"]:
         joined["tier2"] = {k: {"ui_label": k, "from": "J", "steps": v} for k, v in spec["places"].items()}
-    plots = {k: {"ui_label": k, "from": t, "mapping": m, "layers": [{"name": "plotnine_geom_point", "params": {}}]} for k, (t, m, _) in spec["figures"].items()}
+    plots = {k: {"ui_label": k, "from": t, "mapping": m, "layers": [{"name": "plotnine_geom_point", "params": {}}]} for k, (t, m, _, *extra) in spec["figures"].items()}
+    for k, (_, _, _, *extra) in spec["figures"].items():
+        plots[k]["layers"] += extra
     recipe = {"id": "r", "spec_version": 1, "data_engine": "python-polars", "plot_engine": "python-plotnine", "info": {"ui_label": "r", "contact": "x", "version": "1.0"},
               "data_schemas": {"hits": _schema("hits", spec["hits"][0], spec["hits_steps"], spec["ids"], spec["types"])},
               "metadata_schema": _schema("meta", spec["meta"][0], spec["meta_steps"], ("sample_id",), {}),
@@ -214,5 +229,5 @@ def test_case(name, tmp_path):
     spec = CASES[name]
     found = run_case(tmp_path, spec)
     said = {plot: (CV.sentence(found[plot]) if plot in found else None) for plot in spec["figures"]}
-    assert said == {plot: line for plot, (_, _, line) in spec["figures"].items()}
+    assert said == {plot: line for plot, (_, _, line, *_layers) in spec["figures"].items()}
     clear_data_analysis_recipe_cache()

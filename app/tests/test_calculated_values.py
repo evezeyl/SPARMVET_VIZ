@@ -119,16 +119,26 @@ def test_empty_values_and_lists_are_compared_too():
 
 def test_the_columns_of_a_figure_are_those_its_entry_names():
     entry = {"ui_label": "gene note", "mapping": {"x": "gene", "y": "n"}, "facet_by": "country", "figure_caption": "note"}
-    assert CV.figure_columns(entry, ["country", "gene", "note", "n"]) == ["country", "gene", "n"]
-    assert CV.figure_columns({}, ["a", "b"]) == ["a", "b"]
+    assert CV.figure_columns(entry, ["country", "gene", "note", "n"]) == (["country", "gene", "n"], [])
+    assert CV.figure_columns({}, ["a", "b"]) == ([], ["a", "b"])
 
 
-def test_a_column_inside_an_expression_of_the_figure_is_compared_and_an_unreadable_one_compares_all():
+def test_a_column_inside_an_expression_of_the_figure_is_compared_and_an_unreadable_one_leaves_the_others_unsure():
     names = ["x", "m", "xm", "other"]
-    assert CV.figure_columns({"mapping": {"y": "x/m"}}, names) == ["x", "m"]
-    assert CV.figure_columns({"layers": [{"name": "p", "params": {"mapping": {"label": "round(m-1)"}}}]}, names) == ["m"]
-    assert CV.figure_columns({"mapping": {"x": "x"}, "facet_by": "~ other"}, names) == ["x", "other"]
-    assert CV.figure_columns({"mapping": {"x": "x", "y": "m +* )"}}, names) == names
+    assert CV.figure_columns({"mapping": {"y": "x/m"}}, names) == (["x", "m"], [])
+    assert CV.figure_columns({"layers": [{"name": "p", "params": {"mapping": {"label": "round(m-1)"}}}]}, names) == (["m"], [])
+    assert CV.figure_columns({"mapping": {"x": "x"}, "facet_by": "~ other"}, names) == (["x", "other"], [])
+    assert CV.figure_columns({"mapping": {"x": "x", "y": "m +* )"}}, names) == (["x"], ["m", "xm", "other"])
+
+
+def test_a_word_of_the_plot_is_no_column_of_the_figure():
+    names = ["g", "x", "count", "dodge"]
+    assert CV.figure_columns({"mapping": {"x": "g", "y": "after_stat(count)", "fill": "after_scale(x)"}}, names) == (["g"], [])
+    assert CV.figure_columns({"mapping": {"x": "g", "y": "stage(start='x', after_stat='count')"}}, names) == (["g", "x"], [])
+    bar = {"name": "plotnine_geom_bar", "params": {"stat": "count", "position": "dodge", "geom": "x"}}
+    assert CV.figure_columns({"mapping": {"x": "g"}, "layers": [bar, {"name": "plotnine_labs", "params": {"x": "count"}}]}, names) == (["g"], [])
+    assert CV.figure_columns({"mapping": {"x": "g"}, "filters": [{"column": "count", "op": "gt", "value": 1}]}, names) == (["g", "count"], [])
+    assert CV.figure_columns({"mapping": {"x": "g"}, "layers": [{"name": "p", "params": {"order_by": "count"}}]}, names) == (["g"], ["count"])
 
 
 # -- which lines are taken out at the start -------------------------------------------------------------------------------------------------------------

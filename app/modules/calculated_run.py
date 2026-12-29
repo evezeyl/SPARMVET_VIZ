@@ -119,7 +119,7 @@ def measure(orchestrator, tables_dir: Path, trial_root: Path, recipe_id: str, st
                     audited, other = plot_filtered(audited, filters), plot_filtered(other, filters)
                 columns = CV.figure_columns(_entry(original, plot), audited.collect_schema().names())
                 calculated = CV.calculated_columns(graph, node)
-                verdict = CV.compare_figure(audited, other, columns, calculated)
+                verdict = CV.compare_plot(audited, other, columns, calculated)
                 wider = CV.removed_elsewhere(original, graph, removal, node) if verdict.state == CV.FOLLOWED else None
                 if wider is None:
                     return verdict
@@ -129,7 +129,7 @@ def measure(orchestrator, tables_dir: Path, trial_root: Path, recipe_id: str, st
                 other = reference_table(run, loaded_for_source_removal(run.context.original, wider), folder.with_name(folder.name + "_all"), node)
                 if filters:
                     other = plot_filtered(other, filters)
-                elsewhere = CV.compare_figure(audited, other, columns, calculated)
+                elsewhere = CV.compare_plot(audited, other, columns, calculated)
                 if elsewhere.state == CV.FOLLOWED or (elsewhere.state == CV.NOT_FOLLOWED and not CV.same_rows(audited, other, calculated)):
                     return elsewhere
                 return CV.Verdict(CV.CANNOT_TELL, why=CV.STILL_ELSEWHERE)

@@ -26,7 +26,7 @@ A NEUTRAL SENTENCE, one for a figure and a fact (`sentence`, `dropped_line`); it
 Pure: no Shiny, no file. The tables are handed in by the caller.
 
 # @deps
-# provides: class:Verdict, class:SourceRemoval, function:source_removal, function:compare_figure, function:figure_columns, function:calculated_columns, function:worked_out_after, function:can_calculate, function:blocking_step, function:same_rows, function:apply_conditions, function:removed_elsewhere, function:dropped_line, function:sentence
+# provides: class:Verdict, class:SourceRemoval, function:source_removal, function:compare_figure, function:compare_plot, function:figure_columns, function:calculated_columns, function:worked_out_after, function:can_calculate, function:blocking_step, function:same_rows, function:apply_conditions, function:removed_elsewhere, function:dropped_line, function:sentence
 # consumes: app/modules/audit_readers.py (row_by_row, computes_over_rows, AGGREGATING_ACTIONS, KEEPS_SOME_ROWS_ACTIONS), libs/utils/src/utils/recipe_graph.py (RecipeGraph), libs/utils/src/utils/action_names.py, libs/utils/src/utils/t3_translator.py (translate_t3_node)
 # consumed_by: app/modules/calculated_run.py, app/handlers/export_handlers.py, app/tests/test_calculated_values.py
 # doc: .claude/design/spaces/HOME.md section 12
@@ -61,6 +61,7 @@ NOT_RUN = "the recipe could not be run with the removal at the start"
 TOO_LONG = "it took too long to measure"
 LAST_DIGITS = "the values differ only in their last digits"
 STILL_ELSEWHERE = "an entity removed at one table is still in another table the figure is built from"
+NOT_SURE_READ = "the app cannot tell whether the figure reads a column whose values differ"
 
 DROPPED_LINE = "The app did not check values worked out from the columns your audit steps remove."      # PROVISIONAL words
 
@@ -72,6 +73,8 @@ _JOINS_COLUMNS = frozenset({A.COALESCE, A.ALL_HORIZONTAL, A.ANY_HORIZONTAL, A.MA
 _SOURCES = ("data_schemas", "additional_datasets_schemas", "metadata_schema")
 METADATA = "metadata_schema"
 _ROW_STEP_TYPES = ("filter_row", "exclusion_row")
+_DATA_KEYS = frozenset({"facets", "cols", "rows"})          # settings of a plot entry that name columns, beside `mapping` and `facet...`
+_PLOT_WORDS = frozenset({"stat", "position", "geom"})       # settings whose values are names of plotnine
 # keys of a step or a plot entry that hold text for people, never a column or a formula
 _PROSE = frozenset({"ui_label", "description", "why", "comment", "figure_caption", "figure_remarks", "taxonomy", "from", "labs", "title", "subtitle", "name"})
 
@@ -343,40 +346,83 @@ def _named_in(text: str, column: str) -> bool:
     return re.search(rf"(?<!\w){re.escape(column)}(?!\w)", text) is not None
 
 
-def _unreadable(plot_entry: Mapping[str, Any], names: Sequence[str]) -> bool:
-    """True when an aesthetic or a facet of the entry is neither a column nor an expression that can be read."""
-    texts: List[str] = []
+def _parts(plot_entry: Mapping[str, Any]) -> Tuple[List[str], List[str]]:
+    """(the texts of a plot entry that name data: aesthetics, facets and filter columns; the texts of other settings, which may name a column or not). Plot words are in neither: titles,
+    legend names, and the values of `stat`, `position` and `geom`."""
+    data: List[str] = []
+    other: List[str] = []
 
-    def walk(value: Any, key: str) -> None:
+    def walk(value: Any, key: str, kind: str) -> None:
         if isinstance(value, Mapping):
+            if value.get("name") == "plotnine_labs":
+                return
             for k, item in value.items():
-                walk(item, "mapping" if key == "mapping" else str(k))
+                k = str(k)
+                if k in _PROSE or k in _PLOT_WORDS:
+                    continue
+                inner = "data" if kind == "data" or k == "mapping" or k in _DATA_KEYS or k.startswith("facet") else ("filters" if k == "filters" else kind)
+                walk(item, k, inner)
         elif isinstance(value, (list, tuple)):
             for item in value:
-                walk(item, key)
-        elif isinstance(value, str) and (key == "mapping" or key.startswith("facet")):
-            texts.append(value)
+                walk(item, key, kind)
+        elif isinstance(value, str):
+            if kind == "data" or (kind == "filters" and key == "column"):
+                data.append(value)
+            elif kind != "filters":
+                other.append(value)
 
-    walk(plot_entry, "")
-    for text in texts:
-        for part in text.split("~"):
-            part = part.strip()
-            if part in names or part in ("", "."):
+    walk(plot_entry, "", "")
+    return data, other
+
+
+def _read(text: str, names: Sequence[str], read: Set[str], maybe: Set[str]) -> bool:
+    """Adds to `read` the columns a data text of a figure reads and to `maybe` those it may read; False when it cannot be read. What `after_stat` and `after_scale` name is a result of the
+    figure and no column; of `stage` only `start` reads the data."""
+    for part in (text,) if text in names else text.split("~"):
+        part = part.strip()
+        if part in names:
+            read.add(part)
+            continue
+        if part in ("", "."):
+            continue
+        try:
+            todo = [ast.parse(part, mode="eval").body]
+        except (SyntaxError, ValueError, RecursionError):
+            return False
+        while todo:
+            node = todo.pop()
+            called = node.func.id if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) else ""
+            if called in ("after_stat", "after_scale"):
                 continue
-            try:
-                ast.parse(part, mode="eval")
-            except (SyntaxError, ValueError, RecursionError):
-                return True
-    return False
+            if called == "stage":
+                for start in [*node.args[:1], *[k.value for k in node.keywords if k.arg == "start"]]:
+                    if isinstance(start, ast.Constant) and isinstance(start.value, str):
+                        if not _read(start.value, names, read, maybe):
+                            return False
+                    else:
+                        todo.append(start)
+                continue
+            if isinstance(node, ast.Name) and node.id in names:
+                read.add(node.id)
+            elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+                maybe.update(n for n in names if _named_in(node.value, n))
+            todo.extend(ast.iter_child_nodes(node))
+    return True
 
 
-def figure_columns(plot_entry: Any, names: Sequence[str]) -> List[str]:
-    """The columns of the figure's table that the plot entry names (in an aesthetic, a facet, a filter or a parameter, also inside an expression), in the order of the table. All of them when it
-    names none or holds an expression that cannot be read."""
+def figure_columns(plot_entry: Any, names: Sequence[str]) -> Tuple[List[str], List[str]]:
+    """(the columns of the figure's table that the figure reads, those it may read), each in the order of the table. It reads what an aesthetic, a facet or a filter names, also inside an
+    expression. It may read what another setting names. All of them may be read when it names none it surely reads or holds an expression that cannot be read."""
     entry = plot_entry if isinstance(plot_entry, Mapping) else {}
-    texts = list(_strings(entry))
-    found = [n for n in names if any(_named_in(t, n) for t in texts)]
-    return list(names) if not found or _unreadable(entry, names) else found
+    data, other = _parts(entry)
+    read: Set[str] = set()
+    maybe = {n for n in names if any(_named_in(t, n) for t in other)}
+    readable = True
+    for text in data:
+        readable = _read(text, names, read, maybe) and readable
+    if not readable or not (read or maybe):
+        maybe = set(names)
+    return [n for n in names if n in read], [n for n in names if n in maybe and n not in read]
 
 
 def dropped_line(graph: RecipeGraph, drops: Sequence[Tuple[dict, str]], plot_node: str) -> Optional[str]:
@@ -487,6 +533,17 @@ def compare_figure(audited: Any, reference: Any, columns: Sequence[str], calcula
     except pl.exceptions.PolarsError:
         return Verdict(CANNOT_TELL, why=NOT_RUN)
     return Verdict(NOT_FOLLOWED, columns=tuple(differ)) if differ else Verdict(CANNOT_TELL, why=NOT_SAME_ROWS)
+
+
+def compare_plot(audited: Any, reference: Any, columns: Tuple[Sequence[str], Sequence[str]], calculated: Set[str] = frozenset()) -> Verdict:
+    """`compare_figure` for the columns of `figure_columns`: only a column the figure surely reads can say that a value did not follow; a difference in one it may read cannot be told."""
+    read, maybe = columns
+    if read:
+        verdict = compare_figure(audited, reference, read, calculated)
+        if verdict.state != FOLLOWED or not maybe:
+            return verdict
+    verdict = compare_figure(audited, reference, [*read, *maybe], calculated)
+    return verdict if verdict.state == FOLLOWED else Verdict(CANNOT_TELL, why=NOT_SURE_READ)
 
 
 def _column(rows: Any, column: str) -> Counter:
