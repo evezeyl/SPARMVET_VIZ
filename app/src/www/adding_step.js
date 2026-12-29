@@ -36,7 +36,7 @@
     }, 0);
   }, true);
 
-  function release() {
+  function release(_message) {      // Shiny refuses a handler that does not take one argument
     document.documentElement.classList.remove(on);
     Array.prototype.forEach.call(document.querySelectorAll("[data-spv-held]"), function (b) {
       b.disabled = false;
