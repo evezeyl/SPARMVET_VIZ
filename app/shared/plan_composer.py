@@ -46,7 +46,7 @@ from typing import Any, Dict, List, Optional, Protocol, Tuple, Union
 from utils.place_names import place_name
 from utils.build_failure import step_failure_error, text_without_counts, with_tip
 from app.shared.opening_build import PLOT, TIER1, plan_places
-from app.shared.reuse import computing_anew
+from app.shared.reuse import kept_result
 from app.shared.build import ingredient_parts, join_parts, refuse_an_unsound_audit_form, schemas_of, tier2_parts, tier3_frames, tier3_parts
 from utils import recipe_tiers
 from app.shared.failure_kind import RECIPE, failure_kind
@@ -346,24 +346,16 @@ def kept_plan_book(source: TableSource, recipe_id: str, loaded: Any) -> PlanBook
     data (a machine fault, asked again next time), a recipe whose keys cannot be read or that has a table without a file, and a recipe that is not read from a file (an
     audit copy, `loaded_for_source_removal`: it has the signature of its original, so it neither gets nor leaves a book). `source` gives
     `compute_data_analysis_recipe_keys` (`DataOrchestrator`); a source without it composes every time."""
-    keys = None
-    if not computing_anew() and isinstance(loaded.config, ConfigManager):
+    def key_of() -> Optional[tuple]:
+        if not isinstance(loaded.config, ConfigManager):
+            return None
         keys = _keys_to_keep_by(source, recipe_id, loaded)
-    if keys is None or keys.without_file:
-        return compose_plan_book(source, recipe_id, loaded)
-    kept: Dict[tuple, PlanBook] = source.__dict__.setdefault("_kept_plan_books", {})
-    key = (recipe_id, loaded.signature, keys.data_batch_hash)
-    if key not in kept:
-        book = compose_plan_book(source, recipe_id, loaded)
-        if any(failure.cause == CAUSE_OTHER for failure in book.failures()):
-            return book
-        after = _keys_to_keep_by(source, recipe_id, loaded)
-        if after is None or after.without_file or after.data_batch_hash != keys.data_batch_hash:
-            return book
-        while len(kept) >= _KEPT_BOOKS:
-            del kept[next(iter(kept))]
-        kept[key] = book
-    return kept[key]
+        if keys is None or keys.without_file:
+            return None
+        return recipe_id, loaded.signature, keys.data_batch_hash
+
+    return kept_result(source, "_kept_plan_books", _KEPT_BOOKS, key_of, lambda: compose_plan_book(source, recipe_id, loaded),
+                       lambda book: not any(failure.cause == CAUSE_OTHER for failure in book.failures()))
 
 
 def composition_order(raw: dict, graph: RecipeGraph) -> List[str]:

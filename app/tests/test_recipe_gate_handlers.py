@@ -116,7 +116,7 @@ def test_the_notes_are_empty_when_everything_passes():
 
 
 def test_a_recipe_that_is_not_available_gives_an_empty_stand_in_and_is_never_read():
-    boot = SimpleNamespace(available_data_analysis_recipes={"ok": "p"}, get_location=lambda k: __import__("pathlib").Path("/x"), data_status=lambda name, session_files=None, recipe_path=None, session_only=False: DataStatus())
+    boot = SimpleNamespace(available_data_analysis_recipes={"ok": "p"}, get_location=lambda k: __import__("pathlib").Path("/x"), data_status=lambda name, session_files=None, recipe_path=None, session_only=False, kept_for=None: DataStatus())
     called = []
     for recipe in ("gone", None):
         assert usable_config(boot, recipe, lambda p: called.append(p), VIEW).raw_config == {}
@@ -124,7 +124,7 @@ def test_a_recipe_that_is_not_available_gives_an_empty_stand_in_and_is_never_rea
 
 
 def test_a_recipe_broken_since_the_last_check_gives_an_empty_stand_in():
-    boot = SimpleNamespace(available_data_analysis_recipes={"ok": "p"}, get_location=lambda k: __import__("pathlib").Path("/x"), data_status=lambda name, session_files=None, recipe_path=None, session_only=False: DataStatus())
+    boot = SimpleNamespace(available_data_analysis_recipes={"ok": "p"}, get_location=lambda k: __import__("pathlib").Path("/x"), data_status=lambda name, session_files=None, recipe_path=None, session_only=False, kept_for=None: DataStatus())
 
     def load(path):
         raise ValueError("cannot be loaded")
@@ -133,7 +133,7 @@ def test_a_recipe_broken_since_the_last_check_gives_an_empty_stand_in():
 
 
 def test_an_available_recipe_is_read():
-    boot = SimpleNamespace(available_data_analysis_recipes={"ok": "p"}, get_location=lambda k: __import__("pathlib").Path("/x"), data_status=lambda name, session_files=None, recipe_path=None, session_only=False: DataStatus())
+    boot = SimpleNamespace(available_data_analysis_recipes={"ok": "p"}, get_location=lambda k: __import__("pathlib").Path("/x"), data_status=lambda name, session_files=None, recipe_path=None, session_only=False, kept_for=None: DataStatus())
     assert usable_config(boot, "ok", lambda p: SimpleNamespace(config=SimpleNamespace(raw_config={"k": 1})), VIEW).raw_config == {"k": 1}
 
 
@@ -253,7 +253,7 @@ def test_d2_leaving_the_prompt_for_a_recipe_is_not_a_replacement():
 def test_d1_a_listed_recipe_whose_data_is_not_usable_is_never_read():
     """The recipe is listed and chosen, but its data is missing or refused: nothing is read from it, the stand-in is empty and the loader is not called."""
     status = {"ok": DataStatus(missing=("The file 'x' is needed for the table 'A' and is not there.",))}
-    boot = SimpleNamespace(available_data_analysis_recipes={"ok": "p"}, data_status=lambda name, session_files=None, recipe_path=None, session_only=False: status[name],
+    boot = SimpleNamespace(available_data_analysis_recipes={"ok": "p"}, data_status=lambda name, session_files=None, recipe_path=None, session_only=False, kept_for=None: status[name],
                            get_location=lambda k: __import__("pathlib").Path("/x"))
     called = []
     assert usable_config(boot, "ok", lambda p: called.append(p), VIEW).raw_config == {}
@@ -290,7 +290,7 @@ def test_unusable_heading_pins_each_heading():
 def test_a_recipe_that_runs_only_on_a_session_copy_is_read_through_the_session_copy_not_the_deployments_list():
     """D-1252: a recipe that is not in the deployment's list but that this view runs on a session's own copy is usable and read from the copy; without that mark it stays an empty stand-in."""
     boot = SimpleNamespace(available_data_analysis_recipes={}, get_location=lambda k: __import__("pathlib").Path("/x"),
-                           data_status=lambda name, session_files=None, recipe_path=None, session_only=False: DataStatus())
+                           data_status=lambda name, session_files=None, recipe_path=None, session_only=False, kept_for=None: DataStatus())
     view = SimpleNamespace(**{**VIEW.__dict__, "is_copy_only": lambda r: r == "gone"})
     loaded = []
     cfg = usable_config(boot, "gone", lambda f: loaded.append(f) or SimpleNamespace(config=SimpleNamespace(raw_config={"x": 1})), view)
