@@ -128,8 +128,7 @@ def define_session_server(input, output, session, *,
     home_state : reactive.Value[dict] | None
         Shared home dashboard state (data_analysis_recipe_sha256, audit_steps, etc.).
     safe_input : callable | None
-        safe_input(input, key, default) — used by the active-session export
-        download to read data_analysis_recipe_id for the filename. Optional for back-compat.
+        safe_input(input, key, default) — reads the boxes of the panel that are not always on the page (the choice in the session list). Optional for back-compat.
     recipe_raw : callable | None
         recipe_raw() -> the resolved dictionary of the open recipe; `split_key_drops` asks the rule of a key drop (`utils.key_drop`, by place, D-0358) about the stored
         drops of a restored session. None: nothing is judged.
@@ -620,9 +619,7 @@ def define_session_server(input, output, session, *,
     def _active_session_export_filename() -> str:
         import datetime
         ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-        data_analysis_recipe_id = ""
-        if safe_input is not None:
-            data_analysis_recipe_id = safe_input(input, "data_analysis_recipe_id", "") or ""
+        data_analysis_recipe_id = _open_recipe_id()      # not the selector: a deployment may hide it, and it reports nothing then
         proj_tag = f"_{data_analysis_recipe_id}" if data_analysis_recipe_id else ""
         return f"{ts}{proj_tag}_session.zip"
 
