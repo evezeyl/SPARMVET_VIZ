@@ -252,7 +252,7 @@ def test_anonymise_gives_a_folder_to_share_and_a_folder_to_keep(page: Page, shin
     expect(centre).to_contain_text("Do not send the mapping file. Keep it safely.")
     page.set_input_files("#tl_anon_file", str(source))
     _wait(page)
-    page.locator("input[name=tl_anon_personal_cols][value=farmer]").check()
+    page.locator("input[name^=tl_anon_personal_cols_][value=farmer]").check()
     page.click("#tl_anon_run")
     _wait(page)
     expect(page.locator("#tl_anon_status_ui")).to_contain_text("Share only the folder `to_share`. Do not send the mapping file. Keep it safely")

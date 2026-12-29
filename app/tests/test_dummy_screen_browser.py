@@ -5,6 +5,7 @@ hold REAL values, and the zip that is downloaded holds dummy files that share th
 
 Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_dummy_screen_browser.py -q
 """
+import dataclasses
 import io
 import re
 import os
@@ -13,6 +14,7 @@ import zipfile
 import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
+from test_lab import dummy
 
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
 
@@ -42,8 +44,8 @@ def test_dummy_data_screen_shares_ids_across_files(page: Page, shiny_app: ShinyA
     page.set_input_files("#tl_dummy_files", [str(data), str(meta)])
     expect(page.locator("#tl_dummy_options_ui")).to_contain_text("data1.tsv", timeout=OPENING_WAIT_MS)
     expect(page.locator("#tl_dummy_options_ui")).to_contain_text("meta.csv")
-    page.select_option("#tl_dummy_id_0", label="sample")
-    page.select_option("#tl_dummy_id_1", label="Isolate ID")
+    page.select_option("[id^=tl_dummy_id_][id$=_0]", label="sample")
+    page.select_option("[id^=tl_dummy_id_][id$=_1]", label="Isolate ID")
     page.fill("#tl_dummy_seed", "7")
     _wait_shiny(page)
     plan = page.locator("#tl_dummy_plan_ui")
@@ -106,9 +108,9 @@ def test_dummy_data_screen_more_lines_gives_new_ids_and_extends_the_metadata(pag
     page.wait_for_selector("#tl_dummy_files", state="attached", timeout=OPENING_WAIT_MS)
     page.set_input_files("#tl_dummy_files", [str(data), str(meta)])
     expect(page.locator("#tl_dummy_options_ui")).to_contain_text("d.tsv", timeout=OPENING_WAIT_MS)
-    page.select_option("#tl_dummy_id_0", label="sample")
-    page.select_option("#tl_dummy_id_1", label="id")
-    page.fill("#tl_dummy_lines_0", "7")
+    page.select_option("[id^=tl_dummy_id_][id$=_0]", label="sample")
+    page.select_option("[id^=tl_dummy_id_][id$=_1]", label="id")
+    page.fill("[id^=tl_dummy_lines_][id$=_0]", "7")
     page.fill("#tl_dummy_seed", "3")
     _wait_shiny(page)
     plan = page.locator("#tl_dummy_plan_ui")
@@ -139,16 +141,21 @@ def test_dummy_data_screen_passes_the_seed_to_the_plan(page: Page, shiny_app: Sh
     page.wait_for_selector("#tl_dummy_files", state="attached", timeout=OPENING_WAIT_MS)
     page.set_input_files("#tl_dummy_files", [str(a), str(b)])
     expect(page.locator("#tl_dummy_options_ui")).to_contain_text("b.tsv", timeout=OPENING_WAIT_MS)
-    page.select_option("#tl_dummy_id_0", label="id")
-    page.select_option("#tl_dummy_id_1", label="id")
-    page.fill("#tl_dummy_lines_0", "10")
+    page.select_option("[id^=tl_dummy_id_][id$=_0]", label="id")
+    page.select_option("[id^=tl_dummy_id_][id$=_1]", label="id")
+    page.fill("[id^=tl_dummy_lines_][id$=_0]", "10")
     page.fill("#tl_dummy_seed", "7")
     _wait_shiny(page)
+    # The text of seed 7, asked of the tool itself. A part of it is not enough to wait for: until the page has sent the seed, the plan is that of the random starting seed, which can refuse in
+    # nearly the same words ("it gets 9 lines", with another end).
+    tables = [dataclasses.replace(dummy.read_table(a, name="a.tsv", separator="\t"), id_column="id", lines=10),
+              dataclasses.replace(dummy.read_table(b, name="b.tsv", separator="\t"), id_column="id")]
+    with pytest.raises(dummy.DummyRefused) as refused:
+        dummy.plan(tables, seed=7)
+    refusal = str(refused.value)
+    assert "10 lines were asked" in refusal and "it gets 9 lines (no new repeats)" in refusal
     plan = page.locator("#tl_dummy_plan_ui")
-    expect(plan).to_contain_text("it gets 9 lines (no new repeats)", timeout=OPENING_WAIT_MS)   # the refusal of seed 7 (the default seed gives another number) is in the plan before Generate
-    refusal = plan.inner_text().strip()
-    assert "10 lines were asked" in refusal and "What will happen to each column" not in refusal
+    expect(plan).to_have_text(refusal, timeout=OPENING_WAIT_MS)   # the refusal of seed 7 is in the plan before Generate, and nothing else
     page.click("#tl_dummy_generate")
     status = page.locator("#tl_dummy_status_ui")
-    expect(status).to_contain_text("no new repeats", timeout=OPENING_WAIT_MS)
-    assert status.inner_text().strip() == refusal
+    expect(status).to_have_text(refusal, timeout=OPENING_WAIT_MS)

@@ -299,6 +299,8 @@ DOWNLOAD_ANON = "Download the files to share and the private mapping (.zip)"
 # a download that has nothing to give yet is shown closed, with one of these lines (PROVISIONAL words)
 DOWNLOAD_CLOSED_DUMMY = "Nothing to download yet: click Generate dummy data first."
 DOWNLOAD_CLOSED_ANON = "Nothing to download yet: click Anonymise first."
+CHOICES_NOT_SHOWN_DUMMY = "Nothing was made: the choices for these files were not on the screen yet. Look at them, then click Generate dummy data again."      # PROVISIONAL
+CHOICES_NOT_SHOWN_ANON = "Nothing was anonymised: the choices for this file were not on the screen yet. Look at them, then click Anonymise again."      # PROVISIONAL
 ANON_COLUMNS_UNREAD = "Nothing was anonymised: the columns of this file could not be read. Suggestion: check the file, then upload it again"      # PROVISIONAL
 WRITE_FAULT = "The corrected copies were not written: {reason}"                  # PROVISIONAL, as the two remedies below
 WRITE_FAULT_DISK_FULL = "free some space on the disk, then click Write again"
