@@ -642,10 +642,10 @@ joins:
           named_exprs:
             gene_axis_text: pl.col('Selected_Virulence_Genes').str.replace('None of the 11 preselected genes', 'None of the 11\npreselected\ngenes', literal=True)
         - action: polars_with_columns
-          column_descriptions: {unknown_type_row: "Row set apart under the sequence types (1 = sequence type not determined)"}
+          column_descriptions: {sequence_type_unknown: "1 = sequence type not determined (the row drawn apart, under the others); 0 = a determined sequence type"}
           comment: "The figure draws the row 'Non Determined' apart, under the sequence types. 'Non Determined' is the value the MLST table writes for an unknown or empty one (MLST_wrangling.yaml); change it here too if it changes there."
           named_exprs:
-            unknown_type_row: (pl.col('sequence_type') == 'Non Determined').cast(pl.Int8)
+            sequence_type_unknown: (pl.col('sequence_type') == 'Non Determined').cast(pl.Int8)
 
   ResFinder_by_ST:
     ui_label: "Samples, their sequence type and ResFinder genes"

@@ -40,7 +40,7 @@ layers:
 # no determined sequence type has a panel of its own, under the types; the panel headings are hidden.
 - name: modif_facet_grid
   params:
-    rows: [unknown_type_row]
+    rows: [sequence_type_unknown]
     cols: [after_the_genes]
     scales: free
     space: free

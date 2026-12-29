@@ -336,6 +336,6 @@ def test_without_that_column_the_figure_has_the_genes_alone():
         "share_of_samples_pct": [50.0, 100.0, 100.0],
         "tile_count_label": ["1", "2", "1"],
         "after_the_genes": [0, 0, 0],
-        "unknown_type_row": [0, 0, 0],
-    }, schema_overrides={"sequence_type_label": pl.Categorical, "after_the_genes": pl.Int8, "unknown_type_row": pl.Int8})
+        "sequence_type_unknown": [0, 0, 0],
+    }, schema_overrides={"sequence_type_label": pl.Categorical, "after_the_genes": pl.Int8, "sequence_type_unknown": pl.Int8})
     assert _columns_drawn(frame) == [["astA", "papC"]]

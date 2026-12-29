@@ -3,7 +3,7 @@ change, row by row and in the same order; only the words that replace "no hit" d
 
 The recorded tables (`golden/demo_figure_tables_before_628.json`) are the 22 figure tables of the demo recipe at version 1.18. The words are mapped here, one by one: a
 word that changes without being listed, a lost row, a new row or a changed number fails.
-One column came later (D-1809) and is checked apart: `unknown_type_row` of the two heatmaps by sequence type, which only says which panel a row is drawn in.
+One column came later (D-1809) and is checked apart: `sequence_type_unknown` of the two heatmaps by sequence type, which only says which panel a row is drawn in.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_demo_figures_without_step.py -q
 """
@@ -42,7 +42,7 @@ WORDS = {
 
 # the two figures whose table states the panel of each row (D-1809), and the sequence type that is set apart
 PANEL_PLOTS = ("resfinder_by_sequence_type", "virulence_by_sequence_type")
-PANEL_COLUMN, UNKNOWN_TYPE = "unknown_type_row", "Non Determined"
+PANEL_COLUMN, UNKNOWN_TYPE = "sequence_type_unknown", "Non Determined"
 
 
 def without_panel_column(table: dict) -> dict:
