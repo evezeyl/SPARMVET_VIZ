@@ -141,3 +141,10 @@ class TestParamSignatureAlignment:
 
     def test_rename_takes_a_mapping(self):
         assert ACTION_SCHEMAS["polars_rename"]["params"]["mapping"]["widget"] == "mapping"
+
+
+@pytest.mark.parametrize("action", sorted(AVAILABLE_WRANGLING_ACTIONS))
+def test_two_column_boxes_of_one_form_have_different_labels(action):
+    params = (ACTION_SCHEMAS.get(action) or {}).get("params", {})
+    labels = [definition.get("label", key) for key, definition in params.items() if definition.get("widget") == "column_selector"]
+    assert len(labels) == len(set(labels)), labels

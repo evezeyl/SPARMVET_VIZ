@@ -185,7 +185,7 @@ def test_the_headings_are_true_in_the_demo_where_a_level_mixes_tiers(world):
     for h in heads:
         members = columns[h["x"]]
         kinds = {(n["kind"], n["table_kind"]) for n in members}
-        pure_original = all(k in (("T1", "original"), ("result", "original")) for k in kinds)
+        pure_original = all(k in (("T1", "original"), ("result", "original")) for k in kinds) and all(n["tier"] == 1 for n in members)
         if all(k == ("source", "source") for k in kinds):
             assert h["text"] == "As received"
         elif pure_original:
@@ -222,6 +222,14 @@ def test_a_small_recipe_without_a_join_has_two_columns(world):
     data = view_data(bare)
     assert [h["text"] for h in data["heads"][""]][:2] == ["As received", "App start (T1)"]
     assert len(data["heads"][""]) in (3, 4) and "figure of a plot" in data["heads"][""][2]["title"]
+
+
+def test_a_named_t2_that_nothing_reads_is_not_headed_app_start():
+    raw = {"id": "one", "data_schemas": {"T": {"input_fields": {"sample_id": {"type": "String", "original_name": "sample_id", "is_entity_id": True}}, "tier1": {"steps": []},
+                                                "tier2": {"kept": {"ui_label": "Kept", "from": "T", "steps": [{"action": "polars_head", "n": 1}]}}}}}
+    heads = view_data(lineage_of(raw, None))["heads"][""]
+    assert [h["text"] for h in heads] == ["As received", "App start (T1)", "Level 2"]
+    assert "App start" not in heads[2]["title"] and "result table" in heads[2]["title"]
 
 
 def test_column_headings_of_no_dot_are_none():

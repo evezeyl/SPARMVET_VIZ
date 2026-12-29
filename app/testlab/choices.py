@@ -6,14 +6,15 @@ decides nothing and changes nothing; a control that holds only its starting valu
 settled items (`PrepareModel.decisions`).
 
 # @deps
-# provides: function:choices_of, constant:TOOLS_WITH_CHOICES
+# provides: function:choices_of, function:upload_token, constant:TOOLS_WITH_CHOICES
 # consumes: app/testlab/words.py, libs/test_lab/src/test_lab/dummy.py
-# consumed_by: app/testlab/screen.py, app/tests/test_testlab_choices.py
+# consumed_by: app/testlab/screen.py, app/testlab/outdated.py, app/handlers/test_lab_handlers.py, app/tests/test_testlab_choices.py
 # doc: .claude/design/spaces/TEST_LAB.md (section 16), item 345
 # @end_deps
 """
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 from typing import Any, Callable, Optional
 
@@ -24,6 +25,13 @@ from app.testlab import words
 
 Reader = Callable[[str], Any]
 GROUP_SLOTS = 3          # the same number of linked-column groups per file as the Dummy data controls draw
+
+
+def upload_token(files) -> str:
+    """The mark of one upload of a file box, made from the server copies (every upload gets new ones). The controls that are about a file carry it in their name, so that a value
+    chosen for the file uploaded before cannot be read as a choice for the file on the screen."""
+    paths = "\n".join(str(f["datapath"]) for f in files or ())
+    return hashlib.sha256(paths.encode("utf-8")).hexdigest()[:10] if paths else ""
 
 
 def _files(read: Reader, name: str) -> list:
@@ -62,6 +70,7 @@ def _dummy(read: Reader) -> list:
     if not files:
         return []
     out = [words.choice_files("Files", [f["name"] for f in files])]
+    u = upload_token(files)
     for i, info in enumerate(files):
         heads = _headers(info)
         if heads is None:
@@ -70,16 +79,16 @@ def _dummy(read: Reader) -> list:
 
         def header(value, heads=heads) -> str:
             return heads[int(value)] if str(value).isdigit() and int(value) < len(heads) else str(value)
-        id_value = read(f"tl_dummy_id_{i}")
+        id_value = read(f"tl_dummy_id_{u}_{i}")
         out.append(words.choice_dummy_id(name, header(id_value) if id_value not in (None, "") else ""))
-        invented = [header(v) for v in (read(f"tl_dummy_inv_{i}") or ())]
+        invented = [header(v) for v in (read(f"tl_dummy_inv_{u}_{i}") or ())]
         if invented:
             out.append(words.choice_dummy_invented(name, invented))
-        lines = _text(read, f"tl_dummy_lines_{i}")
+        lines = _text(read, f"tl_dummy_lines_{u}_{i}")
         if lines:
             out.append(words.choice_dummy_lines(name, lines))
         for k in range(GROUP_SLOTS):
-            group = [header(v) for v in (read(f"tl_dummy_g_{i}_{k}") or ())]
+            group = [header(v) for v in (read(f"tl_dummy_g_{u}_{i}_{k}") or ())]
             if group:
                 out.append(words.choice_dummy_linked(name, group))
     seed = _text(read, "tl_dummy_seed")
@@ -101,10 +110,11 @@ def _anonymise(read: Reader) -> list:
     if not files:
         return []
     out = [words.choice_files("File to anonymise", [files[0]["name"]])]
-    column = _text(read, "tl_anon_id_column")
+    u = upload_token(files)
+    column = _text(read, f"tl_anon_id_column_{u}")
     if column:
         out.append(words.choice_value("Id column to replace", column))
-    personal = [str(c) for c in (read("tl_anon_personal_cols") or ())]
+    personal = [str(c) for c in (read(f"tl_anon_personal_cols_{u}") or ())]
     out.append(words.choice_value("Personal columns taken out into the mapping file", ", ".join(personal)) if personal else "No personal column is taken out.")
     pattern = {"sequential": "numbered (ANON_0001)", "hash": "a code from the original id", "custom": "your own format"}.get(str(read("tl_anon_pattern")), "")
     if pattern:

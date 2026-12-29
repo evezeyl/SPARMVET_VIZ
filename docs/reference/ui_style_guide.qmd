@@ -182,32 +182,19 @@ CENTRAL THEATER
 
 ## VIEW 3 — Test Lab
 
+The TEST_LAB screen (`app/testlab/screen.py`) has its own styles in `config/ui/theme.css`, section 48 (the classes start with `.spv-tl-`). They use the existing palette only.
+
 ```
 LEFT SIDEBAR (#nav_sidebar)
 │  Nav Pills Strip
-│  └── Data Import
+│  └── Alerts, then the menu of tools   (.spv-tl-menu)
 │
 CENTRAL THEATER (.theater-container-main)
-│  View Title Banner         (.view-title-banner)
-│  Generation Configuration  (card)
-│  Environment Audit         (card)
+│  Only the tool that is open: its banner (.spv-tl-bar), then its work (.spv-tl-centre)
 │
 RIGHT SIDEBAR (#audit_sidebar)
-│  Dev Inspector card
+│  The decisions of the open tool, with Undo
 ```
-
-### Test Lab — element selectors and style notes
-
-| Element | CSS selector | Default | Modifiable? |
-|---|---|---|---|
-| View title banner | `.view-title-banner` | shared with Blueprint/Gallery | Yes — §12 |
-| Central cards | `.theater-container-main .card` | §18 defaults | Yes — §18 |
-| Central card headers | `.theater-container-main .card-header` | `#345beb` text | Yes — §18 |
-| Dev Inspector card | `#audit_sidebar .card` | `border-radius: 8px` | Yes — §5 |
-| Dev Inspector card-header | `#audit_sidebar .card-header` | white bg, `#345beb` text | Yes — §5 |
-
-Test Lab reuses the same sidebar accordion rules as Home (§3).
-All card header / body rules from §18 apply.
 
 ---
 

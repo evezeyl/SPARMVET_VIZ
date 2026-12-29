@@ -409,8 +409,8 @@ Implement a manifest-driven UI that discovers its own structure at runtime.
 
 ## ADR-031: Data Tier, Session Persistence & Path Authority
 
-> **Partly stale (2026-11-14, ADR-SYNC-1):** Location 5 no longer receives cloned recipes (the Gallery clone was removed, ADR-093, 2026-11-08). The `decision_hash` that later ADRs attach to this entry is retired in the design (ADR-101, 2026-11-12; D-0025) and still written until the audit export texts are rebuilt (D-0345; `libs/transformer/src/transformer/anchor.py:154`, `app/handlers/export_handlers.py:443`).
-> **DEPRECATED (ADR-101, 2026-11-12; D-0025, D-0345; marker added 2026-11-26):** `decision_hash` / `sparmvet_decision_hash`. Use the key of the stored table (`tier1_key`, `tier2_key`, the plot's tier-3 key; `libs/utils/src/utils/table_keys.py`). **Removal task:** DECISION-HASH-REMOVE-1 (`.claude/tasks/tasks.md`).
+> **Partly stale (2026-11-14, ADR-SYNC-1):** Location 5 no longer receives cloned recipes (the Gallery clone was removed, ADR-093, 2026-11-08). The `decision_hash` that later ADRs attach to this entry is retired in the design (ADR-101, 2026-11-12; D-0025) and no longer in the code (checked 2026-12-29: no hit in `libs`, `app`, `assets`, `scripts`, tests; DECISION-HASH-REMOVE-1 is closed).
+> **DEPRECATED (ADR-101, 2026-11-12; D-0025, D-0345; marker added 2026-11-26):** `decision_hash` / `sparmvet_decision_hash`. Use the key of the stored table (`tier1_key`, `tier2_key`, the plot's tier-3 key; `libs/utils/src/utils/table_keys.py`). **Removal task:** DECISION-HASH-REMOVE-1 (closed, `.claude/tasks/tasks_archive_2026_12.md`).
 
 **Status:** IMPLEMENTED (April 9, 2026)
 **Context:** Need a configurable, reliable way to handle session recovery and multi-location data storage.
@@ -2161,7 +2161,7 @@ Additionally, CSS `border-radius: 0 0 7px 7px` was applied to inner navset-cards
 
 ## ADR-069: Complete Export Audit Trail Standard (2026-05-05)
 
-> **Partly stale (2026-11-14, ADR-SYNC-1):** `decision_hash` is retired in the design (ADR-101, 2026-11-12) and still written by the code until the audit export texts are rebuilt (D-0345; `app/handlers/export_handlers.py:443`, `libs/transformer/src/transformer/anchor.py:154`; removal task DECISION-HASH-REMOVE-1); the provenance record of today is the one of ADR-097 (four legs, `effective_run.yaml`). Not checked here: whether rule 1 (no opt-out) still holds for both export modes of ADR-097.
+> **Partly stale (2026-11-14, ADR-SYNC-1):** `decision_hash` is retired (ADR-101, 2026-11-12) and no longer in the code (checked 2026-12-29: no hit in `libs`, `app`, `assets`, `scripts`, tests; DECISION-HASH-REMOVE-1 is closed, `.claude/tasks/tasks_archive_2026_12.md`); the provenance record of today is the one of ADR-097 (four legs, `effective_run.yaml`). Not checked here: whether rule 1 (no opt-out) still holds for both export modes of ADR-097.
 
 **Status:** DECIDED — implementation pending
 

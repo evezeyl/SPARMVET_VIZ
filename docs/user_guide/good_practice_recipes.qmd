@@ -270,6 +270,7 @@ This guide describes the recipe as its author wrote it. It does not describe the
 
 ## Details
 ### The data it expects
+### Your metadata
 ### The steps and places, and what happens there
 ### What each figure shows and does not show
 ### What was tried
@@ -286,6 +287,7 @@ This guide describes the recipe as its author wrote it. It does not describe the
 | What each figure counts | one line per figure: what is counted, out of what | quick | always |
 | Where to read more | what the details hold | quick | when there are details |
 | The data it expects | what the entities are; each file and what one line is; what links them; what a missing line or value means; where example data come from | details | if needed |
+| Your metadata | the format of the metadata, for a person who is not a developer: each column (name as in the file, type in plain words, whether the column must be there, whether a cell may be empty, what it is, the allowed values when the recipe limits them); which column links to the data; whether one line per entity is needed; what an empty cell means; what the app refuses, what it only warns about or asks (try it, do not write it from memory); an example of three invented lines. Keep the table and the file in step with the recipe | details | when the recipe has a metadata table |
 | The steps and places, and what happens there | what is left out or worked out, and why; each limit with its reason, or "no justification given" | details | if needed |
 | What each figure shows and does not show | what is not in the figure; what is easy to misread; a colour tied to a category name, only when the recipe needs one, with its purpose | details | if needed |
 | What was tried | the data you tested with and the steps you ran | details only | if needed |
