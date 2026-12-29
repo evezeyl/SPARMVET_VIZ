@@ -2,7 +2,7 @@
 
 @deps
 provides: function:define_server
-consumes: app/modules/pipeline_data.py (take_pipeline_data), app/modules/orchestrator.py (pipeline_data, session_files, pipeline_refusal), app/modules/recipe_start.py (recipe_choice); data_refresh_trigger and recipe_run_version (reactive values of server.py) are handed in
+consumes: app/modules/pipeline_data.py (take_pipeline_data), app/modules/orchestrator.py (pipeline_data, session_files, pipeline_refusal); data_refresh_trigger and recipe_run_version (reactive values of server.py) are handed in
 consumed_by: app/src/server.py
 doc: .claude/design/session_workspace.md (W6), .claude/design/session_register.md (9p), .claude/design/spaces/HOME.md section 16, .claude/design/session_register.md
 @end_deps
@@ -20,15 +20,14 @@ from __future__ import annotations
 from shiny import reactive
 
 from app.modules.pipeline_data import take_pipeline_data
-from app.modules.recipe_start import recipe_choice
 
 
-def define_server(input, output, session, *, bootloader, orchestrator, safe_input, session_manager, data_refresh_trigger, recipe_run_version):
+def define_server(input, output, session, *, chosen_recipe, bootloader, orchestrator, safe_input, session_manager, data_refresh_trigger, recipe_run_version):
     if getattr(orchestrator, "pipeline_data", None) is None:
         return      # not a pipeline deployment: nothing to hand in
 
     def _recipe_id():
-        return recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
+        return chosen_recipe()
 
     def _refresh():
         """Every reader looks again: the files of the view changed (the data trigger) and so may the session's copy it runs (the run version, read by `active_cfg`)."""

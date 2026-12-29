@@ -2,7 +2,7 @@
 
 @deps
 provides: function:guide_window_ui, output:recipe_guide_window_ui, function:define_recipe_guide_server, function:guide_card_ui, constant:ACCORDION_ID, input:recipe_guide_fold, function:recipe_line_ui, function:recipe_buttons_ui, function:recipe_page_ui, function:guide_page_ui, output:recipe_line_ui, output:recipe_line_folded_ui, output:recipe_guide_status_folded_ui, output:recipe_window_name, constant:TEXT_BUTTON_ID, output:recipe_guide_status_ui, output:recipe_guide_panel_ui, output:recipe_guide_link_ui, constant:PANEL_LINK_ID, constant:BUTTON_ID
-consumes: app/modules/recipe_guide_view.py (page_view, recipe_shown, status_line, GuideView, RecipeShown), app/shared/recipe_text_view.py, app/shared/guide_page.py (the page of a guide, shared with BLUEPRINT), app/modules/frame_widths.py (HOME, GUIDE_MODAL_SIZE), app/modules/recipe_start.py (recipe_choice)
+consumes: app/modules/recipe_guide_view.py (page_view, recipe_shown, status_line, GuideView, RecipeShown), app/shared/recipe_text_view.py, app/shared/guide_page.py (the page of a guide, shared with BLUEPRINT), app/modules/frame_widths.py (HOME, GUIDE_MODAL_SIZE)
 consumed_by: app/handlers/home_theater.py, app/src/ui.py (the slot recipe_guide_panel_ui and the window guide_window_ui), app/src/www/guide_window.js (opens, moves and closes the window), app/tests/test_recipe_guide_window_browser.py, app/tests/test_recipe_guide_view.py, app/tests/test_recipe_guide_browser.py, app/tests/test_recipe_text_page.py, app/tests/test_recipe_line_browser.py
 doc: .claude/design/spaces/HOME.md (the guide of the recipe), .claude/design/home_guardrails.md
 @end_deps
@@ -19,7 +19,6 @@ from shiny import reactive, render, ui
 
 from app.shared import dialogs
 from app.modules import frame_widths, recipe_guide_view, template_notice
-from app.modules.recipe_start import recipe_choice
 from app.shared import guide_page
 from app.shared.recipe_text_view import recipe_text_ui
 
@@ -101,7 +100,7 @@ def guide_card_ui(page, *, expanded: bool, audit: bool, title: str = _TITLES[GUI
         class_="spv-guide-card" + (" spv-guide-card-audit" if audit else ""))
 
 
-def define_recipe_guide_server(input, output, session, *, bootloader, orchestrator, safe_input, guide_open, home_mode, recipe_run_version=None, data_refresh_trigger=None, home_visits=None, session_manager=None):
+def define_recipe_guide_server(input, output, session, *, chosen_recipe, bootloader, orchestrator, safe_input, guide_open, home_mode, recipe_run_version=None, data_refresh_trigger=None, home_visits=None, session_manager=None):
     """`guide_open`: what stands in the right panel ("", GUIDE or RECIPE); `home_theater` reads it to keep the panel open (`frame_widths.right_panel_open`). `home_visits`: the counter of the returns of HOME,
     so that the panel is drawn again from the state held here when HOME is back (home_return.py)."""
     guide_expanded = reactive.Value(True)      # the accordion panel is open: kept here, so that a redraw (recipe, mode, return from another user space) draws it as the user left it
@@ -114,7 +113,7 @@ def define_recipe_guide_server(input, output, session, *, bootloader, orchestrat
 
     def _chosen() -> str:
         """The id of the recipe chosen in HOME, "" when none is chosen or the chosen name is no recipe of this view."""
-        recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
+        recipe_id = chosen_recipe()
         if not recipe_id or (recipe_id not in bootloader.available_data_analysis_recipes and not orchestrator.is_copy_only(recipe_id)):
             return ""
         return recipe_id

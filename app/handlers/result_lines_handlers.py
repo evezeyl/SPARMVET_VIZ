@@ -1,6 +1,6 @@
 # @deps
 # provides: function:define_result_lines_server
-# consumes: app/shared/notices.py (Scope, scope_change, all_result_ids), app/modules/recipe_start.py (recipe_choice)
+# consumes: app/shared/notices.py (Scope, scope_change, all_result_ids)
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/rules/ui_implementation_contract.md#result-lines-of-the-panels
 # @end_deps
@@ -14,17 +14,16 @@ from __future__ import annotations
 
 from shiny import reactive, ui
 
-from app.modules.recipe_start import recipe_choice
 from app.shared.notices import Scope, all_result_ids, scope_change
 
 
-def define_result_lines_server(input, output, session, *, bootloader, safe_input, home_state, areas_epoch):
+def define_result_lines_server(input, output, session, *, chosen_recipe, bootloader, safe_input, home_state, areas_epoch):
     last: dict = {"scope": None}
 
     @reactive.Effect
     def _follow_the_scope():
         now = Scope(
-            recipe=recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe()) or "",
+            recipe=chosen_recipe() or "",
             mode=safe_input(input, "home_mode", "exploration") or "exploration",
             session=((home_state.get() or {}).get("session_id") or "") if home_state is not None else "",
         )

@@ -2,7 +2,7 @@
 @deps
 provides: function:initial_recipe (which recipe HOME opens at start, D-0741), function:recipe_choice (the id the selector reports, "" = none chosen), const:NO_RECIPE_PROMPT, const:NO_RECIPE_LINE
 consumes: nothing (pure, no Shiny, no I/O)
-consumed_by: app/src/bootloader.py, app/handlers/home_theater.py, app/handlers/opening_handlers.py, app/handlers/id_warning_handlers.py, app/handlers/data_import_handlers.py, app/handlers/export_handlers.py, app/src/server.py
+consumed_by: app/src/bootloader.py, app/handlers/open_recipe_handlers.py (the one place that reads the selector for the open recipe)
 doc: .claude/design/spaces/HOME.md sections 2 to 14
 @end_deps
 

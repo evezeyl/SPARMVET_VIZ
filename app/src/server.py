@@ -1,7 +1,7 @@
 # engine: python-polars (reads the stored tier 1 table with a Polars Parquet scan)
 # @deps
 # provides: server (Shiny server function)
-# consumes: shiny, polars, pathlib, app.src.bootloader, app.modules.orchestrator, app.modules.orchestrator_helpers, app.modules.session_manager, utils.config_loader, app.shared.engines (PlotEngines: the plot engine chosen per plot), app.shared.notices (make_notifier), app.modules.test_lab_studio (gated: test_lab_enabled), app.modules.gallery_viewer, app.modules.app_features_validator, app.modules.sidebar_validator, app.modules.deployment_error, app.handlers.home_theater, app.handlers.audit_stack, app.handlers.log_wait_handlers, app.modules.log_wait (LogWait: a change waits for its line in the audit log), app.modules.audit_sections (AuditFolds), app.handlers.gallery_handlers, app.blueprint.helper_tab (HelperPanel: the Claude helper's tab of the new BLUEPRINT screen, BP-S20), app.testlab.screen and app.testlab.settings (the new TEST_LAB screen, gated: test_lab_enabled; TL9a)
+# consumes: shiny, polars, pathlib, app.src.bootloader, app.modules.orchestrator, app.modules.orchestrator_helpers, app.modules.session_manager, utils.config_loader, app.shared.engines (PlotEngines: the plot engine chosen per plot), app.shared.notices (make_notifier), app.modules.test_lab_studio (gated: test_lab_enabled), app.modules.gallery_viewer, app.modules.app_features_validator, app.modules.sidebar_validator, app.modules.deployment_error, app.handlers.home_theater, app.handlers.audit_stack, app.handlers.open_recipe_handlers (the one writer of the shared value chosen_recipe), app.handlers.log_wait_handlers, app.modules.log_wait (LogWait: a change waits for its line in the audit log), app.modules.audit_sections (AuditFolds), app.handlers.gallery_handlers, app.blueprint.helper_tab (HelperPanel: the Claude helper's tab of the new BLUEPRINT screen, BP-S20), app.testlab.screen and app.testlab.settings (the new TEST_LAB screen, gated: test_lab_enabled; TL9a)
 # consumed_by: app.src.main
 # doc: ADR-045, ADR-003, ADR-094 §6 closure (issue #38 — active_cfg() empty-state stand-in)
 # @end_deps
@@ -15,7 +15,7 @@ import polars as pl
 
 # Authority: Library Sovereignty (ADR-003)
 from app.src.bootloader import bootloader
-from app.modules.recipe_start import recipe_choice
+from app.handlers.open_recipe_handlers import define_server as _define_open_recipe_server
 from app.modules.orchestrator import DataOrchestrator
 from app.modules.session_manager import SessionManager
 from app.modules.recipe_copy import CopyOpener
@@ -86,14 +86,17 @@ def server(input, output, session):
     # refused on the very first screen (the selector value has not reached the server yet) is still named in the "no longer passes its checks" notice.
     shown_recipe = reactive.Value(None)
 
+    # HOME-TABS-DRAWN-TWICE: the recipe this view works on, one value. It starts at the recipe the deployment names (None: none is chosen) and is written by
+    # `open_recipe_handlers` only when the selector reports another one; every reader reads it, never the selector's input with the default as fallback.
+    chosen_recipe = reactive.Value(bootloader.get_default_data_analysis_recipe())
+    _define_open_recipe_server(input, output, session, safe_input=_safe_input, chosen_recipe=chosen_recipe)
+
     # 1. Reactive Data Analysis Recipe Authority (Universal Architecture)
     @reactive.Calc
     def active_cfg():
         recipe_gate_version()
         recipe_run_version()
-        # When the selector is hidden the deployment (or SPARMVET_DATA_ANALYSIS_RECIPE) names the data analysis recipe;
-        # fall back to the data_analysis_recipe_id widget only when the selector is visible.
-        data_analysis_recipe_id = recipe_choice(_safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
+        data_analysis_recipe_id = chosen_recipe()
         # issue #38 and GATE-GAP-1: none, or a recipe that is not usable (it failed the load gate): an empty stand-in; every
         # caller only reads `.raw_config` and renders its own "nothing to show" state (recipe_gate_handlers.usable_config)
         return usable_config(bootloader, data_analysis_recipe_id, load_data_analysis_recipe, orchestrator)      # W2: the session's flat copy of the template
@@ -168,7 +171,7 @@ def server(input, output, session):
     @reactive.Calc
     def tier1_anchor():
         """Scans the physical Parquet anchor (Predicate Pushdown ready)."""
-        data_analysis_recipe_id = recipe_choice(_safe_input(input, "data_analysis_recipe_id", None), "default") or "default"   # "" (the prompt) is no recipe
+        data_analysis_recipe_id = chosen_recipe() or "default"   # no recipe chosen
         coll_id = active_collection_id()
         cached_lf = bootloader.get_cached_asset(
             data_analysis_recipe_id, coll_id, "anchor", "lf")
@@ -197,27 +200,27 @@ def server(input, output, session):
 
     # W2: the line that says the session runs on its copy of the template
     from app.handlers.recipe_run_handlers import define_server as _define_recipe_run_server
-    _define_recipe_run_server(input, output, session, bootloader=bootloader, orchestrator=orchestrator, safe_input=_safe_input,
+    _define_recipe_run_server(input, output, session, bootloader=bootloader, orchestrator=orchestrator, safe_input=_safe_input, chosen_recipe=chosen_recipe,
                               recipe_run_version=recipe_run_version, data_refresh_trigger=data_refresh_trigger, notification_log=notification_log)
 
     # D-1058: the sessions of the chosen template are listed, never opened by themselves
     from app.handlers.session_list_handlers import define_server as _define_session_list_server
-    _define_session_list_server(input, output, session, bootloader=bootloader, orchestrator=orchestrator, safe_input=_safe_input, session_manager=session_manager, recipe_run_version=recipe_run_version,
+    _define_session_list_server(input, output, session, bootloader=bootloader, orchestrator=orchestrator, safe_input=_safe_input, chosen_recipe=chosen_recipe, session_manager=session_manager, recipe_run_version=recipe_run_version,
                                 data_refresh_trigger=data_refresh_trigger, notification_log=notification_log)
 
     # W7: the notice that the template changed since the session took its copy, and "Keep my copy"
     from app.handlers.template_notice_handlers import define_server as _define_template_notice_server
-    _define_template_notice_server(input, output, session, bootloader=bootloader, orchestrator=orchestrator, safe_input=_safe_input, session_manager=session_manager,
+    _define_template_notice_server(input, output, session, bootloader=bootloader, orchestrator=orchestrator, safe_input=_safe_input, chosen_recipe=chosen_recipe, session_manager=session_manager,
                                    recipe_run_version=recipe_run_version, data_refresh_trigger=data_refresh_trigger, notification_log=notification_log)
 
     # W4b: before the first run on a template's example data, "Replace it" or "Continue" (D-0967)
     from app.handlers.example_data_handlers import define_server as _define_example_data_server
-    _define_example_data_server(input, output, session, bootloader=bootloader, orchestrator=orchestrator, safe_input=_safe_input, session_manager=session_manager,
+    _define_example_data_server(input, output, session, bootloader=bootloader, orchestrator=orchestrator, safe_input=_safe_input, chosen_recipe=chosen_recipe, session_manager=session_manager,
                                 data_refresh_trigger=data_refresh_trigger, recipe_run_version=recipe_run_version, notification_log=notification_log)
 
     # W6: a pipeline deployment hands its data to the session with no question (D-0974, D-0976, D-1007)
     from app.handlers.pipeline_data_handlers import define_server as _define_pipeline_data_server
-    _define_pipeline_data_server(input, output, session, bootloader=bootloader, orchestrator=orchestrator, safe_input=_safe_input, session_manager=session_manager,
+    _define_pipeline_data_server(input, output, session, bootloader=bootloader, orchestrator=orchestrator, safe_input=_safe_input, chosen_recipe=chosen_recipe, session_manager=session_manager,
                                  data_refresh_trigger=data_refresh_trigger, recipe_run_version=recipe_run_version)
 
     # Home Theater: dynamic_tabs, sidebar_nav_ui, sidebar_tools_ui, right_sidebar, plots/tables
@@ -245,6 +248,7 @@ def server(input, output, session):
         active_cfg=active_cfg,
         active_collection_id=active_collection_id,
         safe_input=_safe_input,
+        chosen_recipe=chosen_recipe,
         active_home_subtab=active_home_subtab,
         home_mode=home_mode,
         data_view=data_view,
