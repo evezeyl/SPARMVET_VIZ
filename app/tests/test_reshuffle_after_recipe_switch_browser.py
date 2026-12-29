@@ -22,6 +22,7 @@ from app.tests.test_shiny_smoke import _navigate_to_phenotype_plot, _wait_shiny
 
 DEMO, COPY = "1_test_data_ST22_dummy", "2_copy_of_the_demo"
 NOT_APPLIED = "was not done for the plot"
+OPENING_WAIT_MS = 240_000
 PINNED = re.compile(r"seed \d+, pinned in the audit Remove the pinned seed")
 OWN = "seed 0, default (nothing written in the recipe)"
 
@@ -50,6 +51,9 @@ def _choose_and_click(page: Page, recipe: str, button_id: str) -> None:
 
 def _open_the_plot_again(page: Page) -> None:
     _wait_shiny(page, SHINY_WAIT_MS)
+    # WHY: the mode control is off the page while a recipe opens, and the first opening of the copy draws all its plots (about 50 s measured, the same before and after the open
+    # recipe became one value). `set_mode` gives the control 30 s once the page is quiet, and a wait for quiet can pass before the app has begun to work.
+    expect(page.locator("#home_mode input[value=exploration]")).to_be_attached(timeout=OPENING_WAIT_MS)
     set_mode(page, "exploration", wait_timeout=SHINY_WAIT_MS)
     _navigate_to_phenotype_plot(page)
     set_mode(page, "audit", wait_timeout=SHINY_WAIT_MS)
