@@ -16,6 +16,7 @@ from __future__ import annotations
 from typing import Optional, Sequence
 
 from app.shared.file_check import same_name_in_one_pick  # noqa: F401 - one line of the screen, shared with BLUEPRINT
+from test_lab.anonymiser import REAL_IDS_ELSEWHERE as ANON_REAL_IDS_ELSEWHERE  # one text for the screen and the readme of the zip
 from utils.portable_names import nfc
 
 TITLE = "TEST LAB"
@@ -1050,8 +1051,6 @@ CLOSES_ON_CHANGE = "If you change a setting or a file after a run, the download 
 ANON_DATA_NAME = "data"                  # the name the file gets in the zip: a file name can itself hold a real id or a name (PROVISIONAL words)
 ANON_FILE_NAMES = "Your file {name} is in the zip as to_share/anonymised_{stem}.tsv. Its own name is not used there: a file name can hold a real id or a name."   # PROVISIONAL words
 ANON_PERSONAL_UNREAD = "Nothing was anonymised: the personal columns you chose could not be read. Upload the file again and choose them again."   # PROVISIONAL words
-ANON_REAL_IDS_ELSEWHERE = ("Only the id column you name is replaced: a real id that also stands in another column (unless you take it out as personal), "
-                           "in a text or in a column name stays, so look at the file before you share it.")   # PROVISIONAL words
 ANON_NOTE_AFTER = ("Done. Share only the folder `to_share`. " + ANON_REAL_IDS_ELSEWHERE
                    + " Do not send the mapping file. Keep it safely: it is in the folder `keep_private`.")
 

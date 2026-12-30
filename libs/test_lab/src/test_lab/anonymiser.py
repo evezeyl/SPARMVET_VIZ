@@ -657,11 +657,15 @@ class Anonymiser:
 SHARE_FOLDER = "to_share"
 PRIVATE_FOLDER = "keep_private"
 DO_NOT_SEND = "Do not send the mapping file. Keep it safely."
+# said by the screen (`app.testlab.words`) and by the readme of the zip (PROVISIONAL words)
+REAL_IDS_ELSEWHERE = ("Only the id column you name is replaced: a real id that also stands in another column (unless you take it out as personal), "
+                      "in a text or in a column name stays, so look at the file before you share it.")
 README_TEXT = (
     "# What is in this folder\n\n"
     f"- `{SHARE_FOLDER}/`: the anonymised files. These are the files you can share.\n"
     f"- `{PRIVATE_FOLDER}/`: the mapping file (it links every code back to the real id) and the record of the run (what was done, with which settings). "
     "These are for you only.\n\n"
+    f"{REAL_IDS_ELSEWHERE}\n\n"
     f"{DO_NOT_SEND} Whoever has the mapping file can put the real ids back.\n\n"
     "The codes replace the ids, and the columns chosen as personal are taken out. The other columns are not changed: dates, places or rare values can still identify an entity.\n"
 )
