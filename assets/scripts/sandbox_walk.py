@@ -497,6 +497,28 @@ def check_cgmlst(w: Walk) -> None:
     w.info("cgMLST: the message a colleague reads", " / ".join(sentences)[:600])
 
 
+def home_folder() -> Optional[Path]:
+    """The home folder of the person who runs the walk, or None when there is none to look for ("/" is in every path)."""
+    try:
+        home = Path.home()
+    except (RuntimeError, KeyError):
+        return None
+    return home if home.is_absolute() and home != Path(home.anchor) else None
+
+
+def machine_folder_faults(archive: zipfile.ZipFile, home: Optional[Path]) -> List[str]:
+    """The report texts of the bundle that name a folder of this computer: its files and which of the folders."""
+    marks = {"the checkout of the app": ["SPARMVET_VIZ/.claude"]}
+    if home is not None:
+        marks["the home folder of the user running the walk"] = sorted({str(home), home.as_posix()})
+    faults = []
+    for n in archive.namelist():
+        if n.endswith((".qmd", ".txt", ".yaml")):
+            body = archive.read(n).decode("utf-8", errors="replace")
+            faults += [f"{n} names {what}" for what, texts in marks.items() if any(t in body for t in texts)]
+    return faults
+
+
 def check_export(w: Walk, audit: bool = False, report_format: str = "html") -> Optional[zipfile.ZipFile]:
     """Download the bundle of the demo recipe and look inside. `audit`: an audit step exists in the session, so the bundle must hold it with its reason."""
     page = w.page
@@ -541,13 +563,13 @@ def check_export(w: Walk, audit: bool = False, report_format: str = "html") -> O
         assert not lacking, f"missing in the bundle: {lacking}; files: {names[:15]}"
         empty = [n for n in names if not n.endswith("/") and archive.getinfo(n).file_size == 0]
         assert not empty, f"empty files in the bundle: {empty[:5]}"
-    with w.check(f"EXPORT ({tag}): the report text names no folder of the machine the zip was built on"):
+    home = home_folder()
+    if home is None:
+        w.info(f"EXPORT ({tag}): home folder", "NOT CHECKED: the user running the walk has no home folder to look for")
+    with w.check(f"EXPORT ({tag}): the report text names no folder of this computer"):
         assert archive is not None
-        for n in archive.namelist():
-            if n.endswith((".qmd", ".txt", ".yaml")):
-                body = archive.read(n).decode("utf-8", errors="replace")
-                for bad in ("/home/evezeyl", "SPARMVET_VIZ/.claude"):
-                    assert bad not in body, f"{n} contains '{bad}'"
+        faults = machine_folder_faults(archive, home)
+        assert not faults, "; ".join(faults[:5])
     if archive is not None:
         with w.check(f"EXPORT ({tag}): the session part is there (the register, the copy of the recipe, the data copies) and no old reproducibility folder"):
             names = archive.namelist()

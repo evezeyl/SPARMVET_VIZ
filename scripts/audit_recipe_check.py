@@ -111,6 +111,10 @@ def main(argv=None):
     parser.add_argument("--recipe", help="check this one recipe file only (path relative to the project root or absolute)")
     args = parser.parse_args(argv)
     single = args.recipe and (Path(args.recipe) if Path(args.recipe).is_absolute() else walk.ROOT / args.recipe)
+    if not single and not (walk.RECIPE_FILES and walk.GALLERY_RECIPES):
+        print(f"COULD NOT CHECK: {len(walk.RECIPE_FILES)} recipe files and {len(walk.GALLERY_RECIPES)} Gallery "
+              f"examples found under {walk.ROOT}", file=sys.stderr)
+        return 2
     sections, failures = run(single)
     report = render(sections, failures)
     if args.output:

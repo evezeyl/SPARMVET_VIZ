@@ -5,11 +5,11 @@ Scans open tasks in .claude/tasks/tasks.md for file path references.
 For each referenced path found in a task (e.g. `app/handlers/foo.py`),
 verifies that the file actually exists on disk.
 
-A drift violation occurs when:
-- A task references a file that no longer exists (moved, renamed, deleted)
-- A task references a function/class name that cannot be found in any .py file
+A drift violation occurs when a task references a file that no longer exists (moved, renamed, deleted).
+No open task, or no file named in any of them, means the file was not read as expected: exit 2.
 
-Backtick-quoted paths are extracted from task lines. This is a lightweight
+Paths are read from each backtick pair of a task line, also inside a command, without a trailing
+line number or test name; a pattern with `*` must match at least one file. This is a lightweight
 heuristic check — it will not catch all drift, but reliably surfaces
 removed/renamed files.
 
@@ -33,9 +33,9 @@ except ImportError:
 TASKS_FILE = ".claude/tasks/tasks.md"
 EXCLUSIONS_FILE = ".claude/workflows/audit_exclusions.yaml"
 
-# Matches backtick-quoted strings that look like file paths.
-# Stops at `:` to avoid capturing line-number suffixes like `pipeline.py:21`.
-PATH_RE = re.compile(r"`([^`]+\.[a-zA-Z]{1,5})[:`]?[^`]*`")
+# One pair of backticks. The pairs are taken in order, so that the text between two spans is never read as one.
+SPAN_RE = re.compile(r"`([^`]*)`")
+PREFIXES = ("libs/", "app/", "config/", "scripts/", "assets/", "docs/", ".claude/", "testing/", "release/")
 # Only look at open tasks (not archived or done lines)
 OPEN_TASK_RE = re.compile(r"^\s*-\s+\[[ ]\]")
 
@@ -70,15 +70,15 @@ def extract_task_paths(tasks_path: Path) -> list[tuple[int, str, str]]:
     for lineno, line in enumerate(lines, 1):
         if not OPEN_TASK_RE.match(line):
             continue
-        for m in PATH_RE.finditer(line):
-            raw = m.group(1)
-            if any(ign in raw for ign in IGNORE_PATTERNS):
-                continue
-            ext = Path(raw).suffix.lower()
-            if ext in IGNORE_EXTENSIONS:
-                continue
-            # Only check paths that look like relative project paths
-            if raw.startswith(("libs/", "app/", "config/", "scripts/", "assets/", "docs/", ".claude/")):
+        for span in SPAN_RE.findall(line):
+            for word in span.split():
+                # drop what follows the file name: `file.py:21`, `file.py::test`, `page.md#part`, punctuation
+                raw = re.split(r"::|:|#", word.strip("(),;\"'"))[0].rstrip(".")
+                if not raw.startswith(PREFIXES) or any(ign in raw for ign in IGNORE_PATTERNS):
+                    continue
+                ext = Path(raw).suffix.lower()
+                if not re.fullmatch(r"\.[a-z]{1,5}", ext) or ext in IGNORE_EXTENSIONS:
+                    continue
                 results.append((lineno, raw, line.strip()))
     return results
 
@@ -96,8 +96,8 @@ def check_paths(
         seen.add(raw_path)
         if raw_path in excluded:
             continue
-        full = project_root / raw_path
-        if not full.exists():
+        found = any(project_root.glob(raw_path)) if "*" in raw_path else (project_root / raw_path).exists()
+        if not found:
             violations.append({
                 "line": lineno,
                 "path": raw_path,
@@ -180,6 +180,9 @@ def main() -> int:
 
     excluded = load_exclusions(project_root)
     task_paths = extract_task_paths(tasks_path)
+    if not task_paths:
+        print(f"COULD NOT CHECK: no open task of {tasks_path} names a file", file=sys.stderr)
+        return 2
     violations = check_paths(task_paths, project_root, excluded)
     report = render_report(violations, task_paths, tasks_path, project_root)
 

@@ -26,6 +26,8 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from utils.audit_read import NotChecked
+
 # Retired words. Each regex is matched case-insensitively against path and content.
 # The bare word "recipe" is NOT retired: it is the accepted short form of "data analysis
 # recipe" (D-1331). "project" and "profile" are counted and reviewed by meaning (ALLOWED_PHRASES).
@@ -173,11 +175,12 @@ def _masked(word: str, text: str) -> str:
     return text
 
 
-def scan(files: list[str], words: dict[str, re.Pattern], show_excluded: bool):
+def scan(files: list[str], words: dict[str, re.Pattern], show_excluded: bool, not_checked: NotChecked | None = None):
     """Return counters keyed by (word, where, area) plus line hits for --list."""
     counts: Counter = Counter()
     hits: list[tuple[str, str, str, int, str]] = []
     skipped_binary = 0
+    not_checked = NotChecked() if not_checked is None else not_checked
     for path in files:
         if is_excluded(path) and not show_excluded:
             continue
@@ -193,9 +196,15 @@ def scan(files: list[str], words: dict[str, re.Pattern], show_excluded: bool):
             if p.stat().st_size > MAX_FILE_BYTES:
                 skipped_binary += 1
                 continue
-            text = p.read_text(encoding="utf-8")
-        except (UnicodeDecodeError, OSError):
-            skipped_binary += 1
+            data = p.read_bytes()
+            if b"\0" in data:          # a binary file holds no words
+                skipped_binary += 1
+                continue
+            text = data.decode("utf-8")
+        except FileNotFoundError:       # listed by git, removed from the tree: nothing to look at
+            continue
+        except (UnicodeDecodeError, OSError) as exc:
+            not_checked.add(path, exc)
             continue
         low = text.lower()
         active = {w: rx for w, rx in words.items() if KEYWORDS[w] in low}
@@ -238,8 +247,22 @@ def main() -> int:
     args = ap.parse_args()
 
     chosen = {w: re.compile(WORDS[w], re.IGNORECASE) for w in (args.word or WORDS)}
-    files = git_files(args.include_untracked, args.include_ignored)
-    counts, hits, skipped = scan(files, chosen, args.show_excluded)
+    # `git ls-files` lists only what lies under the current folder: from anywhere but the root it would pass unseen files.
+    try:
+        top = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True,
+                             encoding="utf-8", check=True).stdout.strip()
+        if Path(top).resolve() != Path.cwd().resolve():
+            print(f"COULD NOT CHECK: run it from the root of the repository ({top})", file=sys.stderr)
+            return 2
+        files = git_files(args.include_untracked, args.include_ignored)
+    except (OSError, subprocess.CalledProcessError) as exc:
+        print(f"COULD NOT CHECK: git did not list the files: {exc}", file=sys.stderr)
+        return 2
+    if not [f for f in files if args.show_excluded or not is_excluded(f)]:
+        print("COULD NOT CHECK: no file to scan", file=sys.stderr)
+        return 2
+    not_checked = NotChecked()
+    counts, hits, skipped = scan(files, chosen, args.show_excluded, not_checked)
 
     by_word: dict[str, Counter] = defaultdict(Counter)
     for (word, where, area), n in counts.items():
@@ -266,8 +289,10 @@ def main() -> int:
         Path(args.json).write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
     if args.check and counts:
         print("\nCHECK FAILED: retired words remain outside the exclusions.", file=sys.stderr)
-        return 1
-    return 0
+    not_checked.tell()
+    if not_checked:
+        return 2
+    return 1 if args.check and counts else 0
 
 
 if __name__ == "__main__":

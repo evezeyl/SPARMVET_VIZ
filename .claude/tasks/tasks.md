@@ -803,7 +803,7 @@ Spec: `.claude/design/recipe_format_spec.md`. The recipe session owns these; the
   - 2026-12-28 (684): waits for a contact who knows IRIDA.
 
 - [ ] **AUDITS-REACTIVATE-1** `[sonnet/medium]`: the automatic audits are paused since 2026-11-13 (Eve; `.claude/workflows/audits.md`). After the refactor: re-check each audit of `scripts/run_audits.sh` against the new code (several test the old HOME, the recipe shapes and the flag matrix), repair or retire each, run `./scripts/systemd/install.sh`, and triage the first reports.
-- [ ] **AUDIT-LIMITS-1** `[sonnet/low]`: `scripts/audit_hardcoded_config.py` does not scan `assets/scripts`. Left also, not verified: `audit_task_drift.py` does not check `testing/` or `release/` paths; `run_audits.sh` ends with exit 0 when an audit script crashes.
+- [x] **AUDIT-LIMITS-1** `[sonnet/low]`: `scripts/audit_hardcoded_config.py` does not scan `assets/scripts`. Left also, not verified: `audit_task_drift.py` does not check `testing/` or `release/` paths; `run_audits.sh` ends with exit 0 when an audit script crashes. DONE (task/audit-scripts): the three points are fixed; the release test scripts may name their container paths only.
 
 ---
 
@@ -1052,8 +1052,8 @@ Demo goal (D-0228, her words: "Id like to have something good as soon as possibl
   - **Waits for (wave 2):** her yes on the field name lookup_key and the five additions.
   - 2026-12-28 (684): waits for her answer to question 167.7.
 > Status: COMPLETED. 1 done items moved to: `.claude/tasks/tasks_archive_tasks_2026_11_17.md` (AUDIT-LOGS-2026-11-17)
-- [ ] **AUDIT-SCRIPTS-REPAIR-1** `[sonnet/low]` (survey of 2026-12-19): `scripts/audit_package_deps.py` calls `pip`, which the environment does not have (use `uv pip`); `scripts/audit_task_drift.py` reports 10 paths, partly because of how it reads the text. A check that passes without checking must fail.
-- [ ] **AUDIT-FINDINGS-CSS-1** `[sonnet/low]`: `scripts/audit_css_style.py` reports 8 blockers in `config/ui/theme.css`: the green `#1e7e34` is in the rule file (D-1422, provisional), so the script's palette is behind; the font sizes of 10 and 12 px are SVG text, which the rule file allows for the map: teach the script both, then look at what is left.
+- [x] **AUDIT-SCRIPTS-REPAIR-1** `[sonnet/low]` (survey of 2026-12-19): `scripts/audit_package_deps.py` calls `pip`, which the environment does not have (use `uv pip`); `scripts/audit_task_drift.py` reports 10 paths, partly because of how it reads the text. A check that passes without checking must fail. DONE (task/audit-scripts): `uv pip`; paths read pair by pair; an audit that cannot look ends with exit 2.
+- [x] **AUDIT-FINDINGS-CSS-1** `[sonnet/low]`: `scripts/audit_css_style.py` reports 8 blockers in `config/ui/theme.css`: the green `#1e7e34` is in the rule file (D-1422, provisional), so the script's palette is behind; the font sizes of 10 and 12 px are SVG text of the map: teach the script what is allowed, then look at what is left. DONE (task/audit-scripts): the script knows the green and the 10 px SVG text (screen_looks.md sections 9g, 14); no rule allows 12 px SVG text, so the audit shows it as a finding (question 193 to Eve); the 12 px of the list mark is now 0.75rem.
 - [ ] **AUDIT-FINDINGS-DOCS-1** `[haiku/low]`: the release guide and the five library READMEs are corrected (task/stale-docs). Left: `scripts/audit_docs_sync.py` reports 3 rule files with `documents:` links to scratch or untracked folders (`rules_agent_channel`, `rules_runtime_environment`, `rules_verification_testing`), seen in a worktree; rule files need Eve's yes.
 
 ### Do when nothing more important is waiting

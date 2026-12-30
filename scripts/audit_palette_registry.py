@@ -195,6 +195,10 @@ def main() -> None:
     args = parser.parse_args()
 
     palette_path = Path(args.project_root) / args.palettes
+    # An absent palette file is normal; an absent config folder means this is not the project.
+    if not (Path(args.project_root) / "config").is_dir():
+        print(f"COULD NOT CHECK: no config/ folder in {Path(args.project_root).resolve()}", file=sys.stderr)
+        sys.exit(2)
     try:
         violations, warnings, infos = audit_palette_file(palette_path)
         report, exit_code = build_report(violations, warnings, infos, palette_path)
