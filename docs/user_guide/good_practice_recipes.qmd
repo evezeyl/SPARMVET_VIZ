@@ -292,7 +292,7 @@ This guide describes the recipe as its author wrote it. It does not describe the
 | What each figure shows and does not show | what is not in the figure; what is easy to misread; a colour tied to a category name, only when the recipe needs one, with its purpose | details | if needed |
 | What was tried | the data you tested with and the steps you ran | details only | if needed |
 
-- **Version.** When you correct the guide, raise `info.version` and change the first line. HOME tells the reader when the two differ; it does not compare the steps.
+- **Version.** HOME tells the reader when the version of the recipe and the version on the first line of the guide differ. It does not compare the steps. What to do after a change: see below.
 - **The 600 words** count the quick guide without its first line. BLUEPRINT advises you when there are more, and when "Do" or "Do not do" is missing. Nothing is refused.
 - **Leave out** of the quick guide: a copy of the list of steps, names of columns the reader never types or chooses, history, names of program files. A number may explain a mistake if you say that it comes from the example data.
 - **Say where a filter belongs.** Name the places as the map "Path of the data" names them.
@@ -307,7 +307,7 @@ After a change:
 
 1. Run the test below again, and compare n and the numbers of each figure with your own count.
 2. Correct the guide.
-3. Raise `info.version` in the recipe, and write the same version on the first line of the guide.
+3. Raise `info.version` in the recipe, written between quotes (for example `version: '1.10'`), and write the same version on the first line of the guide.
 
 ### Test your recipe before you write "Do" and "Do not do"
 

@@ -27,7 +27,7 @@ T2 or a T3 of the recipe) it is written, and (mandatory) *why* you made the chan
 
 The audit is for small changes that make your plots ready for publication, for example removing a bad sample. It is not for exploring your data: use **Exploration** for that, where a filter changes only the table you view, never a plot, and is not saved.
 
-Add and check **one step at a time**. After each step, look at the tables and figures it reaches before you add the next one. Then you know which step made which change. This is advice: the app blocks nothing.
+Add and check **one step at a time**. After each step, look at the tables and figures it reaches before you add the next one. Then you know which step made which change. This is advice only: the app does not make you work this way.
 
 ## Original recipe and audit recipe (confirmed by Eve, 2026-11-15)
 
