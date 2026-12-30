@@ -1,6 +1,6 @@
 """Browser: the range line and the empty-text sentence of the filter dialog say only what the data says (D-0915, D-0865).
 
-Columns: `w` decimal with fractions only (one missing), `m` decimal that MIXES whole numbers and fractions (1, 2.5, 4, 10.5), `k` constant whole, `z` all missing decimal, `t` text with whitespace-only cells (strip makes them empty text, not missing); `u` the same with its own missing word 'NA'.
+Columns: `w` decimal with fractions only (one missing), `m` decimal that MIXES whole numbers and fractions (1, 2.5, 4, 10.5), `k` constant whole, `z` all missing decimal, `t` text with whitespace-only cells (strip makes them empty text, which is not missing because the field's own `null_values` names nothing); `u` the same with its own missing word 'NA'.
 Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_shiny_filter_range_and_empty.py -q
 """
 import socket
@@ -37,7 +37,8 @@ def range_app():
     (WORK / "t.tsv").write_text("sample_id\tw\tk\tz\tt\tu\tm\n" + "".join("\t".join(r) + "\n" for r in rows), encoding="utf-8")
     schema = minimal_schema({"sample_id": "String", "w": "Float64", "k": "Int64", "z": "Float64", "t": "String", "u": "String", "m": "Float64"}, entity_key="sample_id", strip=True, label='t')
     schema["description"] = "One row per sample."
-    # `u` declares its own missing word; the table's words stay empty (the ingestion reads the field's own list first)
+    # `t` and `u` declare their own missing words, and neither names the empty text: the table's words (the shared recipe names "") are not read for them
+    schema["input_fields"]["t"]["null_values"] = []
     schema["input_fields"]["u"]["null_values"] = ["NA"]
     plot = minimal_plot("t", {"x": "sample_id"}, [{"name": "plotnine_geom_bar", "params": {}}], label="Samples")
     plot["description"] = "Samples."
