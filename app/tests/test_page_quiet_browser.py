@@ -4,7 +4,9 @@ What it protects: a red test means a fault, and a green test looked at the right
 """
 from __future__ import annotations
 
+import importlib.util
 import time
+from pathlib import Path
 
 import pytest
 from playwright.sync_api import Page, TimeoutError
@@ -114,7 +116,7 @@ def test_a_time_limit_that_is_too_short_for_the_app_is_raised(page: Page):
 def test_a_page_that_stays_busy_says_what_kept_it(page: Page, monkeypatch):
     monkeypatch.setattr(page_quiet, "MIN_TIMEOUT_MS", 0)
     page.set_content('<div id="out" class="recalculating">x</div>')
-    with pytest.raises(TimeoutError, match="'worked_out_again': \['out'\]"):
+    with pytest.raises(TimeoutError, match=r"'worked_out_again': \['out'\]"):
         wait_quiet(page, 500)
 
 
@@ -123,3 +125,18 @@ def test_a_lost_connection_is_said_at_once(page: Page):
     page.evaluate("() => document.documentElement.classList.add('shiny-busy')")
     with pytest.raises(AssertionError, match="lost its connection"):
         wait_quiet(page, 5_000)
+
+
+def test_the_release_scripts_wait_with_this_wait(page: Page):
+    """A smoke test of a release must not read the page before the app has answered: the scripts load this wait, and none of them asks only for "not busy"."""
+    scripts = Path(__file__).resolve().parents[2] / "assets" / "scripts"
+    spec = importlib.util.spec_from_file_location("smoke_portable_for_the_wait", scripts / "smoke_portable_release.py")
+    smoke = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(smoke)
+    page.set_content("<div>x</div>")
+    page.evaluate("""() => {      // the busy mark comes late, as after a click on the app's page
+      setTimeout(() => document.documentElement.classList.add('shiny-busy'), 40);
+      setTimeout(() => { document.documentElement.classList.remove('shiny-busy'); window.answered = true; }, 600); }""")
+    smoke.wait_quiet(page, 10_000)
+    assert page.evaluate("window.answered === true"), "the wait returned before the answer"
+    assert [p.name for p in sorted(scripts.glob("*.py")) if "shiny-busy" in p.read_text(encoding="utf-8")] == []
