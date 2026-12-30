@@ -241,8 +241,8 @@ Two settings in the deployment control what the user sees:
 | App features | Who uses it | Key features |
 |---|---|---|
 | `pipeline-static` | End-user, fixed pipeline | View plots, export bundle. No wrangling. |
-| `pipeline-exploration-simple` | Scientist exploring results | Add filters, view tiers. No T3 sandbox. |
-| `pipeline-exploration-advanced` | Power user | Full T3 sandbox, comparison mode, audit trail. |
+| `pipeline-exploration-simple` | Scientist exploring results | Add filters, view tiers. No Audit mode. |
+| `pipeline-exploration-advanced` | Power user | Audit mode, Compare, sessions. |
 | `standalone` | Researcher managing their own data | Can select data analysis recipes, import data. |
 | `developer` | Admin / developer | All features, gallery browser, Test Lab. |
 

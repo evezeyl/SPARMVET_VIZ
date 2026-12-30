@@ -68,7 +68,7 @@
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 | `export_enabled` | Y | N | N | Y | Y | Y | Y | Y |
 
-> Single flag — scope (all plots / group / plot) determined by active context + toggle, not separate flags.
+> Single flag. There is no scope choice: an export always holds all plots of the recipe (D-0292).
 > Hashes and full audit trail always included in exports (ADR-069 — no opt-out).
 
 ---

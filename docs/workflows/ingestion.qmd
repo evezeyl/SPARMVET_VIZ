@@ -16,7 +16,7 @@ The Ingestion Layer (The Border Control)
 Because the app accepts user-uploaded files, the Ingestion Layer acts as a security checkpoint:
 
 1. **File Type Verification:** Verifies extensions before passing to the engine.
-2. **Path Authority:** All ingestion occurs via paths resolved from the **Connector (local.yaml)**, ensuring no unauthorized directory access.
+2. **Path Authority:** All ingestion occurs via paths resolved by the **Connector** from the deployment file, ensuring no unauthorized directory access.
 3. **Segregation:** The UI-driven ingestion pipeline automatically segregates uploads:
     - `.yaml` files are routed to `data_analysis_recipes/`.
     - `.tsv` files are kept in the session's own folder (point 5 below); `.csv` and `.xlsx` files are refused with the line "convert it to a tab-separated file first" (point 4).
@@ -44,7 +44,7 @@ When you choose a recipe in HOME, a similar check of that recipe's data runs: a 
 
 | Function | Role | Input | Output | Location |
 | :--- | :--- | :--- | :--- | :--- |
-| `ExcelHandler (excel_handler.py)` | Authoritative Normalization | `.xlsx` | `.tsv` (Location 1) | `libs/ingestion/` |
+| `ExcelHandler (excel_handler.py)` | Authoritative Normalization | `.xlsx` | `.tsv` | `libs/ingestion/` |
 | `DataIngestor (ingestor.py)` | Gatekeeper / Validator | `.tsv` | `pl.LazyFrame` | `libs/ingestion/` |
 
 

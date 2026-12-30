@@ -103,23 +103,23 @@ input types — see §3 for what is currently wired and what remains `#007bc2`.
 ```
 LEFT SIDEBAR (#nav_sidebar)
 │  Nav Pills Strip
+│  ├── Info, Deployment info (accordions)
 │  ├── Data analysis templates       (accordion, open at startup)
 │  ├── Data Import           (accordion, collapsed at startup)
 │  ├── Filters               (accordion, collapsed at startup)
 │  ├── Export (accordion, collapsed at startup)
-│  └── Session   (accordion, collapsed at startup)
+│  ├── Session   (accordion, collapsed at startup)
+│  └── Alerts
 │
 CENTRAL THEATER (.theater-container-main)
-│  Theater Header Strip      (.theater-header-strip, rows — slice B)
-│  │  "Mode:"                (ui.tags.span, only with the audit on)
-│  │  Exploration / Audit toggle          (radio buttons, input id "home_mode")
-│  │  "Table to view:"       (ui.tags.span)
-│  │  Source / T1 / T2 / T3 toggle        (radio buttons, input id "data_view")
-│  │  "Source table:"        (only with Source; select, input id "source_table")
-│  │  "Compare:"             (only in Audit mode; switch, input id "audit_compare")
+│  Mode row                  recipe title, and "Exploration | Audit" (input id "home_mode", only with the audit on)
+│  Compare                   switch, only in Audit mode (input id "audit_compare")
 │  Groups Pill Nav           (#home_groups_nav, navset_pill)
 │  └── Active Group Tab
 │       └── Plot Subtab Card (#subtabs_{group_id}, navset_card_tab)
+│  Theater header strip      (.theater-header-strip), below the plots, Exploration only
+│  │  "Table to view:"       Source / T1 / T2 / T3 (input id "data_view")
+│  │  "Source table:"        only with Source (select, input id "source_table")
 │  Data Preview              (#acc_home_data, bslib accordion)
 │
 RIGHT SIDEBAR (#audit_sidebar)

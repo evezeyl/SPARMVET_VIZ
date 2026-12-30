@@ -10,8 +10,8 @@ files you explicitly save.
 
 This is a deliberate contrast with **Blueprint Architect** (see `Terminology.qmd`), which *is* the space where wrangling, joins, and plot authoring happen as a
 persistent, saved recipe. Test Lab never authors `tier1`/`tier2` wrangling logic or plot specs; it only
-prepares the raw files a scientist hands to that pipeline. The "Audit Stack" (the T3 right-sidebar panel
-in HOME that records row filters, exclusions, and column drops with a mandatory reason) is a real feature
+prepares the raw files a scientist hands to that pipeline. The "Pipeline Audit" (the right panel
+of HOME in Audit mode, which records row filters and column drops, each with a mandatory reason) is a real feature
 of a different space entirely — it has no connection to Test Lab.
 
 ## 🛠️ Purpose: Removing Data-Prep Friction Before the Pipeline Runs
@@ -33,8 +33,8 @@ blockers, each with its own tool, each independent of the others:
    be traced (but not reversed by a reader who only has the anonymised file).
 5. **Prepare and check files / Extractor** — reads text files and the tabs you tick of an Excel workbook (each tab its own table, written as `<book>_<tab>.tsv`), checks the ids across all of them and writes corrected copies — the practical first step for data that arrives in spreadsheet form.
 
-Each tool is reached independently from the Test Lab panel (gated by `test_lab_enabled`, developer/qa
-app features only) and leaves no trace once you move on — only a file you chose to download or a named
+Each tool is reached independently from the Test Lab panel (gated by `test_lab_enabled`, on in the
+`developer` and `qa` app features files; a deployment can switch it on) and leaves no trace once you move on — only a file you chose to download or a named
 record you chose to save persists. There is no "ghost-loading" of Gallery examples into Test Lab:
 Gallery has no interactive handoff into any other space, Test Lab included (ADR-093).
 
