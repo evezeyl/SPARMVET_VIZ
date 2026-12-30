@@ -4,7 +4,7 @@
 
 The hold of the morning is lifted: Eve asked to resume and to go on with work that needs no answer; she reviews the questions later. Work had stopped for an operating-system upgrade and a backup; the upgrade is done. A new coordinator reads `tmpAI/coordinator/progress_2026-12-30.md` first, then `tmpAI/coordinator/HANDOFF_2026-12-30.md` (main checkout, not in git), then this block, then the last blocks of `tmpAI/agent_channel.md`.
 
-- **`dev`** = merge 24 (bb6fe03a3), pushed 2026-12-30 22:35. Tests on merge 24: without a browser 34404 passed, 0 failed; 21 browser runs over 20 files passed.
+- **`dev`** = merge 24 (bb6fe03a3), pushed 2026-12-30 22:17. Tests on merge 24: without a browser 34404 passed, 0 failed; 21 browser runs over 20 files passed.
 - **The "Continue" fault** (after choosing another template, a very quick click on "Continue" does nothing): the correction is in dev. It is not proven that it was the cause of the failure of `test_view_after_recipe_change_browser`, which has passed since. `test_session_card_click_browser`: the test was weak, the app was right (D-1339); the test is corrected.
 - **Whole browser list on merge 24: running** (worktree `.claude/worktrees/nightly`, brief `tmpAI/briefs/browser_list_24.md`, lines `l24_` in `tmpAI/reports/browser_progress.log`). A failure stops new merges until it is corrected (608).
 - **Merge 25, being prepared** (branches from task/merge-24b; one line per branch):
