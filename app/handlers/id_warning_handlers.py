@@ -19,7 +19,6 @@ from __future__ import annotations
 
 from shiny import reactive, render, ui
 
-from app.modules.recipe_start import recipe_choice
 from app.shared.machine_text import bundle_text
 from app.modules.id_warning import content_fingerprint, ids_differ, log_place_text, mark_read, quiet_line, read_status, warning_lines
 
@@ -36,7 +35,7 @@ def _click(input_id: str) -> str:
     return f"Shiny.setInputValue('{input_id}', Date.now(), {{priority: 'event'}});"
 
 
-def define_server(input, output, session, *, bootloader, safe_input, id_run_state, recipe_open=None):
+def define_server(input, output, session, *, chosen_recipe, bootloader, safe_input, id_run_state, recipe_open=None):
     """Registers the warning, the line of the Export panel (with `export_enabled` only) and the three clicks. `id_run_state`: HOME's `reactive.Value`, None or a dict
     {signature, recipe_id, recipe_sha256, data_batch_hash, folder, run} written by the opening of a recipe. `recipe_open`: a callable, True while HOME has a usable recipe on data (the
     view's `active_cfg` is not the empty stand-in): without data (the session of the view was deleted and the question of the example data is asked again, or a file is missing) the
@@ -53,7 +52,7 @@ def define_server(input, output, session, *, bootloader, safe_input, id_run_stat
         state = id_run_state.get()
         if not state:
             return None
-        current = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
+        current = chosen_recipe()
         return state if state["recipe_id"] == current else None
 
     def _status(state):

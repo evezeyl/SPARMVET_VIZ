@@ -89,6 +89,16 @@ def test_a_table_that_cannot_be_built_shows_no_row(world, monkeypatch):
         assert "Data Assembly Failed" in str(home.outputs["dynamic_tabs"]())
 
 
+def test_the_reason_of_a_failed_build_is_shown_as_plain_text(world, monkeypatch):
+    """The reason may quote a header or a cell of a data file: nothing in it is formatted."""
+    home = Home(world, monkeypatch, flags=AUDIT)
+    home.bootloader.data_status.return_value.usable = True
+    monkeypatch.setattr(world.orch, "materialize_tier1", mock.Mock(side_effect=RuntimeError("header '[see](https://example.org)' **x**")))
+    with reactive.isolate():
+        shown = str(home.outputs["dynamic_tabs"]())
+    assert "[see](https://example.org)' **x**" in shown and "<a " not in shown
+
+
 def test_another_user_space_shows_no_row(world, monkeypatch):
     home = Home(world, monkeypatch, flags=AUDIT, inputs={"sidebar_nav": "Gallery"})
     with reactive.isolate():

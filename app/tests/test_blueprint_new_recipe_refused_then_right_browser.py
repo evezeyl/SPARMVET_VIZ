@@ -56,6 +56,6 @@ def test_a_refused_file_then_the_right_files_are_taken_without_a_refresh(browser
         for n in ("amr.tsv", "metadata.tsv", "lookup.tsv"):
             expect(page.locator(".spv-bp-filecard", has_text=n)).to_have_count(1, timeout=15000)
         expect(page.locator("#bp-message_text")).to_contain_text("Files taken: amr.tsv, metadata.tsv, lookup.tsv")
-        expect(page.locator("#bp-message_text")).not_to_contain_text("comma-separated")      # the refusal of the first upload is replaced, not left on the screen
+        expect(page.locator("#bp-message_text")).not_to_contain_text("is a .csv file")      # the refusal of the first upload is replaced, not left on the screen
     finally:
         page.close()

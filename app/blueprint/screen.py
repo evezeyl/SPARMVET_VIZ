@@ -14,7 +14,7 @@ Imports only libraries and `app/shared` and `app/blueprint` (test_import_boundar
 
 # @deps
 # provides: function:blueprint_ui, function:blueprint_server (the input alert_pick: a click on a BLUEPRINT line of the Alerts panel picks its place, D-1407)
-# consumes: app/blueprint/words.py, app/blueprint/screen_model.py, app/blueprint/settings.py (BlueprintSettings.helper, ScreenHooks: the Claude helper's tab is given by the composition root and only mounted here, BP-S20), app/blueprint/map_panel.py, app/blueprint/form_panels.py, app/blueprint/new_recipe_flow.py, app/blueprint/used_lists.py, app/blueprint/used_panel.py, app/blueprint/guide_tab.py, app/blueprint/scaffold.py, app/blueprint/drawn_for.py, app/blueprint/open_forms.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py
+# consumes: app/blueprint/words.py, app/blueprint/screen_model.py, app/blueprint/settings.py (BlueprintSettings.helper, ScreenHooks: the Claude helper's tab is given by the composition root and only mounted here, BP-S20), app/blueprint/map_panel.py, app/blueprint/form_panels.py, app/blueprint/new_recipe_flow.py, app/blueprint/used_lists.py, app/blueprint/used_panel.py, app/blueprint/guide_tab.py, app/blueprint/scaffold.py, app/blueprint/field_mark.py, app/blueprint/help_view.py, app/shared/recipe_text_view.py, app/blueprint/drawn_for.py, app/blueprint/open_forms.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py
 # consumed_by: app/tests/test_blueprint_new_recipe_steps_browser.py, app/tests/test_blueprint_new_recipe_refused_then_right_browser.py, app/tests/test_blueprint_add_table_browser.py, app/tests/blueprint_screen_app.py, app/tests/blueprint_map_app.py, app/tests/test_blueprint_screen_browser.py, app/tests/test_blueprint_map_browser.py, app/tests/blueprint_helper_app.py, app/tests/test_blueprint_helper_tab.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 8.1, 8.2, 14.2), config/ui/theme.css (sections 37, 41); the tree shows TreeNode.problems with "!" and TreeNode.infos with "i" (D-1405)
 # @end_deps
@@ -42,12 +42,14 @@ from app.blueprint.scaffold import KIND_ADDITIONAL, KIND_DATA, KIND_METADATA, Sc
 from app.shared import column_note_view
 from app.shared.plot_rows_line import show_rows_words
 from app.blueprint.screen_model import NOTE_KEYS, Done, Refused, ScreenModel, Selection, Shared, KINDS_EDITED_IN_A_FORM, STEP_MARK, step_count_lines
-from app.blueprint import guide_tab, into_view, used_lists, used_panel, words
+from app.blueprint import field_mark, guide_tab, into_view, used_lists, used_panel, words
+from app.blueprint.field_mark import tagged
+from app.blueprint.help_view import help_parts
 from app.blueprint.used_panel import click as _click
 from app.blueprint.form_panels import FormPanels, problem_box
 from app.blueprint.form_model import problem_texts
 from app.blueprint.form_text import LIST_HELP, Control, param_control
-from app.shared.recipe_text_view import TEXT_CLASS, recipe_text_ui
+from app.shared.recipe_text_view import MARKED_CLASS, TEXT_CLASS, recipe_text_ui
 from app.blueprint.settings import BlueprintSettings, ScreenHooks
 from app.blueprint.typed_values import RefusedCells, TextDrafts, TypedValues, resend_after_redraw
 from app.blueprint.drawn_for import TextBoxes, kind_of, script as drawn_script, stamp
@@ -58,11 +60,14 @@ from utils import join_keys
 from utils.entity_words import entity_words
 from utils.join_keys import JOIN_ACTIONS
 from utils.polars_types import FORMAT_EXAMPLES, exact_times_as_text
+from utils.recipe_edit import EditRefused
+from utils.recipe_flat_text import as_yaml_lines
 from utils.recipe_uses import RIGHT_TABLE_PARAMS
 
 JOIN_KINDS = ("inner", "left", "right", "full")
 JOIN_KEY_BOXES = ("right_ingredient", "on", "left_on", "right_on", "nulls_equal")      # the boxes of a join form that say which tables and keys (`join_ids`)
 HEAD_SHOWN = 100
+MARK_CONTEXT = 2                          # lines shown before and after the marked ones, above the box for typing
 MISSING = object()                       # a box that is not drawn: the value it stands for stays as it is
 
 
@@ -75,13 +80,14 @@ def step_fields(m: ScreenModel, sel: Selection, action: str, index: Optional[int
     """What the form of a step shows above its buttons: the problems of the step as a whole, then each parameter with its box (`box`), its help and its problems."""
     form, _, controls = m.step_controls(sel, action, index)
     out: List[Any] = [problem_box(line) for line in m.whole_step_problems(sel, action, index)]
+    at = len(m.steps(sel)) if index is None else index      # a new step is written at the end of the list
     for f in form.fields:
         control = controls.get(f.key)
         if control is None:
             continue
         note = f.key in NOTE_KEYS
         label = NOTE_LABELS[f.key] if note else f.label + (" (required)" if f.required else "")
-        out.append(box(f"sp_{f.key}", label, control, rows=2, group="comment" if note else "step"))      # the notes stay while the action is chosen again
+        out.append(tagged(box(f"sp_{f.key}", label, control, rows=2, group="comment" if note else "step"), sel.key, (*sel.steps_path, at, f.key)))      # the notes stay while the action is chosen again
         if f.help:
             out.append(ui.div(f.help, class_="spv-bp-nodenote"))
         if control.read == "list":
@@ -125,7 +131,7 @@ def _work_layout(helper=None):
         ui.div(map_ui(), ui.navset_tab(
             ui.nav_panel("Table", ui.output_ui("after_select"), ui.output_ui("table_body")),
             ui.nav_panel("Plot", ui.output_plot("plot_figure", height="380px"), ui.output_ui("plot_note"), ui.output_ui("plot_rows")),
-            ui.nav_panel("Recipe text", ui.output_ui("text_files"), ui.output_ui("text_body")),
+            ui.nav_panel("Recipe text", ui.output_ui("text_files"), ui.output_ui("text_waiting"), ui.output_ui("text_mark"), ui.output_ui("text_body")),
             ui.nav_panel(words.GUIDE_TAB, ui.output_ui("guide_body")),
             *([helper.tab_ui()] if helper is not None else []),      # the Claude helper: the last tab, only when the deployment offers it (BP-S20, D-1364)
             id="centre_tab"), ui.output_ui("home_view"), ui.output_ui(into_view.OUTPUT), class_="spv-bp-centre"),
@@ -185,6 +191,7 @@ def blueprint_ui(helper=None):
 
     return ui.div(
         resend_after_redraw("spv-bp-right"),                    # the boxes of the right panel (see typed_values.py)
+        field_mark.script(resolve_id("field_at")),              # the box that gets the focus: its lines are marked in the tab "Recipe text"
         drawn_script(*(resolve_id(name) for name in ("text_typed", "drawn_from", "typed_from", "file_from", "typed_boxes", "lost_boxes"))),     # what a box or a form was drawn for (drawn_for.py)
         ui.output_ui("top_bar"),
         ui.output_ui("message_line"),
@@ -414,6 +421,12 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
                 own[(prefix, before)] = after
         last_write.update(sent=held["sent"], boxes=held["boxes"])
 
+    def chosen_part_gone(m: ScreenModel, kind: str) -> bool:
+        """True when the form of a click is about the part chosen and the recipe no longer has that part ("add", "check" and "shared" are about something else)."""
+        with reactive.isolate():
+            key = selected.get()
+        return kind not in ("add", "check", "shared") and bool(key) and m.selection(key) is None
+
     def from_another_form(kind: str, sent: str = "drawn_from") -> bool:
         """True when nothing is to be written for this click (or file): the form it came from is not the one that stands for what would be written now, or its part was
         changed by somebody else since it was drawn. It is then said, and what was typed is kept (`say`)."""
@@ -422,7 +435,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         value = val(sent, "")
         if m is not None:
             m.session.reread()                  # another window of the app may have written the draft
-            if drawn_now(value, kind):
+            if drawn_now(value, kind) and not chosen_part_gone(m, kind):
                 start_writing(m, value)
                 return False
         if kind in ("shared", "branch", "place") and (value, boxes_sent()) == (last_write.get("sent"), last_write.get("boxes")):
@@ -1222,6 +1235,91 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
 
     map_server(input, output, session, model=model, rev=rev, selected=selected, pick=pick, text_wanted=text_wanted, place_act=open_place_op, text_opened=show_map_text)
 
+    # ------------------------------------------------------------------ the lines of the box a person works in (D-1154, field_mark.py)
+    worked_in: reactive.Value[Optional[tuple]] = reactive.Value(None)      # (model, chosen part, path, the list item the path goes through as it was)
+
+    def written_elsewhere(m: ScreenModel) -> bool:
+        """True when the draft was changed since the page was drawn (another window): the boxes of the page may then stand for other lines, so no mark is shown."""
+        held = drawn_as.get("history")
+        return held is not None and held[0] is m and held[1] != m.history()
+
+    def found_lines(m: ScreenModel, path: tuple):
+        m.session.reread()                          # another window of the app may have written the draft
+        return field_mark.find(m.session.recipe_file, m.session.recipe_folder, path)
+
+    @reactive.effect
+    @reactive.event(input.field_at)
+    def _field_at():
+        m, got = current(), field_mark.read(input.field_at())
+        if m is None or got is None or got[0] != selected.get():
+            return
+        held = (m, got[0], got[1], field_mark.list_item_mark(m.raw(), got[1]), m.history())
+        if held != worked_in.get():
+            worked_in.set(held)
+        if written_elsewhere(m):
+            return
+        try:
+            name = found_lines(m, got[1]).name
+        except EditRefused:
+            return                                  # the line above the text says why
+        text_wanted.set(name)                       # the tab shows the file that holds the value, when it is drawn and when it is there already
+        ui.update_select("text_file", selected=name)
+
+    @reactive.calc
+    def mark_now():
+        """(the found lines, None) or (None, why they cannot be found) or (None, None): no box, another part chosen, another step or layer stands where it was, or
+        the draft was changed elsewhere since the page was drawn."""
+        rev.get()
+        val("text_file")          # another file shown is drawn from the files as they are now: the lines are looked up again
+        m, held = model.get(), worked_in.get()
+        if m is None or held is None or held[0] is not m or held[1] != selected.get():
+            return None, None
+        if written_elsewhere(m) or field_mark.list_item_mark(m.raw(), held[2]) != held[3]:
+            return None, None
+        try:
+            return found_lines(m, held[2]), None
+        except EditRefused as refusal:
+            return None, refusal.reason
+
+    @render.ui
+    def text_waiting():
+        """The files other than the one shown whose box holds text that is not applied."""
+        text_tick.get()
+        rev.get()
+        m, shown = model.get(), val("text_file")
+        if m is None:
+            return ui.div()
+        names = [n for n, _ in m.files() if n != shown and text_drafts.holds(_text_key(m, n))]
+        return ui.div(words.TEXT_WAITING.format(names=", ".join(names)), class_="spv-bp-nodenote", role="status", id=ns("text_waits")) if names else ui.div()
+
+    @render.ui
+    def text_mark():
+        text_tick.get()
+        found, why = mark_now()
+        m, name = model.get(), val("text_file")
+        if why:
+            return ui.div(words.MARK_NOT_POSSIBLE.format(why=why), class_="spv-bp-nodenote", role="status")
+        if found is None or m is None:
+            return ui.div()
+        out: List[Any] = [ui.div(field_mark.sentence(found), class_="spv-bp-note", id=ns("mark_words"), role="status")]
+        if name != found.name:
+            out.append(ui.div(words.MARK_OTHER_FILE.format(name=found.name), class_="spv-bp-nodenote"))
+        if settings.edit_text_enabled and not found.name.endswith(".data.yaml"):
+            # a text box cannot mark its own lines: they are shown above it, and the box (with what is typed in it) is not touched
+            if text_drafts.holds(_text_key(m, found.name)):
+                out.append(ui.div(words.MARK_TYPED, class_="spv-bp-nodenote"))
+            lines = as_yaml_lines(dict(m.files()).get(found.name, "")).split("\n")
+            start = max(found.first - 1 - MARK_CONTEXT, 0)
+            excerpt = "\n".join(lines[start:found.last + MARK_CONTEXT])
+            out.append(recipe_text_ui(excerpt, id=ns("mark_excerpt"), class_="spv-bp-pre spv-bp-excerpt", marked=(found.first - start, found.last - start)))
+            out.append(into_mark(ns("mark_excerpt")))
+        return ui.div(*out)
+
+    def into_mark(box_id: str):
+        """Scrolls the box of a text, and only that box (the page stays where the person works), to its marked lines."""
+        return ui.tags.script(f"setTimeout(function () {{ var box = document.getElementById({json.dumps(box_id)}), mark = box && box.querySelector('.{MARKED_CLASS}');"
+                              " if (mark) box.scrollTop += mark.getBoundingClientRect().top - box.getBoundingClientRect().top - 40; }, 50);")
+
     # ------------------------------------------------------------------ undo, redo, see why
     @reactive.effect
     @reactive.event(input.undo)
@@ -1466,7 +1564,9 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             return ui.div(ui.output_ui("text_stale"), ui.div(area, class_="form-group shiny-input-container", style="width:100%"), apply,
                           class_="spv-bp-textbox", **{"data-file": name})
         text_boxes.none_shown()
-        return ui.div(recipe_text_ui(text, id=ns("recipe_text"), class_="spv-bp-pre"),
+        found = mark_now()[0]      # read here only: the box for typing is never drawn again for a mark
+        marked = (found.first, found.last) if found is not None and found.name == name else None
+        return ui.div(recipe_text_ui(text, id=ns("recipe_text"), class_="spv-bp-pre", marked=marked), into_mark(ns("recipe_text")) if marked else None,
                       ui.div("The recipe text is read-only here." if not settings.edit_text_enabled else "This file is changed by uploading a data file.", class_="spv-bp-nodenote"))
 
     text_drafts = TextDrafts()                  # typed and not applied, per file of a draft
@@ -1503,7 +1603,8 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             return
         if got["text"].replace("\r\n", "\n") == dict(m.files()).get(name, "").replace("\r\n", "\n"):
             text_drafts.forget(key)          # what was typed is what the file holds
-            return
+        if text_drafts.holds(key) != before:
+            _text_note_changed()             # the line that names the files with waiting text
         if not text_drafts.holds(key):
             return
         say(words.TEXT_LATE.format(name=name))
@@ -1709,13 +1810,14 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
 
         items = []
         for i, step in enumerate(steps):
+            asked, told = help_parts("action", str(step.get("action", "?")), ns(f"help_step_{i}"), words.HELP_STEP.format(number=i + 1))
             # no stamp of its own: each button carries the mark of its step (Up and Down also that of the step it changes places with)
-            items.append(ui.div(ui.span(f"{i + 1}  {step.get('action', '?')}", class_="spv-bp-step"),
+            items.append(ui.div(ui.span(f"{i + 1}  {step.get('action', '?')}", class_="spv-bp-step"), asked,
                                 act("Edit", "edit", i, step),
                                 act("Up", "up", i, step, beside=mark_at(steps, i - 1), disabled=None if i else True),
                                 act("Down", "down", i, step, beside=mark_at(steps, i + 1), disabled=None if i < len(steps) - 1 else True),
                                 act("Delete", "delete", i, step),
-                                class_="spv-bp-row"))
+                                told, class_="spv-bp-row"))
         out.append(ui.div(*(items or [ui.div("No step yet.", class_="spv-bp-note")]), class_="spv-bp-steps"))
         if adding.get() or editing.get() is not None:
             out.append(step_form_view(m, sel))
@@ -1747,8 +1849,10 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     @reactive.event(input.step_act)
     def _step_act():
         m = current()
-        sel = sel_of(m) if m else None
-        if m is None or sel is None or from_another_form("panel"):
+        if m is None or from_another_form("panel"):
+            return
+        sel = sel_of(m)                    # after the check, which reads the draft again: a part deleted elsewhere is said there
+        if sel is None:
             return
         act = input.step_act()
         i = int(act["i"])
@@ -1784,9 +1888,21 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         existing = steps[index] if index is not None and index < len(steps) else None
         actions = m.actions_here(sel)
         initial = chosen_action.get() if chosen_action.get() in actions else ""
+        choice = ui.input_select("step_action", "Action", choices={"": "Choose an action..."} | {a: m.action_label(a) for a in actions}, selected=initial, width="100%")
+        at = len(steps) if index is None else index
         return form_div("step", ui.h6(f"Change step {index + 1}" if existing else "A new step"),
-                      ui.input_select("step_action", "Action", choices={"": "Choose an action..."} | {a: m.action_label(a) for a in actions}, selected=initial, width="100%"),
+                      tagged(choice, sel.key, (*sel.steps_path, at)), ui.output_ui("step_action_help"),
                       ui.output_ui("step_params"), class_="spv-bp-form")
+
+    @render.ui
+    def step_action_help():
+        action = chosen_action.get()
+        if not action:
+            return ui.div()
+        index = step_index()
+        place = words.HELP_STEP_NEW if index is None else words.HELP_STEP_CHANGED.format(number=index + 1)
+        asked, told = help_parts("action", action, ns("help_step_chosen"), place)
+        return ui.div(asked, told, class_="spv-bp-row")
 
     @render.ui
     def step_params():
@@ -1881,13 +1997,16 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     @reactive.event(input.step_save)
     def _step_save():
         m = current()
-        sel = sel_of(m) if m else None
-        if m is None or sel is None:
+        if m is None:
             return
-        if step_saved.get("m") is m and step_saved.get("sent") == val("drawn_from", "") and step_saved.get("key") == sel.key:
+        sel = sel_of(m)
+        if sel is not None and step_saved.get("m") is m and step_saved.get("sent") == val("drawn_from", "") and step_saved.get("key") == sel.key:
             _save_again(m, sel)
             return
         if from_another_form("params"):
+            return
+        sel = sel_of(m)
+        if sel is None:
             return
         action = chosen_action.get()
         if not action:
@@ -1965,7 +2084,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             who = f" Read by {'; '.join(readers)}: they are changed with it." if readers else " Nothing reads it."
             rows += [ui.div("The id is the name that `from:` uses (not the name shown, which you change above). Every place that reads this one is changed with it, in the same edit; one Undo brings all back." + who,
                             class_="spv-bp-nodenote"),
-                     text_box("place_new_id", "New id (letters, digits, _ or -; one list with the tables and the joins)", "place", sel.ident or ""),
+                     tagged(text_box("place_new_id", "New id (letters, digits, _ or -; one list with the tables and the joins)", "place", sel.ident or ""), sel.key, sel.path),
                      ui.div(ui.input_action_button("place_rename_do", "Rename", class_="spv-bp-btn spv-bp-primary"),
                             ui.input_action_button("place_op_cancel", "Cancel", class_="spv-bp-btn"), class_="spv-bp-row")]
         elif op == "delete":
@@ -2009,8 +2128,10 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     @reactive.event(input.place_rename_do)
     def _place_rename_do():
         m = current()
-        sel = sel_of(m) if m else None
-        if m is None or sel is None or from_another_form("place"):
+        if m is None or from_another_form("place"):
+            return
+        sel = sel_of(m)                    # after the check, which reads the draft again: a part deleted elsewhere is said there
+        if sel is None:
             return
         new_id = str(val("place_new_id", "") or "").strip()
 
@@ -2024,8 +2145,10 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
 
     def _delete(rewire: bool) -> None:
         m = current()
-        sel = sel_of(m) if m else None
-        if m is None or sel is None or from_another_form("place"):
+        if m is None or from_another_form("place"):
+            return
+        sel = sel_of(m)                    # after the check, which reads the draft again: a part deleted elsewhere is said there
+        if sel is None:
             return
         held = drawn_as.get("delete")
         if held is None or held[0] is not m or held[1] != sel.key:
@@ -2110,8 +2233,10 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     @reactive.event(input.branch_do)
     def _branch_do():
         m = current()
-        sel = sel_of(m) if m else None
-        if m is None or sel is None or from_another_form("branch"):
+        if m is None or from_another_form("branch"):
+            return
+        sel = sel_of(m)                    # after the check, which reads the draft again: a part deleted elsewhere is said there
+        if sel is None:
             return
         action = branch_action.get()
         new_id = str(val("br_id", "") or "").strip()
@@ -2183,11 +2308,14 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             panels.remember(m, sel, f"row:{r['name']}", [_field_path(sel, r["name"])])
             uses, places, complete = used_lists.column_count(m, sel, r["name"])
             used = used_lists.counted(uses, places) + ("" if complete else " or more")
-            body.append(part_div(f"row:{r['name']}", of_paths([_field_path(sel, r["name"])]), ui.tags.td(column_note_view.header(r["name"], notes.get(r["name"], ())), "  (id of each row)" if r["is_entity_id"] else "", ui.br(),
+            path = _field_path(sel, r["name"])
+            body.append(part_div(f"row:{r['name']}", of_paths([path]), ui.tags.td(column_note_view.header(r["name"], notes.get(r["name"], ())), "  (id of each row)" if r["is_entity_id"] else "", ui.br(),
                                               ui.tags.button(used, type="button", class_="spv-bp-btn", onclick=_click(ns("used_field"), r["name"]))),
-                                   ui.tags.td(_type_select(f"ft_{k}", r["name"], m.type_names(), r["type"]),
-                                              _format_input(sel.key, r["name"], r["type"], r["format"]),
-                                              _scale_input(sel.key, r["name"], r["type"], r["scale"], m.data_decimals(sel, r["name"]) if r["type"] == "Decimal" else None)),
+                                   ui.tags.td(*[tagged(control, sel.key, (*path, key)) for key, control in (
+                                       ("type", _type_select(f"ft_{k}", r["name"], m.type_names(), r["type"])),
+                                       ("format", _format_input(sel.key, r["name"], r["type"], r["format"])),
+                                       ("scale", _scale_input(sel.key, r["name"], r["type"], r["scale"], m.data_decimals(sel, r["name"]) if r["type"] == "Decimal" else None)))
+                                       if control is not None]),
                                    ui.tags.td(ui.tags.button("All keys", type="button", class_="spv-bp-btn", onclick=_click(ns("field_open"), r["name"])),
                                               ui.tags.button("Delete", type="button", class_="spv-bp-btn", onclick=_click(ns("field_act"), {"act": "delete", "name": r["name"]}))), tag=ui.tags.tr))
         if rows:
@@ -2203,8 +2331,10 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     @reactive.event(input.propose)
     def _propose():
         m = current()
-        sel = sel_of(m) if m else None
-        if m is not None and sel is not None and not from_another_form("panel"):
+        if m is None or from_another_form("panel"):
+            return
+        sel = sel_of(m)
+        if sel is not None:
             finish(m.propose_fields(sel))
 
     @reactive.effect
@@ -2216,8 +2346,10 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     @reactive.event(input.field_act)
     def _field_act():
         m = current()
-        sel = sel_of(m) if m else None
-        if m is None or sel is None or from_another_form("panel"):
+        if m is None or from_another_form("panel"):
+            return
+        sel = sel_of(m)                    # after the check, which reads the draft again: a part deleted elsewhere is said there
+        if sel is None:
             return
         act = input.field_act()
         name = act["name"]
@@ -2227,8 +2359,10 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     @reactive.event(input.type_change)
     def _type_change():
         m = current()
-        sel = sel_of(m) if m else None
-        if m is None or sel is None or from_another_form("panel"):
+        if m is None or from_another_form("panel"):
+            return
+        sel = sel_of(m)                    # after the check, which reads the draft again: a part deleted elsewhere is said there
+        if sel is None:
             return
         act = input.type_change()
         name, value = act["name"], act["value"]
@@ -2238,8 +2372,10 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     @reactive.event(input.format_change)
     def _format_change():
         m = current()
-        sel = sel_of(m) if m else None
-        if m is None or sel is None or from_another_form("panel"):
+        if m is None or from_another_form("panel"):
+            return
+        sel = sel_of(m)                    # after the check, which reads the draft again: a part deleted elsewhere is said there
+        if sel is None:
             return
         act = input.format_change()
         name, value = act["name"], act["value"]
@@ -2251,8 +2387,10 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     @reactive.event(input.scale_change)
     def _scale_change():
         m = current()
-        sel = sel_of(m) if m else None
-        if m is None or sel is None or from_another_form("panel"):
+        if m is None or from_another_form("panel"):
+            return
+        sel = sel_of(m)                    # after the check, which reads the draft again: a part deleted elsewhere is said there
+        if sel is None:
             return
         act = input.scale_change()
         name, value = act["name"], act["value"]
@@ -2264,9 +2402,11 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     @reactive.event(input.table_file)
     def _table_file():
         m = current()
-        sel = sel_of(m) if m else None
         files = input.table_file()
-        if m is None or sel is None or not files or from_another_form("panel", "file_from"):
+        if m is None or not files or from_another_form("panel", "file_from"):
+            return
+        sel = sel_of(m)
+        if sel is None:
             return
         f = files[0]
         too_large = size_refusal(f["datapath"], f["name"])
@@ -2293,7 +2433,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             keys.append(ui.div(ui.strong("from: "), str(m.element_form(sel).field("from").value), " (fixed: a named T2 reads the table it sits in)", class_="spv-bp-nodenote"))
         for row in part.rows:
             if row.control is not None:
-                keys.append(box(f"ef_{row.name}", row.label, row.control, rows=3, group="elem"))
+                keys.append(tagged(box(f"ef_{row.name}", row.label, row.control, rows=3, group="elem"), sel.key, row.path))
             else:
                 keys.append(ui.div(ui.strong(row.label + ": "), row.text, class_="spv-bp-nodenote"))
             if row.help:
@@ -2316,8 +2456,10 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     @reactive.event(input.elem_save)
     def _elem_save():
         m = current()
-        sel = sel_of(m) if m else None
-        if m is None or sel is None or from_another_form("panel"):
+        if m is None or from_another_form("panel"):
+            return
+        sel = sel_of(m)                    # after the check, which reads the draft again: a part deleted elsewhere is said there
+        if sel is None:
             return
         unchanged = panels.guard(m, sel, "keys", lambda: m.keys_part(sel).written())
         if not unchanged():
@@ -2334,6 +2476,17 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     panels = FormPanels(input, ns, current=current, sel_of=sel_of, val=val, finish=finish, say=say, changed=changed, box=box, typed=typed,
                         from_another_form=from_another_form, part_div=part_div, of_paths=of_paths)
     panels.register()
+
+    @output(id="new_layer_help")
+    @render.ui
+    def _new_layer_help():
+        rev.get()
+        sel = shown_sel()
+        name = str(val(panels.box_id(sel, "layers", "new"), "") or "") if sel is not None else ""
+        if not name:
+            return ui.div()
+        asked, told = help_parts("component", name, ns("help_layer_new"), words.HELP_LAYER_NEW)
+        return ui.div(asked, told, class_="spv-bp-row")
 
 
 __all__ = ["blueprint_ui", "blueprint_server"]

@@ -264,7 +264,9 @@ def test_the_mode_switch_exists_only_with_the_audit_flag(world, monkeypatch):
     for flags, expected in ((AUDIT, True), (("interactivity_enabled",), False), (("interactivity_enabled", "comparison_mode_enabled"), False)):
         home = Home(world, monkeypatch, flags=flags)
         assert ('id="home_mode"' in _mode_row(home)) is expected, flags
-        assert 'id="home_mode"' not in html(home.outputs["dynamic_tabs"]()), "the control is not drawn by the theater any more (MODE-ROW-REDRAW-1)"
+        with reactive.isolate():      # the theater reads HOME's own value of the open user space
+            drawn = html(home.outputs["dynamic_tabs"]())
+        assert 'id="home_mode"' not in drawn, "the control is not drawn by the theater any more (MODE-ROW-REDRAW-1)"
         assert 'id="data_view"' in _strip(home), "the data choice exists whenever the strip does"
 
 

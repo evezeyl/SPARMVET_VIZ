@@ -37,7 +37,7 @@ from __future__ import annotations
 # @deps
 # provides: function:define_server (home_theater), output:dynamic_tabs, output:home_mode_row_ui, output:home_mode_title_ui, effect:_sync_mode_row_shown, calc:_home_gate (MODE-ROW-REDRAW-1), output:home_plots_area_ui, output:home_data_preview, output:home_col_selector_ui, output:step_bar_ui (mounted here, defined in step_bar_handlers), output:sidebar_nav_ui, output:sidebar_tools_ui, output:right_sidebar_content_ui, output:plot_cell_{p_id} (per-plot); HELP-INLINE-1: btn_help_ws + _show_workspace_help; 22-J-10: mounts aesthetic_style_panel_ui slot; PROP-2: output:source_table_ui, output:mode_caption_ui, output:compare_switch_ui, output:plot_cmp_label_{p_id}, output:plot_badge_{p_id}, output:plot_reshuffle_{p_id} (Audit mode only, D-0341), output:data_strip_ui (Table to view, Exploration only, slice 3a), output:tables_list_ui (the Tables section of the left panel, D-1397), effect:_track_table_pick, effect:_open_plot_from_pick, effect:_end_pick_on_reclick, calc:_pick_holder, effect:_clear_pick_on_tab, effect:_mark_the_list, output:shown_band_ui (the band of the shown item, slice 3a), output:filters_target_text (the table named in the heading of Filters), output:trial_plot_label_ui, output:trial_left_switch_ui, effect:_track_trial_left, output:plot_cmp_left_label_{p_id}, effect:_forget_shown_item, effect:_tab_shows_its_plot, effect:_track_mode_input, effect:_track_data_view_input, effect:_track_source_table_input, effect:_track_compare_input, effect:_drive_right_panel, effect:_open_audit_mode_after_restore, effect:_sync_active_space (the open user space as a value of its own, D-0502)
 # consumes: app/shared/helper_deployment.py (helper_off_reason, D-1300; read by the Bootloader for the sidebar note)
-# consumes: app/modules/restore_gate.py (RestoreGate: the question before a Restore, D-1706), app/modules/recipe_open.py (RECIPE_CANNOT_OPEN: the one definition of "the recipe cannot be opened now"), app/modules/tables_list.py (tables_listed, pick_from_choice, exploration_view, plots_of_table, plot_buttons: the pure parts of the Tables section), libs/utils/src/utils/portable_names.py (ascii_token: the browser id made from a group, plot or table id), app/handlers/metadata_update_handlers.py (define_metadata_update_server: S7, the audit steps applied again after a metadata update), app/handlers/step_bar_handlers.py (define_step_bar_server: the step bar, the one entry that creates an audit step, mounted as step_bar_ui), app/modules/audit_session_save.py (save_audit_session: the session save after Confirm and add), app/modules/log_wait.py and app/modules/audit_log_use.py (a Reshuffle and the removal of its pin write their line first, item 577), app/handlers/trial_handlers.py (FLOW-1: the Try of an audit step, its panel and its ends; FLOW-2: the reason and Confirm and add), app/modules/audit_try.py (the words and rules of a trial), app/modules/audit_trial.py (PlaceTrial: the engine of a trial), app/modules/steps_effect.py (figures_and_every: what the steps take away from the figures), app/modules/audit_place_view.py (viewed, table_for, view_identity, Readers: the ONE reader of the table shown in Audit mode, slice 3a), app/modules/audit_shown.py (band_lines, others_chosen, open_subtab_of, plot_area_title, table_shown_lines), app/modules/incomplete_removal.py (check_conditions, note_of: the note "incomplete removal" under the counts, questions 322, 367, 368 and 412), app/modules/audit_places.py (plots_below: the plots built from a table shown), libs/utils/src/utils/lineage_layout.py (line_text: the name of a place), libs/utils/src/utils/lineage_data.py (lineage_of), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/handlers/lineage_handlers.py (the lineage panel it mounts: output lineage_panel_ui), app/shared/plan_composer.py (compose_plan_book: the engine's plan of the open recipe, for the rule of a key drop), app/modules/orchestrator.py (plot_read_error_text, read_source: the Source view, D-0310), app/modules/test_lab_studio.py, app/modules/gallery_viewer.py, libs/viz_factory/src/viz_factory/viz_factory.py (render, show_draw_errors), libs/utils/src/utils/config_loader.py, app/modules/t3_audit_engine.py (_apply_filter_rows, stored_table_identity, source_table_identity, rows_built_on, view_key, viewed_table), app/modules/audit_places.py (nodes_reaching_plot, place_nodes: the audit steps of a plot at every tier), app/modules/audit_view.py (PlaceAudit, AUDIT_ERRORS: the audit copy that gives every audited table), app/modules/view_badge.py (view_badge, plot_badge, PREVIEW_ROW_LIMIT), libs/utils/src/utils/recipe_graph.py (build_graph, source_tables_of_plot), app/modules/session_manager.py (LegacySessionError), app/modules/plot_seeds.py, app/modules/sidebar_registry.py, app/modules/sidebar_open_panels.py (open_panels_after_redraw: the left panels the user has open stay open, D-0502), app/handlers/session_handlers.py, app/handlers/export_handlers.py, app/handlers/filter_and_audit_handlers.py, app/handlers/data_import_handlers.py, app/shared/build.py (tier1_path_for, inputs_changed_during_build_notice)
+# consumes: app/modules/restore_gate.py (RestoreGate: the question before a Restore, D-1706), app/modules/recipe_open.py (RECIPE_CANNOT_OPEN: the one definition of "the recipe cannot be opened now"), app/modules/tables_list.py (tables_listed, pick_from_choice, exploration_view, plots_of_table, plot_buttons: the pure parts of the Tables section), libs/utils/src/utils/portable_names.py (ascii_token: the browser id made from a group, plot or table id), app/handlers/metadata_update_handlers.py (define_metadata_update_server: S7, the audit steps applied again after a metadata update), app/handlers/step_bar_handlers.py (define_step_bar_server: the step bar, the one entry that creates an audit step, mounted as step_bar_ui), app/modules/audit_session_save.py (save_audit_session: the session save after Confirm and add), app/modules/log_wait.py and app/modules/audit_log_use.py (a Reshuffle and the removal of its pin write their line first, item 577), app/handlers/trial_handlers.py (FLOW-1: the Try of an audit step, its panel and its ends; FLOW-2: the reason and Confirm and add), app/modules/audit_try.py (the words and rules of a trial), app/modules/audit_trial.py (PlaceTrial: the engine of a trial), app/modules/steps_effect.py (figures_and_every: what the steps take away from the figures), app/modules/audit_place_view.py (viewed, table_for, view_identity, Readers: the ONE reader of the table shown in Audit mode, slice 3a), app/modules/audit_shown.py (band_lines, others_chosen, open_subtab_of, plot_area_title, table_shown_lines), app/modules/incomplete_removal.py (check_conditions, note_of: the note "incomplete removal" under the counts, questions 322, 367, 368 and 412), app/modules/audit_places.py (plots_below: the plots built from a table shown), libs/utils/src/utils/lineage_layout.py (line_text: the name of a place), libs/utils/src/utils/lineage_data.py (lineage_of), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/handlers/lineage_handlers.py (the lineage panel it mounts: output lineage_panel_ui), app/shared/plan_composer.py (kept_plan_book: the engine's plan of the open recipe, for the rule of a key drop), app/modules/orchestrator.py (plot_read_error_text, read_source: the Source view, D-0310), app/modules/test_lab_studio.py, app/modules/gallery_viewer.py, libs/viz_factory/src/viz_factory/viz_factory.py (render, show_draw_errors), libs/utils/src/utils/config_loader.py, app/modules/t3_audit_engine.py (_apply_filter_rows, stored_table_identity, source_table_identity, rows_built_on, view_key, viewed_table), app/modules/audit_places.py (nodes_reaching_plot, place_nodes: the audit steps of a plot at every tier), app/modules/audit_view.py (PlaceAudit, AUDIT_ERRORS: the audit copy that gives every audited table), app/modules/view_badge.py (view_badge, plot_badge, PREVIEW_ROW_LIMIT), libs/utils/src/utils/recipe_graph.py (build_graph, source_tables_of_plot), app/modules/session_manager.py (LegacySessionError), app/modules/plot_seeds.py, app/modules/sidebar_registry.py, app/modules/sidebar_open_panels.py (open_panels_after_redraw: the left panels the user has open stay open, D-0502), app/handlers/session_handlers.py, app/handlers/export_handlers.py, app/handlers/filter_and_audit_handlers.py, app/handlers/data_import_handlers.py, app/shared/build.py (tier1_path_for, inputs_changed_during_build_notice)
 #              libs/utils/src/utils/pipeline_error.py (PipelineError — DIAG-RUNTIME-AUDIT-1, via session.on_flushed capture)
 # consumes: app/src/www/preview_switch.js (the "All rows" switch it mounts in the header of the data panel needs this script so that a click does not fold the panel; mounted by app/src/ui.py)
 # consumes: app/shared/safe_markdown.py (plain_markdown: every text shown as plain formatted text)
@@ -65,7 +65,7 @@ from shiny import reactive, render, ui
 from shiny.session import session_context
 from app.shared import dialogs
 from app.handlers.recipe_gate_handlers import unusable_heading, view_data_status
-from app.modules.recipe_start import NO_RECIPE_LINE, recipe_choice
+from app.modules.recipe_start import NO_RECIPE_LINE
 from app.shared.drawing_note import announce_drawing
 from app.modules import frame_widths
 from app.modules.panel_of_space import panel_of_space
@@ -95,7 +95,7 @@ from app.modules.plot_error_figure import error_figure, plot_error_line, readabl
 from app.modules.view_badge import PREVIEW_ROW_LIMIT, TRIAL_LABEL, ViewBadge, filters_only_plot, filters_places, filters_target, row_count_note, plot_badge, view_badge
 from app.shared.opening_build import opening_signature
 from utils.plot_render_recipe import plot_render_recipe
-from app.shared.plan_composer import PlanComposerBug, compose_plan_book, plan_book_for_the_gate
+from app.shared.plan_composer import PlanComposerBug, kept_plan_book, plan_book_for_the_gate
 from app.modules import place_path
 from app.modules import incomplete_removal, place_samples, step_counts, step_reach
 from app.modules.audit_log import SEED_STEP
@@ -257,6 +257,7 @@ class Picture(NamedTuple):
 
 
 def define_server(input, output, session, *,
+                  chosen_recipe,
                   bootloader, dev_studio,
                   orchestrator, viz_factory, gallery_viewer,
                   current_app_features, anchor_path, tier1_anchor,
@@ -396,22 +397,6 @@ def define_server(input, output, session, *,
 
     # The toast that says the recipe is loaded is told by the opening itself, after it, and only when it found nothing (opening_handlers.py; demo walk 2026-12-05, findings 1 and 4).
 
-    # Track selected data analysis recipe across sidebar nav switches (data_analysis_recipe_id input is
-    # absent from DOM while Gallery/Blueprint is active; without this, returning
-    # to Home re-renders sidebar_tools_ui with the default data analysis recipe selected).
-    # issue #38 and D2: the default is None when no recipe is usable or when none is chosen yet (the selector is visible and nothing is named).
-    # This line runs once per session, eagerly, outside any @render/@reactive try/except —
-    # unlike every other call site below, an uncaught raise here kills session setup itself
-    # (no page renders at all, only a terminal traceback). Use the _or_none variant so the
-    # empty-recipes state reaches dynamic_tabs()/sidebar_tools_ui() as data, not an exception.
-    _last_data_analysis_recipe_id = reactive.Value(bootloader.get_default_data_analysis_recipe())
-
-    @reactive.Effect
-    def _track_data_analysis_recipe_id():
-        v = safe_input(input, "data_analysis_recipe_id", None)
-        if v is not None:
-            _last_data_analysis_recipe_id.set(v)
-
     # ── Phase 21-F: Filter builder state ────────────────────────────────
     # List of dicts: {column, op, value, dtype}  — consumed by plot handlers and data preview.
     # Separate from the sidebar_filters render so tier toggle / tab switches don't reset it.
@@ -524,7 +509,7 @@ def define_server(input, output, session, *,
             memo_key = (recipe_id, loaded.signature, _data_analysis_recipe_keys().data_batch_hash)
             if memo_key not in _plans_memo:
                 _plans_memo.clear()
-                _plans_memo[memo_key] = compose_plan_book(orchestrator, recipe_id, loaded)
+                _plans_memo[memo_key] = kept_plan_book(orchestrator, recipe_id, loaded)
             return _plans_memo[memo_key]
 
         with reactive.isolate():
@@ -544,7 +529,7 @@ def define_server(input, output, session, *,
     def _open_recipe_id() -> str:
         """The id of the recipe open in HOME. Raises a plain error when there is none (no recipe chosen yet, D2; or zero usable recipes,
         ADR-094 point 6): a reader that builds a table calls this, so the orchestrator is never called with "" or None."""
-        recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
+        recipe_id = chosen_recipe()
         if not recipe_id:
             raise NoRecipeChosen("No data analysis recipe is chosen, so no table can be read.")
         return recipe_id
@@ -787,7 +772,7 @@ def define_server(input, output, session, *,
         they are never read with the other recipe (a step is written at a table or a plot by name). THE one rule of every reader of the committed steps."""
         if home_state is not None:
             home_state.get()      # first, so that the reader is drawn again when the steps have moved
-        return _steps_recipe["id"] is None or _steps_recipe["id"] == recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
+        return _steps_recipe["id"] is None or _steps_recipe["id"] == chosen_recipe()
 
     def _plot_and_steps_are_open(p_id: str) -> bool:
         """True when the plot `p_id` is in the open recipe and the steps in the view are those of that recipe (`_steps_are_open`): while the recipe changes, the plots of the recipe left are still
@@ -849,7 +834,7 @@ def define_server(input, output, session, *,
         definition: the clearing effect, the rows an exploration filter is stamped with and the preview all read it."""
         # WHY the default: with the selector hidden (the pipeline app features) the input never exists and the deployment names the recipe; with None here the key was None, so no row
         # carried a view and Apply changed nothing (demo, 2026-12-06).
-        recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())   # "" (the prompt) is no recipe
+        recipe_id = chosen_recipe()   # "" (the prompt) is no recipe
         if recipe_id is None:
             return None
         if _in_audit():
@@ -1027,7 +1012,7 @@ def define_server(input, output, session, *,
     def _place_of_choice(spec: dict | None, view: str) -> str | None:
         """The graph node the data choice `view` of Exploration stands for (`place_path.resolve`): with a plot open the path of the plot decides, with a table picked the places of that table.
         None for the Source view and for a stale choice (a place another recipe had): never another place picked for the user."""
-        if view == "SRC" or not recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe()):
+        if view == "SRC" or not chosen_recipe():
             return None        # no recipe is chosen (zero usable recipes): there is no place to name
         picked = _picked_table()
         try:
@@ -2194,7 +2179,7 @@ def define_server(input, output, session, *,
             )
 
         # GATE-GAP-1: the recipe open in HOME failed its checks after its files changed: say so, show nothing computed from it
-        _open_recipe = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
+        _open_recipe = chosen_recipe()
         if _open_recipe is None:
             # D2 (D-0741): no recipe is chosen yet; nothing is built or read until the user chooses (PROVISIONAL words)
             _named_failure = bootloader.named_recipe_failure()   # D-0767: the named recipe has a bug: its error is shown here, no other recipe is opened for the user
@@ -2261,7 +2246,8 @@ def define_server(input, output, session, *,
             )
 
         except Exception as e:      # told: the alert in the place of the theater carries the reason
-            return ui.div(plain_markdown(f"**Data Assembly Failed**: {e}"), class_="alert alert-danger")
+            # the reason may quote a header or a cell of a data file: it is shown as plain text
+            return ui.div(ui.tags.strong("Data Assembly Failed"), f": {e}", class_="alert alert-danger")
         lf_full.collect_schema().names()      # the stored table can be read (a failure here was never the alert above)
         return None
 
@@ -2334,7 +2320,9 @@ def define_server(input, output, session, *,
         ADR-043 / Phase 21-A: 'Analysis Theater / Viz' nav mode eliminated.
         Home renders exclusively from data analysis recipe analysis_groups.
         """
-        active_sidebar = safe_input(input, "sidebar_nav", "Home")
+        # the user space as HOME keeps it (`_active_space`, "Home" until the page says otherwise), not the input: the input goes from "not there" to "Home" just after the first draw,
+        # which drew the tabs a second time and undid a click made in between (HOME-TABS-DRAWN-TWICE)
+        active_sidebar = _active_space.get()
         p = current_app_features.get()
 
         # 1. Module Routing (ADR-031 Compliance)
@@ -2913,7 +2901,7 @@ def define_server(input, output, session, *,
     @reactive.Effect
     def _forget_shown_item():
         mode = safe_input(input, "home_mode", None)      # the control the user moves, not `home_mode`: see below
-        recipe = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())   # "" (the prompt) is no recipe
+        recipe = chosen_recipe()   # "" (the prompt) is no recipe
         with reactive.isolate():
             changed = _shown_recipe["id"] is not None and recipe is not None and recipe != _shown_recipe["id"]
             if recipe is not None:
@@ -3147,7 +3135,7 @@ def define_server(input, output, session, *,
         # issue #38: this @reactive.Effect runs unconditionally once registered, regardless of
         # which workspace/accordion is visible — not gated behind the dynamic_tabs() Home
         # branch like most other calls here. Must not raise when there is no usable recipe.
-        data_analysis_recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
+        data_analysis_recipe_id = chosen_recipe()
         if not data_analysis_recipe_id:
             return
         if data_refresh_trigger is not None:
@@ -3895,15 +3883,13 @@ def define_server(input, output, session, *,
         # Build data analysis recipe state needed by some panel renderers.
         try:
             data_analysis_recipe_choices = list(orchestrator.listed_recipes(bootloader.available_data_analysis_recipes))
-            default_data_analysis_recipe = bootloader.get_default_data_analysis_recipe()
         except Exception as exc:
             _reader_fault(exc, "sidebar_tools_ui", "the list of recipes is empty", ())
             data_analysis_recipe_choices = []
-            default_data_analysis_recipe = None
 
+        # the recipe the user had (the selector is off the page in the other user spaces): read isolated, so that a choice never draws the selector again (R4)
         with reactive.isolate():
-            _last = _last_data_analysis_recipe_id.get()
-            _current_data_analysis_recipe = _last if _last is not None else default_data_analysis_recipe   # "" is a choice: the prompt (D2)
+            _current_data_analysis_recipe = chosen_recipe() or ""   # "" is a choice: the prompt (D2)
 
         # Panel renderer map: type → callable() → accordion_panel | None
         # None means the panel type was handled (e.g. notification_log goes outside accordion).
@@ -4281,7 +4267,7 @@ def define_server(input, output, session, *,
             bootloader=bootloader,
             orchestrator=orchestrator,
             viz_factory=viz_factory,
-            safe_input=safe_input,
+            safe_input=safe_input, chosen_recipe=chosen_recipe,
             view_keys=_data_analysis_recipe_keys,
             recipe_gate_version=recipe_gate_version,
             opening_state=opening_state,
@@ -4295,8 +4281,8 @@ def define_server(input, output, session, *,
     # The result lines of the panels (idle -> action -> ONE result -> idle): one effect removes them when the recipe or the mode changes, and raises `areas_epoch` for the result areas
     # that stay on the page (`app/shared/notices.py`)
     result_areas_epoch = reactive.Value(0)
-    define_result_lines_server(input, output, session, bootloader=bootloader, safe_input=safe_input, home_state=home_state, areas_epoch=result_areas_epoch)
-    define_id_warning_server(input, output, session, bootloader=bootloader, safe_input=safe_input, id_run_state=id_run_state, recipe_open=lambda: bool(active_cfg().raw_config))
+    define_result_lines_server(input, output, session, bootloader=bootloader, safe_input=safe_input, chosen_recipe=chosen_recipe, home_state=home_state, areas_epoch=result_areas_epoch)
+    define_id_warning_server(input, output, session, bootloader=bootloader, safe_input=safe_input, chosen_recipe=chosen_recipe, id_run_state=id_run_state, recipe_open=lambda: bool(active_cfg().raw_config))
 
     _session_list_version = reactive.Value(0)      # one counter for the Session panel and the import of a bundle (D-1053)
 
@@ -4311,7 +4297,7 @@ def define_server(input, output, session, *,
         active_cfg=active_cfg,
         tier1_anchor=tier1_anchor,
         home_state=home_state,
-        safe_input=safe_input,
+        safe_input=safe_input, chosen_recipe=chosen_recipe,
         notification_log=notification_log,
         session_processing_issues=session_processing_issues,
         view_keys=_data_analysis_recipe_keys,
@@ -4333,7 +4319,7 @@ def define_server(input, output, session, *,
         session_manager=session_manager,
         current_app_features=current_app_features,
         home_state=home_state,
-        safe_input=safe_input,
+        safe_input=safe_input, chosen_recipe=chosen_recipe,
         notification_log=notification_log,
         session_processing_issues=session_processing_issues,
         recipe_raw=_recipe_raw,
@@ -4354,7 +4340,7 @@ def define_server(input, output, session, *,
         input, output, session,
         orchestrator=orchestrator,
         active_cfg=active_cfg,
-        safe_input=safe_input,
+        safe_input=safe_input, chosen_recipe=chosen_recipe,
         data_refresh_trigger=data_refresh_trigger,
         notification_log=notification_log,
         home_state=home_state,
@@ -4367,7 +4353,7 @@ def define_server(input, output, session, *,
 
 
     # The guide of the recipe: the button above Info, the right panel, the pop-up (D-1635, D-1655, D-1658)
-    define_recipe_guide_server(input, output, session, bootloader=bootloader, orchestrator=orchestrator, safe_input=safe_input, guide_open=_guide_open, home_mode=home_mode,
+    define_recipe_guide_server(input, output, session, bootloader=bootloader, orchestrator=orchestrator, safe_input=safe_input, chosen_recipe=chosen_recipe, guide_open=_guide_open, home_mode=home_mode,
                                recipe_run_version=recipe_run_version, data_refresh_trigger=data_refresh_trigger, home_visits=_home_visits.get,
                                session_manager=session_manager)
 
@@ -4387,7 +4373,7 @@ def define_server(input, output, session, *,
         view_source_table=_view_source_table,
         current_view_key=_current_view_key,
         active_home_subtab=active_home_subtab,
-        safe_input=safe_input,
+        safe_input=safe_input, chosen_recipe=chosen_recipe,
         _resolve_active_spec=_resolve_view_spec,
         _resolve_active_lf=_resolve_active_lf,
         _spec_discrete_axes=_spec_discrete_axes,

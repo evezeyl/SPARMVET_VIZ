@@ -146,6 +146,8 @@ def script(typed_text_id: str, drawn_id: str, typed_in_id: str, file_id: str, bo
   new MutationObserver(putBack).observe(document.documentElement, {{childList: true, subtree: true}});
   function note(event) {{
     var type = event.type, target = event.target;
+    // the help "?" (help_view.py) changes nothing of a form: a click on it or in its box is not a click on the form, and a box that waits to be put back stays waiting
+    if (target.closest && target.closest('[data-aside]')) return;
     var isBox = target.matches && target.matches(BOXES);
     if (type === 'input' && isBox && keyOf(target) !== null) typed[keyOf(target)] = target.value;
     if (type === 'click') waiting = {{}};

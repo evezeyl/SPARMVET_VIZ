@@ -31,7 +31,7 @@ Consumed by: app/tests/test_audit_run_places.py. If deleted: nothing runs a copy
 
 # @deps
 # provides: function:run_audit, function:reference_table, function:row_count, function:same_table, function:compare_tables, function:compare_shapes, function:changed_besides, class:AuditRun, class:PlaceRun, class:PlotRun, class:AuditRunError
-# consumes: libs/utils/src/utils/build_failure.py (short_engine_text: the sentence of an audit step that cannot be applied has no plan of the engine; with_tip: its way out, once; without_counts: no count of one piece), app/shared/plan_composer.py (compose_plan_book: the engine's plan of the original, handed to the check of every copy), app/modules/orchestrator.py (materialize_tier1, materialize_tier2, materialize_tier3 with a handed recipe), libs/utils/src/utils/table_keys.py (loaded_from_resolved, load_data_analysis_recipe), libs/utils/src/utils/audit_copy.py, libs/utils/src/utils/recipe_graph.py, libs/transformer/src/transformer/anchor.py (read_anchor_if_key), app/shared/build.py (TIER1_KEY_META, TIER2_KEY_META, tier1_path_for, tier2_path_for: the naming and the key of a stored table, BP-S8b)
+# consumes: libs/utils/src/utils/build_failure.py (short_engine_text: the sentence of an audit step that cannot be applied has no plan of the engine; with_tip: its way out, once; without_counts: no count of one piece), app/shared/plan_composer.py (kept_plan_book: the engine's plan of the original, handed to the check of every copy), app/modules/orchestrator.py (materialize_tier1, materialize_tier2, materialize_tier3 with a handed recipe), libs/utils/src/utils/table_keys.py (loaded_from_resolved, load_data_analysis_recipe), libs/utils/src/utils/audit_copy.py, libs/utils/src/utils/recipe_graph.py, libs/transformer/src/transformer/anchor.py (read_anchor_if_key), app/shared/build.py (TIER1_KEY_META, TIER2_KEY_META, tier1_path_for, tier2_path_for: the naming and the key of a stored table, BP-S8b)
 # consumed_by: app/tests/test_audit_run_places.py, app/tests/test_audit_shared_folder.py, app/modules/steps_effect.py, app/modules/calculated_run.py
 # doc: .claude/knowledge/architecture_decisions.md#adr-101, .claude/knowledge/architecture_decisions.md#adr-105, .claude/design/home_audit_steps.md (section 7.1)
 # @end_deps
@@ -51,7 +51,7 @@ from utils.recipe_fault import recipe_fault_words
 from app.shared.failure_kind import MACHINE, failure_kind
 from utils.table_keys import (
     DataAnalysisRecipeKeys, LoadedDataAnalysisRecipe, load_data_analysis_recipe, loaded_from_resolved)
-from app.shared.plan_composer import compose_plan_book
+from app.shared.plan_composer import kept_plan_book
 from app.modules.orchestrator import DataOrchestrator, InputsChanged
 from app.shared.build import TIER1_KEY_META, TIER2_KEY_META, tier1_path_for, tier2_path_for
 from transformer.anchor import read_anchor_if_key
@@ -723,7 +723,7 @@ def run_audit(orchestrator: DataOrchestrator, recipe_id: str, audit_recipe: dict
     if audit_real.is_relative_to(original_real) or original_real.is_relative_to(audit_real):
         raise AuditRunError("The audit's stored tables go in a folder of their own: the folder of the audit and the folder of the original's tables must not be one inside the other.")
     original = load_data_analysis_recipe(orchestrator.recipe_file(recipe_id))
-    plans = compose_plan_book(orchestrator, recipe_id, original)   # the engine's plan of the original (LBFB step 0b): nothing is built or stored by it
+    plans = kept_plan_book(orchestrator, recipe_id, original)   # the engine's plan of the original (LBFB step 0b): nothing is built or stored by it
     problems = integrity_errors(audit_recipe, original.raw, plans)
     if problems:
         raise AuditRunError(integrity_refusal(problems))
@@ -742,7 +742,7 @@ def explain_failure(orchestrator: DataOrchestrator, recipe_id: str, audit_recipe
     """The error of a read of the audit copy (the place `node`, or the table of the plot `plot`), as an `AuditRunError` that names the audit step that causes it (`_Run.refuse`: the one way a
     failing step is found), or `error` itself when no audit step causes it (the original's own fault). Builds nothing in the original's folder; the probes are built under `audit_dir`."""
     original = load_data_analysis_recipe(orchestrator.recipe_file(recipe_id))
-    run = _Run(orchestrator, recipe_id, audit_recipe, Path(original_dir), Path(audit_dir), original, compose_plan_book(orchestrator, recipe_id, original))
+    run = _Run(orchestrator, recipe_id, audit_recipe, Path(original_dir), Path(audit_dir), original, kept_plan_book(orchestrator, recipe_id, original))
     places = run.plot_places(plot) if plot else [n for n in [node, *run.graph.lineage_back(node)] if run.graph.node(n).kind in recipe_tiers.PLACE_KINDS]
 
     def attempt(loaded: LoadedDataAnalysisRecipe, keys: DataAnalysisRecipeKeys, out: Path, changed: List[str]) -> None:

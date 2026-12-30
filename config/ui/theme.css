@@ -51,6 +51,7 @@
  *  51. HOME and BLUEPRINT: the line "?Recipe", "?Recipe guide" and the text of a recipe (items 638, 639)
  *  52. HOME Audit mode: the foldable boxes of the right panel (items 495, 578, 581 to 584, 637)
  *  53. Explanations of columns: the marked name and the box of its text (items 645, 649)
+ *  56. BLUEPRINT: the help "?" and the marked lines of a recipe's text (D-1154)
  */
 
 /* ── 1. Layout & Backgrounds ────────────────────────────────────────────── */
@@ -1762,3 +1763,10 @@ summary.spv-sec-head.spv-reach-head::before { left: 0; top: 1px; }
 .spv-colnote:focus-visible { outline: 2px solid #345beb; }
 .spv-colnote-tip { position: fixed; z-index: 2000; max-width: 360px; max-height: 40vh; overflow-y: auto; overscroll-behavior: contain; white-space: pre-line; overflow-wrap: anywhere; background: #ffffff; color: #1a1a1a;
   border: 1px solid #dee2e6; border-radius: 4px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); padding: 6px 8px; font-size: 0.75rem; font-weight: 400; text-align: left; }
+
+/* ── 56. BLUEPRINT: the help "?" of a step or layer, and the marked lines of a recipe's text (D-1154; PROVISIONAL; existing tokens only: rules_css_style_spec.md sections 1a, 1b, 2, 3a, 18) ──── */
+.spv-bp-helptext { flex-basis: 100%; min-width: 0; font-size: 0.75rem; color: #1a1a1a; background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 4px; padding: 6px; margin: 2px 0; overflow-wrap: anywhere; }
+.spv-bp-helptext summary { cursor: pointer; color: #345beb; }
+.spv-bp-helptext summary:focus-visible { outline: 2px solid #1a1a1a; }
+.spv-bp-helptext pre { font-size: 0.75rem; white-space: pre-wrap; max-height: 60vh; overflow: auto; margin: 4px 0 0 0; }
+.spv-recipe-marked { display: block; background: #eef0fb; border-left: 3px solid #345beb; padding-left: 4px; }

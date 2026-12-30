@@ -356,7 +356,7 @@ def test_the_question_of_the_screen_names_the_places_while_the_recipe_waits_for_
         def __getattr__(self, name):
             return lambda: None
     session_handlers.define_session_server(Input(), lambda fn=None, **k: fn, SimpleNamespace(), session_manager=world.manager, current_app_features=None,
-                                           home_state=reactive.Value({}), safe_input=lambda inp, key, default: pressed.get(key, default), orchestrator=world.view,
+                                           home_state=reactive.Value({}), chosen_recipe=lambda: pressed.get("data_analysis_recipe_id") or DEMO, safe_input=lambda inp, key, default: pressed.get(key, default), orchestrator=world.view,
                                            recipe_raw=lambda: {})
     with reactive.isolate():
         functions["_ask_new_session_on_template"]()

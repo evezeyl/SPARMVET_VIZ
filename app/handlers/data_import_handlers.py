@@ -40,7 +40,6 @@ from app.shared import dialogs
 from app.handlers.recipe_gate_handlers import view_data_status
 from app.modules.changed_elsewhere import refuse_if_changed
 from app.modules.recipe_open import RECIPE_CANNOT_OPEN
-from app.modules.recipe_start import recipe_choice
 from app.modules import data_import_session as dis
 from app.modules.session_choice import several_hold_the_data
 from app.modules.data_import_check import Candidate, apply_import, check_candidates, missing_copies, offered_tables, picker_accept, refresh_replaced
@@ -70,6 +69,7 @@ def kept_file_words(kept) -> str:
 
 
 def define_data_import_server(input, output, session, *,
+                              chosen_recipe,
                               orchestrator, active_cfg, safe_input,
                               data_refresh_trigger=None,
                               notification_log=None,
@@ -113,7 +113,7 @@ def define_data_import_server(input, output, session, *,
             data_refresh_trigger.get()
         if home_state is not None:
             home_state.get()
-        data_analysis_recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
+        data_analysis_recipe_id = chosen_recipe()
         try:
             source_files = orchestrator.get_source_files(data_analysis_recipe_id) if data_analysis_recipe_id else {}
         except Exception:
@@ -164,7 +164,7 @@ def define_data_import_server(input, output, session, *,
     @render.ui
     def data_import_ui():
         cfg = active_cfg()  # subscribe to data analysis recipe switches
-        data_analysis_recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
+        data_analysis_recipe_id = chosen_recipe()
         testing_mode = bootloader.get_testing_mode()
         # The file list is an output of its own (it mounts no control, R4): it follows the session the view is on and the data it reads now
         files_block = ui.output_ui("data_import_files_ui")
@@ -249,7 +249,7 @@ def define_data_import_server(input, output, session, *,
             return ui.div()
 
         active_cfg()  # subscribe to recipe switches
-        recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
+        recipe_id = chosen_recipe()
         # The tables come from the recipe the view runs (its schemas), not from active_cfg(): active_cfg() is an empty stand-in while a
         # table has no file yet, which is exactly when the user needs to say which file is which table.
         schemas = orchestrator.dataset_schemas(recipe_id) if recipe_id else {}
@@ -306,7 +306,7 @@ def define_data_import_server(input, output, session, *,
         if not report:
             return ui.div()
         # the result belongs to the recipe it was made for: another recipe open in this view shows none (its own session has its own updates)
-        if report.get("recipe") and report["recipe"] != recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe()):
+        if report.get("recipe") and report["recipe"] != chosen_recipe():
             return ui.div()
         # ... and to the session it was made in (a report made before its session had a name is read as the current one's)
         here = (home_state.get().get("session_id") or "") if home_state is not None else ""
@@ -343,7 +343,7 @@ def define_data_import_server(input, output, session, *,
 
     @reactive.Effect
     def _forget_the_waiting_files_at_a_recipe_change():
-        rid = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
+        rid = chosen_recipe()
         before, _pending_recipe["id"] = _pending_recipe["id"], rid
         if before is not None and before != rid:
             with reactive.isolate():
@@ -451,7 +451,7 @@ def define_data_import_server(input, output, session, *,
     @_notify.as_one_result
     def _finish(pending: list, candidates: list, verdicts: list | None, *, other_data: bool = False) -> None:
         """Keep the files and make the view read them (the old Apply after the check); a refusal or a copy that cannot be made leaves everything as it was."""
-        data_analysis_recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
+        data_analysis_recipe_id = chosen_recipe()
         anchor_dir = bootloader.get_app_folder("tables")
         stays = not other_data and bool(home_state is not None and home_state.get().get("session_id"))      # asked before the Apply when the main data change (`other_data`)
 
@@ -531,7 +531,7 @@ def define_data_import_server(input, output, session, *,
             type="message", duration=8,
         )
 
-        data_analysis_recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
+        data_analysis_recipe_id = chosen_recipe()
         candidates = _candidates_of(pending)
         verdicts = check_candidates(orchestrator, data_analysis_recipe_id, candidates, bootloader.is_enabled("test_lab_enabled"))
         if all(v.ok for v in verdicts):

@@ -32,7 +32,7 @@ def _panel(monkeypatch, flags, audit_open):
     monkeypatch.setattr(handlers, "bootloader", SimpleNamespace(is_enabled=lambda flag: flag in flags, get_default_data_analysis_recipe=lambda: "r"))
     handlers.define_filter_audit_server(
         _Anything(), lambda fn: fn, _Anything(), applied_filters=reactive.Value([]), _pending_filters=reactive.Value([]), home_state=None, in_audit=lambda: audit_open,
-        data_view=reactive.Value("T1"), view_source_table=lambda: None, current_view_key=lambda: None, active_home_subtab=reactive.Value(""), safe_input=lambda i, k, d: d,
+        data_view=reactive.Value("T1"), view_source_table=lambda: None, current_view_key=lambda: None, active_home_subtab=reactive.Value(""), chosen_recipe=lambda: "r", safe_input=lambda i, k, d: d,
         _resolve_active_spec=lambda: None, _resolve_active_lf=lambda: None, _spec_discrete_axes=lambda spec: [], _table_identity=lambda: None)
     with reactive.isolate():
         return str(functions["filter_controls_ui"]()), str(functions["sidebar_filters"]())

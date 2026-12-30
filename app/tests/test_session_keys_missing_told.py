@@ -84,7 +84,7 @@ class Home:
             orchestrator=self.orchestrator, viz_factory=mock.MagicMock(), gallery_viewer=mock.MagicMock(),
             current_app_features=mock.MagicMock(), anchor_path=mock.MagicMock(), tier1_anchor=mock.MagicMock(),
             active_cfg=lambda: SimpleNamespace(raw_config={}), active_collection_id=mock.MagicMock(),
-            safe_input=lambda i, k, d: "tiny" if k == "data_analysis_recipe_id" else d,
+            chosen_recipe=lambda: "tiny", safe_input=lambda i, k, d: "tiny" if k == "data_analysis_recipe_id" else d,
             active_home_subtab=mock.MagicMock(), home_mode=reactive.Value("audit"), data_view=reactive.Value("T3"), source_table=reactive.Value(None),   # Audit mode: Reshuffle belongs to it (D-0341)
             home_state=self.home_state, session_manager=self.manager, notification_log=self.log)
 

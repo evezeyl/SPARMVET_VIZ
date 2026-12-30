@@ -27,7 +27,6 @@ from shiny import reactive, render, ui
 from app.shared import column_note_view
 from app.src.bootloader import bootloader
 from app.modules.button_words import ADD_LABEL, FILTER_ADD_LABEL, TRY_LABEL
-from app.modules.recipe_start import recipe_choice
 from app.modules.reader_fault import TOLD_BY_THE_TABLE, reader_fault_for
 from app.modules.t3_audit_engine import (
     describe_filter, op_choice_label, OP_WORDS, staged_filter_row,
@@ -139,6 +138,7 @@ def form_slots() -> list:
 
 
 def define_filter_audit_server(input, output, session, *,
+                                chosen_recipe,
                                 applied_filters, _pending_filters,
                                 home_state,
                                 in_audit, data_view, view_source_table, current_view_key, active_home_subtab,
@@ -210,7 +210,7 @@ def define_filter_audit_server(input, output, session, *,
     @reactive.Effect
     def _clear_filters_on_view_change():
         # the default recipe while the selector is not on the page (the pipeline app features): the clearing must work there too
-        rid = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
+        rid = chosen_recipe()
         if rid is None:
             return
         key = current_view_key()

@@ -2,7 +2,7 @@
 
 @deps
 provides: function:define_server, output:template_notice_ui
-consumes: app/modules/template_notice.py (check, notice_lines, internal_names, keep_my_copy), app/modules/orchestrator.py (recipe_run); the template path through recipe_copy.template_file, app/modules/recipe_start.py (recipe_choice), app/modules/session_manager.py (read_register, add_event), app/src/bootloader.py (copy_gate); recipe_run_version (reactive value of server.py) is handed in
+consumes: app/modules/template_notice.py (check, notice_lines, internal_names, keep_my_copy), app/modules/orchestrator.py (recipe_run); the template path through recipe_copy.template_file, app/modules/session_manager.py (read_register, add_event), app/src/bootloader.py (copy_gate); recipe_run_version (reactive value of server.py) is handed in
 consumed_by: app/src/server.py
 doc: .claude/design/session_workspace.md (W7), .claude/design/session_register.md (9m), .claude/knowledge/decision_ledger.md (D-0954, D-0958, D-0979, D-0999 (as changed by D-1062), D-1028 (delete part replaced by D-1061))
 @end_deps
@@ -22,21 +22,20 @@ from shiny import reactive, render, ui
 
 from app.modules import template_notice as tn
 from app.shared.notices import make_notifier
-from app.modules.recipe_start import recipe_choice
 
 NOTICE_ID = "template_notice_ui"
 KEEP_ID = tn.KEEP_BUTTON
 NEW_SESSION_ID = tn.NEW_SESSION_BUTTON
 
 
-def define_server(input, output, session, *, bootloader, orchestrator, safe_input, session_manager, recipe_run_version, data_refresh_trigger=None, notification_log=None):
+def define_server(input, output, session, *, chosen_recipe, bootloader, orchestrator, safe_input, session_manager, recipe_run_version, data_refresh_trigger=None, notification_log=None):
     _notify = make_notifier(notification_log, "session")
     _notice_version = reactive.Value(0)      # raised when the register changed (Keep): the notice looks again
     _shown: dict = {"key": None}             # the key of the notice as it was last drawn: Keep acts on that one, never on a template the user has not seen
     _handled = {"keep": 0}
 
     def _recipe_id():
-        return recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
+        return chosen_recipe()
 
     def _current():
         """The notice of the open recipe now, or None (also when there is no session, no sessions folder, or the session's copy cannot be used: the theater says why)."""

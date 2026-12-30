@@ -50,7 +50,7 @@ def _world(monkeypatch):
     for name in ("session_import_upload", "session_delete_all_btn", "session_delete_all_confirm", "session_delete_one_confirm"):
         live_input.set(name, None)
     session_handlers.define_session_server(
-        live_input, output, session, session_manager=_Manager(), current_app_features=None, home_state=home_state,
+        live_input, output, session, chosen_recipe=lambda: None, session_manager=_Manager(), current_app_features=None, home_state=home_state,
         notification_log=reactive.Value([]), session_processing_issues=reactive.Value([]), safe_input=lambda i, k, d: d)
 
     @reactive.Effect

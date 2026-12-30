@@ -86,7 +86,7 @@ CASES = [
     ("a long row", "Sample ID\tCountry\tYear\ns1\tNO\t2020\ts2\textra\n", "T", False),
     ("UTF-16", T_OWN.encode("utf-16"), "T", False),
     ("Windows-1252", CP1252, "T", False),
-    ("a comma-separated name", T_OWN, "T", False),
+    ("a csv name", T_OWN, "T", False),
 ]
 
 
@@ -95,7 +95,7 @@ def test_both_routes_give_the_same_verdict_on_the_fixtures(tmp_path, offered):
     world = World(tmp_path)
     schemas = world.orch.dataset_schemas("tiny")
     for label, content, table, accepted in CASES:
-        name = "T.csv" if label == "a comma-separated name" else "T.tsv"
+        name = "T.csv" if label == "a csv name" else "T.tsv"
         candidate = world.upload(name, content, table)
         home = quiet(check_candidates, world.orch, "tiny", [candidate], offered)[0]
         shared = quiet(check_file, candidate.tmp_path, name, {table: schemas[table]}, test_lab_offered=offered)
@@ -184,7 +184,7 @@ def test_the_format_is_judged_by_the_name_and_before_the_file_is_read(tmp_path):
     world = World(tmp_path)
     missing = tmp_path / "does_not_exist.csv"          # never opened: the name alone refuses it
     result = check_file(missing, "T.csv", {"T": schema_of(world, "T")})
-    assert not result.ok and result.kind == "tsv" and "comma-separated" in result.error and "Convert it to a tab-separated file" in result.error
+    assert not result.ok and result.kind == "tsv" and "is a .csv file" in result.error and "Convert it to a tab-separated file" in result.error
     parquet = check_file(missing, "T.parquet", {"T": schema_of(world, "T")})
     assert "Parquet file" in parquet.error and "tab-separated" in parquet.error
 

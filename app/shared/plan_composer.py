@@ -30,8 +30,8 @@ Consumed by: app/blueprint/preview_service.py (the split of the empty values und
 If deleted: the walk and the gate of a key drop have no engine plan, only the names the recipe declares.
 
 # @deps
-# provides: function:compose, function:compose_plan_book, function:composition_order, class:Composition, class:PlanComposerBug, function:plan_book_for_the_gate
-# consumes: app/shared/build.py (ingredient_parts, join_parts, tier2_parts, tier3_parts, tier3_frames, schemas_of, refuse_an_unsound_audit_form: the parts of the build, BP-S8b, BP-S8c), app/shared/opening_build.py (plan_places), libs/utils/src/utils/build_failure.py (step_failure_error, text_without_counts, with_tip), libs/utils/src/utils/plan_book.py, libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/place_names.py
+# provides: function:compose, function:compose_plan_book, function:kept_plan_book, function:composition_order, class:Composition, class:PlanComposerBug, function:plan_book_for_the_gate
+# consumes: app/shared/build.py (ingredient_parts, join_parts, tier2_parts, tier3_parts, tier3_frames, schemas_of, refuse_an_unsound_audit_form: the parts of the build, BP-S8b, BP-S8c), app/shared/opening_build.py (plan_places), libs/utils/src/utils/build_failure.py (step_failure_error, text_without_counts, with_tip), libs/utils/src/utils/plan_book.py, libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/place_names.py, libs/utils/src/utils/config_loader.py, app/shared/reuse.py
 # consumed_by: app/blueprint/preview_service.py, app/tests/test_plan_composer_places.py, app/tests/test_plan_composer_audit.py, app/modules/audit_run.py, libs/utils/src/utils/table_keys.py, app/modules/session_manager.py, app/handlers/filter_and_audit_handlers.py
 # doc: .claude/knowledge/decision_ledger.md (D-0325, D-0351, D-0358, D-0195, D-0326, D-0342, D-0176)
 # @end_deps
@@ -46,10 +46,12 @@ from typing import Any, Dict, List, Optional, Protocol, Tuple, Union
 from utils.place_names import place_name
 from utils.build_failure import step_failure_error, text_without_counts, with_tip
 from app.shared.opening_build import PLOT, TIER1, plan_places
+from app.shared.reuse import kept_result
 from app.shared.build import ingredient_parts, join_parts, refuse_an_unsound_audit_form, schemas_of, tier2_parts, tier3_frames, tier3_parts
 from utils import recipe_tiers
 from app.shared.failure_kind import RECIPE, failure_kind
 from utils.plan_book import CAUSE_LIMIT, CAUSE_OTHER, CAUSE_RECIPE, Plan, PlanBook, PlanFailure
+from utils.config_loader import ConfigManager
 from utils.errors import RecipeLoadError
 from utils.recipe_graph import RecipeGraph, RecipeGraphError, build_graph
 
@@ -323,6 +325,37 @@ def compose(source: TableSource, recipe_id: str, loaded: Any, graph: Optional[Re
 def compose_plan_book(source: TableSource, recipe_id: str, loaded: Any, graph: Optional[RecipeGraph] = None) -> PlanBook:
     """The plan book of `loaded` (see `compose`): what the walk and the gate of a key drop read."""
     return compose(source, recipe_id, loaded, graph).book
+
+
+_KEPT_BOOKS = 4      # recipes whose plan is kept at the same time, per source
+
+
+def _keys_to_keep_by(source: TableSource, recipe_id: str, loaded: Any) -> Any:
+    """The keys of the recipe and its data files as they are now, or None when they cannot be read."""
+    try:
+        return source.compute_data_analysis_recipe_keys(recipe_id, loaded=loaded)
+    except Exception as error:      # the composer says what is wrong with the recipe or its files; nothing is kept
+        _LOG.debug("The plan of %s is not kept: %s", recipe_id, error)
+        return None
+
+
+def kept_plan_book(source: TableSource, recipe_id: str, loaded: Any) -> PlanBook:
+    """`compose_plan_book` of an ORIGINAL recipe, kept on `source` while the recipe (`loaded.signature`) and the content of every data file (`data_batch_hash`) are the
+    same, read anew at every call: the one memo of the plan, for HOME and for the audit run. The keys are read again after the composition, and the book is kept only when
+    the data are still the same (a change that is undone while it is composed stays unseen). Not kept: a book with a failure that is not the fault of the recipe or its
+    data (a machine fault, asked again next time), a recipe whose keys cannot be read or that has a table without a file, and a recipe that is not read from a file (an
+    audit copy, `loaded_for_source_removal`: it has the signature of its original, so it neither gets nor leaves a book). `source` gives
+    `compute_data_analysis_recipe_keys` (`DataOrchestrator`); a source without it composes every time."""
+    def key_of() -> Optional[tuple]:
+        if not isinstance(loaded.config, ConfigManager):
+            return None
+        keys = _keys_to_keep_by(source, recipe_id, loaded)
+        if keys is None or keys.without_file:
+            return None
+        return recipe_id, loaded.signature, keys.data_batch_hash
+
+    return kept_result(source, "_kept_plan_books", _KEPT_BOOKS, key_of, lambda: compose_plan_book(source, recipe_id, loaded),
+                       lambda book: not any(failure.cause == CAUSE_OTHER for failure in book.failures()))
 
 
 def composition_order(raw: dict, graph: RecipeGraph) -> List[str]:

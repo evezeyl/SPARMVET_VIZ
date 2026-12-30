@@ -229,7 +229,7 @@ def test_the_button_a_damaged_log_names_is_in_the_session_panel_and_its_session_
         live.set(name, None)
     session_handlers.define_session_server(
         live, lambda fn: found.setdefault(fn.__name__, fn), mock.Mock(on_flushed=lambda fn, once=True: fn()), session_manager=P._Manager(), current_app_features=None,
-        home_state=reactive.Value({**P.BASE, "session_id": SESSION}), notification_log=reactive.Value([]), session_processing_issues=reactive.Value([]), safe_input=lambda i, k, d: d)
+        home_state=reactive.Value({**P.BASE, "session_id": SESSION}), notification_log=reactive.Value([]), session_processing_issues=reactive.Value([]), chosen_recipe=lambda: "r", safe_input=lambda i, k, d: d)
     _flush()
     with reactive.isolate():
         panel = str(found["session_management_ui"]())

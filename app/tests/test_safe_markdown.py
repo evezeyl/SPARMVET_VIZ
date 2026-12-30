@@ -123,11 +123,9 @@ def test_a_gallery_note_shown_as_text_keeps_its_links_in_a_new_tab():
     assert 'target="_blank"' in html and "<h1>Title</h1>" in html
 
 
-def test_the_gallery_and_home_handlers_use_the_shared_function():
+def test_the_gallery_handler_uses_the_shared_function():
     gal = (ROOT / "app/handlers/gallery_handlers.py").read_text(encoding="utf-8")
-    home = (ROOT / "app/handlers/home_theater.py").read_text(encoding="utf-8")
     assert "plain_markdown_html(f.read())" in gal
-    assert "plain_markdown(f\"**Data Assembly Failed**: {e}\")" in home
 
 
 def test_plain_markdown_returns_markup_for_the_page():

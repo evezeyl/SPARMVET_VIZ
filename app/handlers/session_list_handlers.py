@@ -2,7 +2,7 @@
 
 @deps
 provides: function:define_server, output:session_list_ui, input:session_list_choice
-consumes: app/modules/session_choice.py (pending, row_lines, new_session_words, intro_words, words), app/modules/example_data_use.py (can_replace, has_example_data), app/modules/orchestrator.py (choose_new_session, forget_chosen, example_offer), app/modules/recipe_start.py (recipe_choice); data_refresh_trigger (reactive value of server.py) is handed in
+consumes: app/modules/session_choice.py (pending, row_lines, new_session_words, intro_words, words), app/modules/example_data_use.py (can_replace, has_example_data), app/modules/orchestrator.py (choose_new_session, forget_chosen, example_offer); data_refresh_trigger (reactive value of server.py) is handed in
 consumed_by: app/src/server.py, app/src/ui.py (the output slot); the click "Continue this session" is acted on by app/handlers/session_handlers.py (the Restore of the session panel)
 doc: .claude/knowledge/decision_ledger.md (D-1058), .claude/design/session_register.md, .claude/rules/ui_implementation_contract.md (14)
 @end_deps
@@ -25,7 +25,6 @@ from app.modules import session_choice as sc
 from app.modules.session_choice import CHOICE_ID, CONTINUE, NEW, choice_js, nothing_loaded_words
 from utils.errors import SPARMVET_Error
 from app.shared.notices import make_notifier
-from app.modules.recipe_start import recipe_choice
 
 LIST_ID = "session_list_ui"
 DATA_IMPORT_PANEL = "Data Import"      # the value of the Data Import panel of HOME's left accordion
@@ -53,12 +52,12 @@ def list_ui(recipe_id: str, rows: list, not_openable: int, new_words: str | None
         id="home_session_list", class_="spv-panel m-2 p-2", role="region", **{"aria-label": sc.TITLE}, style="font-size: 0.8rem; background: #ffffff;")
 
 
-def define_server(input, output, session, *, bootloader, orchestrator, safe_input, session_manager, data_refresh_trigger, recipe_run_version=None, notification_log=None):
+def define_server(input, output, session, *, chosen_recipe, bootloader, orchestrator, safe_input, session_manager, data_refresh_trigger, recipe_run_version=None, notification_log=None):
     _notify = make_notifier(notification_log, "session")
     _handled = {"at": None}
 
     def _recipe_id():
-        return recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
+        return chosen_recipe()
 
     def _enabled() -> bool:
         return bootloader.is_enabled("session_management_enabled")

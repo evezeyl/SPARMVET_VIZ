@@ -12,6 +12,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_session_export_ref
 """
 import asyncio
 import io
+import re
 import zipfile
 from types import SimpleNamespace
 
@@ -47,11 +48,16 @@ class _Manager:
         return b"not reached"
 
 
-def _download(monkeypatch, manager, session_id: str, said: list | None = None, app_folder=None) -> bytes:
+def _download(monkeypatch, manager, session_id: str, said: list | None = None, app_folder=None, chosen=None, named: list | None = None) -> bytes:
     found = {}
     said = [] if said is None else said
     monkeypatch.setattr(render, "ui", lambda fn=None, **k: fn if fn else (lambda f: f))
-    monkeypatch.setattr(render, "download", lambda *a, **k: (lambda fn: found.setdefault(fn.__name__, fn)))
+    def download(*a, filename=None, **k):
+        if named is not None and filename is not None:
+            found["filename"] = filename
+        return lambda fn: found.setdefault(fn.__name__, fn)
+
+    monkeypatch.setattr(render, "download", download)
     monkeypatch.setattr(ui, "notification_show", lambda message, *a, **k: said.append(str(message)))
     monkeypatch.setattr(ui, "modal_show", lambda *a, **k: None)
     monkeypatch.setattr(session_handlers, "bootloader", SimpleNamespace(is_enabled=lambda flag: True, get_app_folder=lambda name: app_folder))
@@ -59,12 +65,15 @@ def _download(monkeypatch, manager, session_id: str, said: list | None = None, a
     for name in ("session_import_upload", "session_delete_all_btn", "session_delete_all_confirm", "session_delete_one_confirm"):
         live.set(name, None)
     session_handlers.define_session_server(
-        live, lambda fn: fn, SimpleNamespace(), session_manager=manager, current_app_features=None,
+        live, lambda fn: fn, SimpleNamespace(), chosen_recipe=lambda: chosen, session_manager=manager, current_app_features=None,
         home_state=reactive.Value({"session_id": session_id}), notification_log=reactive.Value([]))
 
     async def run():
         with reactive.isolate():
-            return b"".join([chunk async for chunk in found["session_export_active"]()])
+            data = b"".join([chunk async for chunk in found["session_export_active"]()])
+            if named is not None:
+                named.append(found["filename"]())
+            return data
     return asyncio.run(run())
 
 
@@ -128,3 +137,14 @@ def test_a_write_of_a_record_that_is_gone_makes_no_folder(tmp_path):
     with pytest.raises(sr.StaleRegister):
         sr.write_register(folder, {"session_id": "s_gone", "revision": 1})
     assert not folder.exists()
+
+
+@pytest.mark.parametrize("chosen, tail", [("a_recipe", "_a_recipe_session.zip"), (None, "_session.zip")], ids=["hidden_selector", "no_recipe"])
+def test_the_exported_session_file_is_named_after_the_open_recipe_also_when_the_selector_is_hidden(monkeypatch, tmp_path, chosen, tail):
+    """A deployment may hide the selector: it reports nothing (`LiveInput` here has no recipe box), and the app knows the recipe all the same."""
+    named: list = []
+    assert _download(monkeypatch, _Manager(), "s1", app_folder=tmp_path, chosen=chosen, named=named) == b"not reached"
+    copies = [path.name for path in tmp_path.iterdir()]
+    assert len(copies) == 1
+    for name in (copies[0], named[0]):
+        assert re.fullmatch(r"\d{8}_\d{6}" + tail, name), name

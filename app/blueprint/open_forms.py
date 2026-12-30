@@ -6,7 +6,7 @@ element at that number. So an open form remembers the element itself as it was w
 # @deps
 # provides: class:Held, class:Drawn, function:mark, function:mark_at, function:unmoved, function:content_mark, function:is_there
 # consumes: —
-# consumed_by: app/blueprint/screen.py, app/blueprint/form_panels.py, app/tests/test_blueprint_open_forms.py, app/tests/test_blueprint_two_windows_browser.py
+# consumed_by: app/blueprint/screen.py, app/blueprint/form_panels.py, app/blueprint/form_model.py, app/blueprint/used_panel.py, app/blueprint/drawn_for.py, app/blueprint/screen_model.py, app/blueprint/field_mark.py, app/tests/test_blueprint_open_forms.py, app/tests/test_blueprint_two_windows_browser.py
 # doc: .claude/design/spaces/BLUEPRINT.md (section 2.2)
 # @end_deps
 """

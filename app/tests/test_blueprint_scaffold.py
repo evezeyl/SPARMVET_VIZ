@@ -449,7 +449,7 @@ def test_a_csv_is_refused_with_the_tsv_sentence_and_nothing_is_written(tmp_path)
     f.write_text("id,gene\n1,a\n2,b\n", encoding="utf-8")
     with pytest.raises(ScaffoldRefused) as refused:
         scaffold("d", [TableChoice(f, None)], [], tmp_path / "out")
-    assert "tab-separated file (.tsv)" in str(refused.value) and "comma-separated" in str(refused.value)
+    assert "tab-separated file (.tsv)" in str(refused.value) and "is a .csv file" in str(refused.value)
     assert not (tmp_path / "out").exists() or not list((tmp_path / "out").iterdir())
 
 

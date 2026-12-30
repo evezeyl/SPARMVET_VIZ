@@ -2,7 +2,7 @@
 
 @deps
 provides: function:define_server, output:example_data_notice_ui, input:example_data_answer
-consumes: app/modules/example_data_use.py (take_example_data, example_session, follow_example_session, notice_lines, taken_words, QUESTION), app/modules/orchestrator.py (example_offer, example_data_of, decline_example, forget_declined), app/modules/recipe_start.py (recipe_choice); data_refresh_trigger (reactive value of server.py) is handed in
+consumes: app/modules/example_data_use.py (take_example_data, example_session, follow_example_session, notice_lines, taken_words, QUESTION), app/modules/orchestrator.py (example_offer, example_data_of, decline_example, forget_declined); data_refresh_trigger (reactive value of server.py) is handed in
 consumed_by: app/src/server.py
 doc: .claude/design/session_workspace.md (W4), .claude/design/session_register.md (9o), .claude/design/spaces/HOME.md section 16, .claude/design/session_register.md
 @end_deps
@@ -27,7 +27,6 @@ from shiny import reactive, render, ui
 from app.modules import example_data_use as edu
 from app.modules import session_choice as sc
 from app.shared.notices import make_notifier
-from app.modules.recipe_start import recipe_choice
 
 NOTICE_ID = "example_data_notice_ui"
 ANSWER_ID = "example_data_answer"
@@ -57,12 +56,12 @@ def notice_ui(recipe_id: str, example, can_replace: bool):
                   style="font-size: 0.8rem;")
 
 
-def define_server(input, output, session, *, bootloader, orchestrator, safe_input, session_manager, data_refresh_trigger, recipe_run_version, notification_log=None):
+def define_server(input, output, session, *, chosen_recipe, bootloader, orchestrator, safe_input, session_manager, data_refresh_trigger, recipe_run_version, notification_log=None):
     _notify = make_notifier(notification_log, "session")
     _handled = {"at": None}
 
     def _recipe_id():
-        return recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
+        return chosen_recipe()
 
     def _refresh():
         """Every reader looks again: the files of the view changed (the data trigger) and so may the session's copy it runs (the run version, read by `active_cfg`)."""

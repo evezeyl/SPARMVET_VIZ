@@ -92,7 +92,7 @@ class Selection:
     """What the user chose in the tree. `kind`: top, info, entity, defaults, table, fields, join, group, plot or tier. `element`: the element of the specification the form is
     made from (None for `fields`, which has its own view). `path`: the path of the element in the resolved recipe (the path of an edit). `tier`: the key of the tier of a `tier`
     selection. `holder`: for a tier, `schema` or `join` (tier 1), or `named_t2` / `named_t3` (a named place, `path` ends at the place and `element` is the same word); `ident`: the id of the table, join, group,
-    plot or named place."""
+    plot or named place. `there`: whether the part was written in the recipe when it was chosen (False only for plot defaults not written yet)."""
     key: str
     kind: str
     label: str
@@ -101,6 +101,7 @@ class Selection:
     ident: Optional[str] = None
     holder: Optional[str] = None
     tier: Optional[str] = None
+    there: bool = True
 
     @property
     def place(self) -> Optional[Tuple[str, str, str]]:
@@ -599,7 +600,7 @@ class ScreenModel(FormParts):
         if head == "entity":
             return Selection(key, "entity", "Entity", "entity", ("entity",))
         if head == "defaults":
-            return Selection(key, "defaults", "Plot defaults", "plot_defaults", ("plot_defaults",))
+            return Selection(key, "defaults", "Plot defaults", "plot_defaults", ("plot_defaults",), there=is_there(raw, ("plot_defaults",)))
         if head in ("table", "fields"):
             for path, _body in self._table_items(raw):
                 if path[-1] == rest:
@@ -900,9 +901,9 @@ class ScreenModel(FormParts):
         return InsertItem(sel.steps_path, at, step)
 
     def gone(self, sel: Selection) -> bool:
-        """True when the table, join, plot or place that something would be added to is not in the recipe any more (deleted or renamed by another writer): adding would
-        bring it back. The plot defaults are a block that need not be there; the screen compares whether it was there when the form was drawn."""
-        return sel.kind != "defaults" and not is_there(self.raw(), sel.path)
+        """True when the table, join, plot, place or block of plot defaults that something would be added to was there when `sel` was chosen and is not in the recipe any
+        more (deleted or renamed by another writer): adding would bring it back. Plot defaults not written yet are no loss; the first addition writes them."""
+        return sel.there and not is_there(self.raw(), sel.path)
 
     def add_step(self, sel: Selection, step: dict, *, index: Optional[int] = None, change_shared: bool = False) -> Result:
         """Add one step to the tier (one edit, one undo): at the end, or at `index` (0-based)."""

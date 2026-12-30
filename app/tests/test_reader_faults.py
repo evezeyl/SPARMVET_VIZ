@@ -349,7 +349,7 @@ def test_the_opening_effect_tells_a_fault_of_the_keys_once_and_not_a_recipe_that
     session, log = FakeSession(), reactive.Value([])
     opening_handlers.define_server(
         mock.MagicMock(), mock.MagicMock(), session, bootloader=bootloader, orchestrator=mock.MagicMock(), viz_factory=mock.MagicMock(),
-        safe_input=lambda i, k, d: "tiny" if k == "data_analysis_recipe_id" else d, view_keys=view_keys, recipe_gate_version=reactive.Value(0), opening_state=reactive.Value({}),
+        chosen_recipe=lambda: "tiny", safe_input=lambda i, k, d: "tiny" if k == "data_analysis_recipe_id" else d, view_keys=view_keys, recipe_gate_version=reactive.Value(0), opening_state=reactive.Value({}),
         notify=lambda text, **k: said.append(text), reader_fault=reader_fault.reader_fault_for(session, log))
     with reactive.isolate():
         effects["_open_recipe"]()

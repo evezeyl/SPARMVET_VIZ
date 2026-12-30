@@ -137,7 +137,7 @@ def test_the_question_about_the_example_data_offers_replace_it_per_the_switches(
     boot = SimpleNamespace(is_enabled=lambda flag: flag in flags, available_data_analysis_recipes=["r"], get_default_data_analysis_recipe=lambda: "r")
     view = SimpleNamespace(example_offer=lambda recipe: True, example_data_of=lambda recipe: example)
     trigger = SimpleNamespace(get=lambda: 0)
-    example_data_handlers.define_server(SimpleNamespace(), lambda fn: fn, None, bootloader=boot, orchestrator=view, safe_input=lambda i, key, default: default,
+    example_data_handlers.define_server(SimpleNamespace(), lambda fn: fn, None, bootloader=boot, orchestrator=view, safe_input=lambda i, key, default: default, chosen_recipe=lambda: "r",
                                         session_manager=None, data_refresh_trigger=trigger, recipe_run_version=None)
     html = str(functions["example_data_notice_ui"]())
     assert ('id="example_data_replace"' in html) is offered and 'id="example_data_continue"' in html, html

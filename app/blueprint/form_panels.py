@@ -5,7 +5,7 @@ button with a payload; a Save reads the boxes of one part and writes what change
 
 # @deps
 # provides: class:FormPanels
-# consumes: app/blueprint/form_model.py, app/blueprint/form_text.py, app/blueprint/open_forms.py, app/blueprint/typed_values.py (the screen hands it in)
+# consumes: app/blueprint/field_mark.py, app/blueprint/help_view.py, app/blueprint/form_model.py, app/blueprint/form_text.py, app/blueprint/open_forms.py, app/blueprint/typed_values.py (the screen hands it in)
 # consumed_by: app/blueprint/screen.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 2.2, 2.5)
 # @end_deps
@@ -19,8 +19,11 @@ from typing import Any, Callable, List, Optional
 
 from shiny import reactive, ui
 
+from app.blueprint import words
+from app.blueprint.field_mark import NEW_ENTRY, tagged
 from app.blueprint.form_model import Advice
 from app.blueprint.form_text import LIST_HELP, NOT_SET
+from app.blueprint.help_view import help_parts
 from app.blueprint.open_forms import CHANGED_MEANWHILE, Drawn, Held, content_mark, is_there, mark, mark_at, unmoved
 from app.blueprint.screen_model import Done, Refused
 from app.blueprint.used_panel import click as _click
@@ -129,7 +132,7 @@ class FormPanels:
             if row.control is None:
                 out.append(ui.div(ui.strong(row.label + ": "), row.text, class_="spv-bp-nodenote"))
             else:
-                drawn = self.box(self.box_id(sel, part.ident, row.name), row.label, row.control, rows=3, group=part.ident)
+                drawn = tagged(self.box(self.box_id(sel, part.ident, row.name), row.label, row.control, rows=3, group=part.ident), sel.key, row.path)
                 if row.remove:                                      # the button that removes it stands beside it
                     drawn = ui.div(drawn, _button(f"Remove {row.label}", self.ns("part_remove"), {"part": part.ident, "row": row.name}), class_="spv-bp-boxrow")
                 out.append(drawn)
@@ -158,6 +161,8 @@ class FormPanels:
         else:
             box_id = self.box_id(sel, part.ident, "add value")
             value_box = ui.input_text(box_id, "Text shown", value=self.typed.shown(box_id, "", group), width="100%")
+        path = (*sel.path, part.add, NEW_ENTRY)
+        key_box, value_box = tagged(key_box, sel.key, path), tagged(value_box, sel.key, path)
         return self.part_div(f"add:{part.ident}", self._there(sel), key_box, value_box, ui.div(_button("Add", self.ns("part_add"), part.ident), class_="spv-bp-row"))
 
     @staticmethod
@@ -182,17 +187,19 @@ class FormPanels:
             said = ", ".join(f"{k}: {v}" for k, v in args.items())
             buttons = [_button(label, self.ns("layer_act"), {"act": act, "i": i, "mark": mark(layer), "beside": mark_at(layers, i + step) if step else None})
                        for label, act, step in (("Arguments", "open", 0), ("Up", "up", -1), ("Down", "down", 1), ("Remove", "remove", 0))]
+            asked, told = help_parts("component", str(held.get("name", "(no name)")), self.ns(f"help_layer_{i}"), words.HELP_LAYER.format(number=i + 1))
             # no stamp of its own: each button carries the mark of its layer (Up and Down also that of the layer it changes places with)
             out.append(ui.div(ui.div(ui.strong(f"{i + 1}. {held.get('name', '(no name)')}"), ui.span(f" {said}" if said else "", class_="spv-bp-nodenote")),
-                                     ui.div(*buttons, class_="spv-bp-layerbuttons"), **{"data-layer": str(i), "data-open": "true" if i == chosen else "false"}))
+                              ui.div(*buttons, asked, class_="spv-bp-layerbuttons"), told, **{"data-layer": str(i), "data-open": "true" if i == chosen else "false"}))
         if not layers:
             out.append(ui.div("No layer yet.", class_="spv-bp-nodenote"))
         if sel.kind == "plot":
             out.append(ui.output_ui(self.ns("layer_advices")))      # its own output: drawing the figure does not draw the form again
         new_id = self.box_id(sel, "layers", "new")
         out.append(self.part_div("new layer", self._there(sel),      # adds after the last layer and writes over nothing
-                                 ui.input_selectize(new_id, "Component to add", choices={"": NOT_SET} | {n: n for n in m.component_names()},
-                                                    selected=self.typed.shown(new_id, "", "new layer"), width="100%"),
+                                 tagged(ui.input_selectize(new_id, "Component to add", choices={"": NOT_SET} | {n: n for n in m.component_names()},
+                                                           selected=self.typed.shown(new_id, "", "new layer"), width="100%"), sel.key, (*sel.path, "layers", len(layers))),
+                                 ui.output_ui(self.ns("new_layer_help")),      # its own output: choosing a component does not draw the form again
                                  ui.div(_button("Add layer", self.ns("layer_act"), {"act": "add", "drawing": next(self.drawing)}), class_="spv-bp-row")))
         return ui.div(*out, class_="spv-bp-form", **{"data-part": "layers"})
 
@@ -223,10 +230,11 @@ class FormPanels:
             out.append(self.part_view(m, sel, part))
         types = {"": "Choose a type..."} | {t: t for t in m.type_names()}
         name_id, type_id = self.box_id(sel, "new field", "name"), self.box_id(sel, "new field", "type")
+        new_path = (*sel.path, "input_fields", NEW_ENTRY)
         out.append(self.part_div("new field", self._there(sel),      # a field of that name written meanwhile is refused by `add_field`
                           ui.div("Add a field (a column of the file)", class_="spv-bp-h"),
-                          ui.input_text(name_id, "Name of the column", value=self.typed.shown(name_id, "", "new field"), width="100%"),
-                          ui.input_select(type_id, "Type", choices=types, selected=self.typed.shown(type_id, "", "new field"), width="100%"),
+                          tagged(ui.input_text(name_id, "Name of the column", value=self.typed.shown(name_id, "", "new field"), width="100%"), sel.key, new_path),
+                          tagged(ui.input_select(type_id, "Type", choices=types, selected=self.typed.shown(type_id, "", "new field"), width="100%"), sel.key, new_path),
                           ui.div(_button("Add field", self.ns("field_add"), sel.key), class_="spv-bp-row"), class_="spv-bp-form", **{"data-part": "new field"}))
         return out
 
@@ -245,8 +253,10 @@ class FormPanels:
         @reactive.effect
         @reactive.event(input.part_save)
         def _part_save():
-            m, sel = chosen()
-            if m is None or self.from_another_form("panel"):
+            if self.from_another_form("panel"):
+                return
+            m, sel = chosen()          # after the check, which reads the draft again: a part deleted elsewhere is said there
+            if m is None:
                 return
             ident = str(input.part_save())
             held = self.layer.get() if ident == "layer" else None
@@ -284,8 +294,10 @@ class FormPanels:
         @reactive.effect
         @reactive.event(input.part_remove)
         def _part_remove():
-            m, sel = chosen()
-            if m is None or self.from_another_form("panel"):
+            if self.from_another_form("panel"):
+                return
+            m, sel = chosen()          # after the check, which reads the draft again: a part deleted elsewhere is said there
+            if m is None:
                 return
             act = input.part_remove()
             unchanged = self.guard(m, sel, act["part"], self.part_paths(m, sel, act["part"]))
@@ -301,8 +313,10 @@ class FormPanels:
         @reactive.effect
         @reactive.event(input.part_add)
         def _part_add():
-            m, sel = chosen()
-            if m is None or self.from_another_form("panel"):
+            if self.from_another_form("panel"):
+                return
+            m, sel = chosen()          # after the check, which reads the draft again: a part deleted elsewhere is said there
+            if m is None:
                 return
             part = str(input.part_add())
             key, value = (self.val(self.box_id(sel, part, f"add {end}"), "") for end in ("key", "value"))
@@ -311,8 +325,10 @@ class FormPanels:
         @reactive.effect
         @reactive.event(input.layer_act)
         def _layer_act():
-            m, sel = chosen()
-            if m is None or self.from_another_form("panel"):
+            if self.from_another_form("panel"):
+                return
+            m, sel = chosen()          # after the check, which reads the draft again: a part deleted elsewhere is said there
+            if m is None:
                 return
             act = input.layer_act()
             kind = act["act"]
@@ -367,8 +383,10 @@ class FormPanels:
         @reactive.effect
         @reactive.event(input.field_add)
         def _field_add():
-            m, sel = chosen()
-            if m is None or self.from_another_form("panel"):
+            if self.from_another_form("panel"):
+                return
+            m, sel = chosen()          # after the check, which reads the draft again: a part deleted elsewhere is said there
+            if m is None:
                 return
             name = str(self.val(self.box_id(sel, "new field", "name"), "") or "")
             type_name = str(self.val(self.box_id(sel, "new field", "type"), "") or "")

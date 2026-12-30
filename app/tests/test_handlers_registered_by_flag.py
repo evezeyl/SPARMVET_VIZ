@@ -64,7 +64,7 @@ def _session(monkeypatch, loader) -> set:
     names = _record(monkeypatch)
     monkeypatch.setattr(session_handlers, "bootloader", loader)
     session_handlers.define_session_server(MagicMock(), lambda fn: fn, MagicMock(), session_manager=MagicMock(), current_app_features=None,
-                                           home_state=reactive.Value({}), safe_input=lambda _i, _k, default: default)
+                                           home_state=reactive.Value({}), chosen_recipe=lambda: "r", safe_input=lambda _i, _k, default: default)
     return names
 
 
@@ -72,7 +72,7 @@ def _export(monkeypatch, loader) -> set:
     names = _record(monkeypatch)
     export_handlers.define_export_server(MagicMock(), lambda fn: fn, MagicMock(), bootloader=loader, orchestrator=MagicMock(), viz_factory=MagicMock(),
                                          current_app_features=None, active_cfg=MagicMock(), tier1_anchor=MagicMock(), home_state=reactive.Value({}),
-                                         safe_input=lambda _i, _k, default: default)
+                                         chosen_recipe=lambda: "r", safe_input=lambda _i, _k, default: default)
     return names
 
 
@@ -80,7 +80,7 @@ def _panel_lines(monkeypatch, loader) -> set:
     """The lines of the two panels that other modules hold: the comments lines of HOME and the warning of the ids (HOME's own, its export line)."""
     names = _record(monkeypatch)
     home_theater.register_comments_lines(lambda fn: fn, loader, lambda: None)
-    id_warning_handlers.define_server(MagicMock(), lambda fn: fn, MagicMock(), bootloader=loader, safe_input=lambda _i, _k, default: default,
+    id_warning_handlers.define_server(MagicMock(), lambda fn: fn, MagicMock(), bootloader=loader, chosen_recipe=lambda: "r", safe_input=lambda _i, _k, default: default,
                                       id_run_state=reactive.Value(None))
     return names
 

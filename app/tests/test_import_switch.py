@@ -129,7 +129,7 @@ def _session_world(monkeypatch, tmp_path, enabled):
     for name in ("session_import_upload", "import_bundle_upload", "session_delete_all_btn", "session_delete_all_confirm", "session_delete_one_confirm"):
         live_input.set(name, None)
     session_handlers.define_session_server(
-        live_input, output, SimpleNamespace(on_flushed=lambda fn, once=True: fn()), session_manager=manager, current_app_features=None,
+        live_input, output, SimpleNamespace(on_flushed=lambda fn, once=True: fn()), chosen_recipe=lambda: None, session_manager=manager, current_app_features=None,
         home_state=reactive.Value({}), notification_log=reactive.Value([]), session_processing_issues=reactive.Value([]), safe_input=lambda i, k, d: d)
     zip_path = tmp_path / "x.zip"
     zip_path.write_bytes(b"PK-not-read")

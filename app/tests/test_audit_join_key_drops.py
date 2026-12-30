@@ -454,7 +454,7 @@ class Screen:
         self.home_state = reactive.Value({"data_analysis_recipe_sha256": "a" * 64, "data_batch_hash": "b" * 64})   # data_files is set by `write`
         self.log, self.issues = reactive.Value([]), reactive.Value([])
         session_handlers.define_session_server(
-            self.input, lambda fn: fn, SimpleNamespace(on_flushed=lambda fn, once=True: fn()), session_manager=self.manager,
+            self.input, lambda fn: fn, SimpleNamespace(on_flushed=lambda fn, once=True: fn()), chosen_recipe=lambda: "tiny", session_manager=self.manager,
             current_app_features=None, home_state=self.home_state, notification_log=self.log, session_processing_issues=self.issues,
             safe_input=lambda i, k, d: "tiny" if k == "data_analysis_recipe_id" else d, recipe_raw=(lambda: raw) if raw is not None else None,
             recipe_plans=(lambda: plans) if plans is not None else None)

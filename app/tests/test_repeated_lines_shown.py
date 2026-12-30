@@ -170,7 +170,7 @@ def test_the_warning_on_the_screen_says_what_it_is_about_when_the_ids_are_equal(
     bootloader = SimpleNamespace(project_root=str(tmp_path), allowed_data_folders=(), get_location=lambda key: str(user), is_enabled=lambda flag: False,
                                  get_default_data_analysis_recipe=lambda: "w")
     handlers.define_server(SimpleNamespace(id_warning_read=None, id_warning_show=None, id_warning_hide=None), lambda fn: fn, None, bootloader=bootloader,
-                           safe_input=lambda _input, key, default: default, id_run_state=state)
+                           chosen_recipe=lambda: "w", safe_input=lambda _input, key, default: default, id_run_state=state)
     with reactive.isolate():
         html = str(drawn["id_warning_ui"]())
     assert handlers.REPEATED_TITLE in html and handlers.TITLE not in html and "lines 2 and 4" in html

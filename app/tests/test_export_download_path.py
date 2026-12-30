@@ -114,7 +114,7 @@ def _download_function(world, view_keys, notes, monkeypatch, tier1_anchor=None, 
         current_app_features=SimpleNamespace(get=lambda: "qa"), active_cfg=lambda: cfg,
         tier1_anchor=tier1_anchor or (lambda: pl.DataFrame().lazy()),
         **{"home_state": None, **handler_kwargs},
-        safe_input=lambda _input, key, default: default if values.get(key) is None else values[key], view_keys=lambda: view_keys)
+        chosen_recipe=lambda: recipe_id, safe_input=lambda _input, key, default: default if values.get(key) is None else values[key], view_keys=lambda: view_keys)
     captured["fn"].page_values = values
     return captured["fn"]
 

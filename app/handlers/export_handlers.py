@@ -39,7 +39,6 @@ from app.modules.session_register import portable_path, recipe_file_words
 from shiny import reactive, render, ui
 
 from app.modules import app_versions as _app_versions
-from app.modules.recipe_start import recipe_choice
 from app.modules.temp_folder import temporary_folder
 from app.shared.drawing_note import progress_bar
 from app.shared.write_failure import WriteFailure
@@ -896,6 +895,7 @@ def recipe_of_shown_session(previous: str | None, key_changed: bool, selector_re
 
 
 def define_export_server(input, output, session, *,
+                         chosen_recipe,
                          bootloader, orchestrator, viz_factory,
                          current_app_features, active_cfg,
                          tier1_anchor,
@@ -1315,7 +1315,7 @@ def define_export_server(input, output, session, *,
         dpi = 300 if preset == "web" else 600
         _shown = bundle_text(bootloader)      # every text about a fault that goes into the bundle: no folder of this computer
 
-        data_analysis_recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
+        data_analysis_recipe_id = chosen_recipe()
         try:
             cfg = active_cfg()
             # ADR-089: one set of chained keys for the whole export; every stored stage is checked

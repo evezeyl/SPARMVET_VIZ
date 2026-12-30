@@ -238,7 +238,7 @@ def test_the_bundle_control_is_not_created_without_the_export_panel(tmp_path, mo
         SimpleNamespace(import_bundle_upload=None, export_field_change=None), lambda fn: fn, None,
         bootloader=_Bootloader(world, flags), orchestrator=world.orch, viz_factory=None,
         current_app_features=SimpleNamespace(get=lambda: "qa"), active_cfg=lambda: None, tier1_anchor=None,
-        home_state=None, safe_input=lambda _i, key, default: default, view_keys=lambda: None)
+        home_state=None, safe_input=lambda _i, key, default: default, view_keys=lambda: None, chosen_recipe=lambda: None)
     if "export_enabled" in flags:
         assert ('id="import_bundle_upload"' in str(shown["system_tools_ui"]())) is present, flags
     else:
