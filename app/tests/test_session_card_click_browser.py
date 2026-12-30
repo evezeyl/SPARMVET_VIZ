@@ -169,10 +169,11 @@ def test_a_double_click_makes_one_new_session_and_deletes_it_once(page: Page, de
     assert _sessions(dev_app) == one_more
     wait_notice_said(page, "Session deleted")
     assert len(notices_said(page, "Session deleted")) == 1, notices_said(page, "Session deleted")
-    # the deleted session held the view's data: HOME asks again which data to use, the page answers "Continue", and with several earlier sessions on these data the app opens none and says so (D-1339)
-    wait_notice_said(page, "Several sessions of the template", timeout=120_000)
+    # the deleted session was the new one: the earlier sessions of the template are listed again, and nothing is asked or said to be copied before the user chooses (D-1058)
+    expect(page.locator("#home_session_list")).to_be_visible(timeout=60_000)
+    expect(page.locator("#home_example_data_notice")).to_have_count(0)
     wait_shiny(page, 120_000)
-    errors = page.locator("#shiny-notification-panel .shiny-notification-error").all_inner_texts()
-    assert len(errors) <= 1 and all("Several sessions of the template" in e for e in errors), errors      # none other; the expected one goes by itself after some seconds
-    assert len(notices_said(page, "Several sessions of the template")) == 1, notices_said(page, "Several sessions of the template")
-    assert _sessions(dev_app) == one_more, "no session is made or removed by that answer"
+    assert not notices_said(page, "copied into this session")
+    assert not notices_said(page, "Several sessions of the template")
+    assert _sessions(dev_app) == one_more, "no session is made or removed"
+    refuse_error_notices(page)
