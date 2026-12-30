@@ -5,7 +5,7 @@
 # @end_deps
 
 What the design expects (and what is tested):
-- the bar exists in Audit mode only, is a region labelled "Create an audit step", and its first line names the item shown (not the tab Exploration had); `pipeline-exploration-simple` has none;
+- the bar exists in Audit mode only, is a region labelled "Create an audit step", and its first line names the item shown (not the tab Exploration had) (that an app without the audit has none: `test_every_app_features_starts.py`);
 - the form of a condition is mounted ONCE in the page in both modes (the ids `fb_col`, `fb_op`, `filter_rows_ui`, ... exist once): no duplicate id, which Shiny reports as a client error;
 - the button Try of a condition is in the Filters panel, to the right of "+ Add", same row, aligned; the column drop has its own Try beside the table; no switch of the kind; each Try is off with a plain
   sentence when the step cannot be tried; the step and its reach are one quiet information line (#d5efec, #0b6358);
@@ -21,16 +21,14 @@ import os
 
 import pytest
 from playwright.sync_api import Page, expect
-from shiny.run import ShinyAppProc
 
 from app.tests.browser_view import add_to_pipeline, set_mode, show_place, show_the_plots_table, stage_condition, try_staged, wait_shiny
 from app.tests.conftest import shiny_app  # noqa: F401
 from app.tests.test_audit_one_plot_browser import RECIPE, _enter_audit, ready  # noqa: F401  (the fixture that opens the demo recipe on the AMR heatmap)
-from app.tests.test_shiny_smoke import _INTERACTIVE_APP_FEATURES, _load_data_analysis_recipe, _wait_shiny
+from app.tests.test_shiny_smoke import _INTERACTIVE_APP_FEATURES, _load_data_analysis_recipe
 
 LAUNCH = os.environ.get("SPARMVET_APP_FEATURES", "developer")
 NEEDS_AUDIT = pytest.mark.skipif(LAUNCH not in _INTERACTIVE_APP_FEATURES or LAUNCH == "pipeline-exploration-simple", reason="needs the audit")
-NO_AUDIT = pytest.mark.skipif(LAUNCH != "pipeline-exploration-simple", reason="pipeline-exploration-simple only")
 FORM_IDS = ("fb_col", "fb_op", "filter_rows_ui", "filter_form_ui", "filter_controls_ui", "filter_add_row", "filter_reset")
 
 
@@ -220,11 +218,3 @@ def test_the_controls_of_the_step_come_in_reading_order_by_the_keyboard(ready: P
     assert order.index("SUMMARY") < order.index("trial_discard"), order    # the fold-out, then its controls
     labels = page.evaluate("() => [...document.querySelectorAll('.spv-stepbar input[type=radio], .spv-stepbar input[type=text]')].every(e => !!(e.labels && e.labels.length) || !!e.getAttribute('aria-label'))")
     assert labels, "every control of the bar has a label"
-
-
-@NO_AUDIT
-def test_without_the_audit_there_is_no_bar(page: Page, shiny_app: ShinyAppProc):
-    page.goto(shiny_app.url)
-    page.wait_for_selector(".nav-link:has-text('Quality Control')", timeout=90_000)
-    _wait_shiny(page, 60_000)
-    assert page.locator(".spv-stepbar").count() == 0 and page.locator("#step_try").count() == 0 and page.locator("#step_try_drop").count() == 0

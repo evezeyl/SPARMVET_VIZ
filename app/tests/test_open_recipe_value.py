@@ -109,7 +109,7 @@ def test_only_the_server_asks_for_the_deployments_recipe_and_only_the_writer_fol
 def test_no_new_place_reads_the_recipe_selector():
     """The open recipe is the value `chosen_recipe`. These places read the selector itself on purpose (the writer, the recipe gate which judges the page's choice, the export which compares with the
     page, the tie key of the chooser); one more direct read, in any file of the app, must be looked at."""
-    read = re.compile(r"""(?:safe_input\(\s*input,\s*|\binput\.|\binput\[\s*)["']?(?:data_analysis_recipe_id\b|EXPORT_RECIPE_SELECTOR\b)""")
+    read = re.compile(r"""(?:safe_input\(\s*(?:input_obj\s*=\s*)?(?:session\.)?input,\s*(?:key\s*=\s*)?|getattr\(\s*(?:session\.)?input,\s*|\binput\.|\binput\[\s*)["']?(?:data_analysis_recipe_id\b|EXPORT_RECIPE_SELECTOR\b)""")
     found = Counter()
     for path in (ROOT / "app").rglob("*.py"):
         if "tests" not in path.parts:

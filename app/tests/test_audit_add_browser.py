@@ -1,8 +1,9 @@
 """Add a tried audit step to the audit pipeline, in the browser (FLOW-2 of the new Audit flow; ledger D-0656, D-0662, D-0669, D-0670, D-0672, D-0302, D-0314).
 
-Run, with ghost save ON for the session checks (the checks that need it are skipped under `qa`, where ghost save is off):
-    PYTHONPATH=. SPARMVET_APP_FEATURES=developer ./.venv/bin/python -m pytest app/tests/test_audit_add_browser.py -q
-and for the last test `SPARMVET_DATA_ANALYSIS_RECIPE=1_test_data_ST22_dummy SPARMVET_APP_FEATURES=pipeline-exploration-simple` (no audit: no Try, no Add).
+Run:
+    PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_audit_add_browser.py -q
+The checks that read the session file and the audit log need ghost save, which `qa` has off: they are in `test_audit_add_ghost_browser.py`, which starts its own app with it on.
+That the app without the audit shows no Try and no Add is checked in `test_every_app_features_starts.py`.
 
 # @deps
 # consumes: app/handlers/trial_handlers.py (the panel, the marks, the reason, Add), app/handlers/audit_stack.py (the cards, the bin, the session save), app/modules/audit_add.py (the words), app/tests/test_audit_try_browser.py (the fixtures)
@@ -21,26 +22,18 @@ What a person does and sees, on the demo `1_test_data_ST22_dummy` (Audit mode), 
 
 Mutation index (each seen failing): MUTATION W1 `_add_at` writes every place at once (headless test too); MUTATION W2 the Restore reads an older session file (the removal does not save).
 """
-import json
-import os
 from pathlib import Path
 
-import polars as pl
 import pytest
 from playwright.sync_api import Page, expect
-from shiny.run import ShinyAppProc
 
 from app.tests.browser_view import ADDING_CLASS, confirm_and_add, preview_rows, show_place, set_mode, wait_preview_rows, wait_shiny
 from app.tests.conftest import shiny_app  # noqa: F401
-from app.modules.audit_log import EVENT_ADDED
 from app.modules.audit_tiers import tier_value
 from app.tests.test_audit_try_browser import (AREA, app_dir, HEATMAP_PLACE, LAUNCH, NEEDS_AUDIT, PANEL, PLOT, RECIPE, back_to_a_clean_page, build_condition, build_list_condition, close_notices, enter_audit,  # noqa: F401
                                               listing, notices, press_try, ready, tables, trial_files, user_data, world)
 from app.tests.test_lineage_view_browser import _line
-from app.tests.test_shiny_smoke import _open_filters_panel, _wait_shiny
 
-GHOST = LAUNCH != "qa"
-NEEDS_GHOST = pytest.mark.skipif(not GHOST, reason="ghost save is off under qa: run with SPARMVET_APP_FEATURES=developer")
 REASON = "poor quality hits below the median identity"
 CARDS = "#audit_nodes_tier3"
 ADD_NOTICE = "Step added to the audit pipeline at"
@@ -52,18 +45,6 @@ def _the_test_process_bootloader_is_started_before_any_trial():
     """The first use of the Bootloader in THIS process removes every folder of `audit_trial` (its start-of-app clean-up, `steps_effect.clean_trials`), the live trial of the app under test included.
     Starting it here, before the first trial, keeps a test that reads the trial folder honest when it is run alone."""
     user_data()
-
-
-def newest_session_steps() -> list:
-    """The audit steps of the newest session file written in the user's folder (ghost save on), [] when there is none."""
-    root = app_dir("sessions")
-    files = sorted(root.glob("*/audits/*/audit_*.json"), key=lambda p: p.stat().st_mtime_ns) if root.is_dir() else []
-    return json.loads(files[-1].read_text())["audit_pipeline"] if files else []
-
-
-def session_file_count() -> int:
-    root = app_dir("sessions")
-    return len(list(root.glob("*/audits/*/audit_*.json"))) if root.is_dir() else 0
 
 
 def reason_box(page: Page):
@@ -87,119 +68,6 @@ def try_at_resfinder(page: Page, tables) -> None:
     build_condition(page, "identity", "lt", tables["threshold"])
     press_try(page)
     expect(page.locator(PANEL)).to_be_visible(timeout=60_000)
-
-
-@NEEDS_AUDIT
-def test_add_after_the_mark_and_the_reason_writes_the_step_and_it_equals_a_fresh_computation(ready: Page, tables, world):
-    page = ready
-    try_at_resfinder(page, tables)
-    panel = page.locator(PANEL)
-    entry = page.locator("#trial_entry_ui")
-    expect(entry).to_contain_text("is not added yet. It would be written at")
-    assert page.locator("input[id^='trial_verified_']").count() == 0, "D-0782: there is no separate tick"
-    expect(page.locator(ADD)).to_be_disabled()
-    expect(page.locator(".spv-trial-add")).to_contain_text("Write a reason to add this step")
-    page.locator("input[id^='trial_initials_']").fill("AB")
-    page.locator("input[id^='trial_initials_']").press("Tab")
-    reason_box(page).fill(REASON)
-    reason_box(page).press("Tab")
-    wait_shiny(page)
-    expect(page.locator(ADD)).to_be_enabled(timeout=15_000)
-    expect(panel).to_be_visible()                                                       # typing the reason kept the trial
-    assert trial_files(), "the trial's tables are in the trial's own folder until the step is added"
-    sessions_before = session_file_count()
-    page.locator(ADD).click()
-    expect(page.locator("#shiny-notification-panel")).to_contain_text(f"{ADD_NOTICE}", timeout=60_000)      # read before the quiet page: the line stays 8 s
-    expect(page.locator("#shiny-notification-panel")).to_contain_text("Written at 1 of 1 place", timeout=30_000)
-    wait_shiny(page, 60_000)
-    expect(page.locator(PANEL)).to_have_count(0, timeout=15_000)
-    assert trial_files() == [], "the trial's folder is empty after Add"
-    expect(page.locator(CARDS)).to_contain_text("Written at T1: ResFinder", timeout=20_000)
-    expect(page.locator(CARDS)).to_contain_text("User verified")
-    expect(page.locator(CARDS)).to_contain_text("AB)")                                  # the initials typed once are on the card
-    expect(page.locator(CARDS)).not_to_contain_text("PENDING")
-    assert page.locator("#audit_pending_badge_ui").count() == 0 and page.locator(".audit-pending-badge").count() == 0, "FLOW-3: there is no Pending badge any more"
-    wait_preview_rows(page, tables["kept_resfinder"], timeout=60_000)
-    expect(page.locator("#shown_band_ui")).to_contain_text("Audited: Steps applied to Recipe")
-    expect(page.locator("#shown_band_ui")).not_to_contain_text("TRIAL")
-    audited = world.audit().place_lazy(RECIPE, "T1:ResFinder", [world.node(place="T1:ResFinder", params={"column": "identity", "op": "lt", "value": tables["threshold"], "na": "remove", "dtype": "Float64"})], world.plans)
-    assert audited.collect().height == tables["kept_resfinder"], "the table shown equals a fresh computation of the audit copy with the step appended"
-    show_place(page, HEATMAP_PLACE, keep_chosen=False)
-    wait_preview_rows(page, tables["fresh_plot_after_resfinder_step"], timeout=60_000)   # the plot built from it equals a fresh audit copy with the step appended
-    assert page.locator("#filter_remove_0").count() == 0, "the staged condition is cleared"
-    if GHOST:
-        steps = newest_session_steps()
-        assert session_file_count() == sessions_before + 1, "one session file written by the Add"
-        assert [(n["place"], n["reason"], n["user_verified"]) for n in steps if n["reason"] == REASON] == [("T1:ResFinder", REASON, True)]
-        assert all(n.get("verified_at") for n in steps if n["reason"] == REASON) and all(n.get("applied_at") for n in steps if n["reason"] == REASON)
-        assert [n.get("verified_by") for n in steps if n["reason"] == REASON] == ["AB"] and all(n.get("decision_places") == ["T1:ResFinder"] for n in steps if n["reason"] == REASON)
-    show_place(page, "T1:ResFinder", keep_chosen=False)
-    wait_preview_rows(page, tables["kept_resfinder"], timeout=60_000)
-    page.locator("[id^='t3_delete_']").first.click()                                    # the bin of the step: as today
-    wait_shiny(page)
-    wait_preview_rows(page, tables["resfinder"].height, timeout=60_000)
-    expect(page.locator(CARDS)).not_to_contain_text("Written at T1: ResFinder")
-    if GHOST:
-        assert [n for n in newest_session_steps() if n["reason"] == REASON] == [], "the removal saved the session: a Restore does not bring the step back"
-
-
-@NEEDS_AUDIT
-def test_two_places_are_written_one_at_a_time_with_one_reason_and_the_other_place_is_tried_again(ready: Page, tables):
-    page = ready
-    enter_audit(page)
-    victim = tables["resfinder"]["sample_id"].drop_nulls().unique().sort()[0]
-    show_place(page, "T1:ResFinder", keep_chosen=True)
-    _line(page, "T1:Quality_metrics").click()
-    wait_shiny(page)
-    build_list_condition(page, "sample_id", "not_in", victim)
-    press_try(page)
-    panel = page.locator(PANEL)
-    expect(panel).to_be_visible(timeout=60_000)
-    entry = page.locator("#trial_entry_ui")
-    expect(entry).to_contain_text("written at 0 of 2 places")
-    expect(entry).to_contain_text("Nothing is written at a pending place")
-    expect(page.locator(ADD)).to_have_count(2, timeout=15_000)          # the buttons are drawn by an output of their own: wait for them, a count taken at once raced it
-    reason_box(page).fill(REASON)
-    reason_box(page).press("Tab")
-    expect(page.locator(ADD).first).to_be_enabled(timeout=15_000)
-    page.locator(ADD).first.click()                                                     # ONE place
-    # the line stays some seconds and the page can compute longer than that: it is read BEFORE waiting for the quiet page (as in `browser_view.add_to_pipeline`)
-    expect(page.locator("#shiny-notification-panel")).to_contain_text("Written at 1 of 2 places", timeout=90_000)
-    expect(page.locator("#shiny-notification-panel")).to_contain_text("recomputed on the new state", timeout=30_000)
-    wait_shiny(page, 60_000)
-    expect(entry).to_contain_text("written at 1 of 2 places")
-    expect(page.locator(ADD), "the other place is still pending").to_have_count(1, timeout=15_000)
-    assert reason_box(page).count() == 0 and REASON in entry.inner_text(), "the reason is locked: the same at every place"
-    expect(page.locator("[id^='t3_delete_']"), "nothing is written at the pending place").to_have_count(1, timeout=15_000)
-    if GHOST:
-        mine = [n for n in newest_session_steps() if n["reason"] == REASON]
-        assert len(mine) == 1 and sorted(mine[0]["decision_places"]) == ["T1:Quality_metrics", "T1:ResFinder"] and mine[0]["user_verified"] is True
-    page.locator(ADD).first.click()                                                     # the other place
-    wait_shiny(page, 60_000)
-    expect(page.locator(PANEL)).to_have_count(0, timeout=15_000)
-    expected = {"ResFinder": tables["resfinder"].filter(pl.col("sample_id") != victim).height, "Quality metrics": tables["quality"].filter(pl.col("sample_id") != victim).height}
-    show_place(page, "T1:ResFinder", keep_chosen=True)
-    wait_preview_rows(page, expected["ResFinder"], timeout=60_000)
-    expect(page.locator(CARDS)).to_contain_text("User verified")
-    show_place(page, "T1:Quality_metrics", keep_chosen=True)
-    wait_preview_rows(page, expected["Quality metrics"], timeout=60_000)
-    if GHOST:
-        mine = [n for n in newest_session_steps() if n["reason"] == REASON]
-        assert sorted((n["place"], n["user_verified"]) for n in mine) == [("T1:Quality_metrics", True), ("T1:ResFinder", True)]
-    # BEFORE the removal the card says the step is written at two places and that the bin removes it at this one only (Eve 2026-12-01)
-    expect(page.locator(CARDS)).to_contain_text("This step is written at 2 places", timeout=15_000)
-    expect(page.locator(CARDS)).to_contain_text("remove it at each place")
-    assert "written at 2 places" in (page.locator("[id^='t3_delete_']").first.get_attribute("title") or "")
-    # removal at ONE place keeps the step at the other (D-0780, D-0790)
-    page.locator("[id^='t3_delete_']").first.click()
-    wait_shiny(page)
-    expect(page.locator("#shiny-notification-panel")).to_contain_text("this step until you remove it there", timeout=15_000)
-    if GHOST:
-        assert len([n for n in newest_session_steps() if n["reason"] == REASON]) == 1
-    show_place(page, "T1:ResFinder", keep_chosen=False)                                   # the right panel lists the steps that reach the item shown: the other place is shown to be removed
-    remove_every_step(page)
-    if GHOST:
-        assert [n for n in newest_session_steps() if n["reason"] == REASON] == []
 
 
 # Both clicks and the reading of the page happen before any answer of the server can be handled: one script, and the reading waits one timer turn only.
@@ -401,52 +269,6 @@ def test_the_initials_typed_last_are_shown_and_recorded_when_the_new_box_is_fill
 
 
 @NEEDS_AUDIT
-@NEEDS_GHOST
-def test_initials_typed_while_the_add_runs_are_the_ones_in_the_session_file_and_the_audit_log(ready: Page, tables):
-    """The record says who added a step, and a wrong name there is not seen on the screen. The second press is made by the page the moment the button works again, with the new boxes filled late
-    (`_LATE_BOXES`): the box must show the newer initials at that press."""
-    page = ready
-    enter_audit(page)
-    victim = tables["resfinder"]["sample_id"].drop_nulls().unique().sort()[0]
-    show_place(page, "T1:ResFinder", keep_chosen=True)
-    _line(page, "T1:Quality_metrics").click()
-    wait_shiny(page)
-    build_list_condition(page, "sample_id", "not_in", victim)
-    press_try(page)
-    expect(page.locator(ADD)).to_have_count(2, timeout=60_000)
-    reason_box(page).fill(REASON)
-    reason_box(page).press("Tab")
-    expect(page.locator(ADD).first).to_be_enabled(timeout=15_000)
-    initials = page.locator("input[id^='trial_initials_']")
-    initials.fill("AB")
-    initials.press("Tab")
-    wait_shiny(page)
-    page.evaluate(_LATE_BOXES)
-    try:
-        page.evaluate(_PRESS_AS_SOON_AS_IT_WORKS)
-        page.locator(ADD).first.focus()
-        page.keyboard.press("Enter")
-        page.wait_for_function("() => document.querySelector(\"input[id^='trial_reason_']\").readOnly", timeout=5_000)
-        initials.fill("JD")
-        assert _adding(page), "typed while the app worked; if not, the add was too fast for this test"
-        page.wait_for_function("() => window.__spvShownAtPress !== undefined", timeout=90_000)
-        assert page.evaluate("window.__spvShownAtPress") == "JD"
-        expect(page.locator(PANEL)).to_have_count(0, timeout=90_000)
-        wait_shiny(page, 60_000)
-    finally:
-        page.evaluate(_BOXES_ON_TIME)
-    expected = [("T1:ResFinder", "AB"), ("T1:Quality_metrics", "JD")]
-    assert [(step["place"], step["verified_by"]) for step in newest_session_steps()] == expected
-    log = max(app_dir("logs").rglob("*.audit_log.jsonl"), key=lambda path: path.stat().st_mtime_ns)
-    added = [record["who"] for record in map(json.loads, log.read_text().splitlines()) if record["event"] == EVENT_ADDED]
-    assert added[-2:] == [who for _place, who in expected]
-    show_place(page, "T1:ResFinder", keep_chosen=False)
-    remove_every_step(page)
-    show_place(page, "T1:Quality_metrics", keep_chosen=False)
-    remove_every_step(page)
-
-
-@NEEDS_AUDIT
 def test_after_a_taken_add_the_focus_goes_to_the_note_of_the_place_still_pending_and_a_person_who_moved_is_left_alone(ready: Page, tables):
     page = ready
     enter_audit(page)
@@ -480,25 +302,6 @@ def test_after_a_taken_add_the_focus_goes_to_the_note_of_the_place_still_pending
 
 
 @NEEDS_AUDIT
-def test_a_double_click_adds_the_step_once(ready: Page, tables):
-    page = ready
-    try_at_resfinder(page, tables)
-    reason_box(page).fill(REASON)
-    reason_box(page).press("Tab")
-    expect(page.locator(ADD)).to_be_enabled(timeout=15_000)
-    sessions_before = session_file_count()
-    page.locator(ADD).dblclick()
-    # the line stays 8 s and the page can compute longer than that after an add: it is read before waiting for the quiet page (as in the demo walk)
-    expect(page.locator("#shiny-notification-panel")).to_contain_text(ADD_NOTICE, timeout=60_000)
-    assert notices(page).count(ADD_NOTICE) == 1
-    wait_shiny(page, 60_000)
-    expect(page.locator("[id^='t3_delete_']")).to_have_count(1, timeout=15_000)
-    wait_preview_rows(page, tables["kept_resfinder"], timeout=60_000)
-    if GHOST:
-        assert session_file_count() == sessions_before + 1 and len([n for n in newest_session_steps() if n["reason"] == REASON]) == 1
-
-
-@NEEDS_AUDIT
 def test_a_changed_condition_ends_the_trial_and_the_reason_typed_is_kept_as_a_draft(ready: Page, tables):
     page = ready
     try_at_resfinder(page, tables)
@@ -516,54 +319,6 @@ def test_a_changed_condition_ends_the_trial_and_the_reason_typed_is_kept_as_a_dr
     assert reason_box(page).input_value() == REASON, "the reason typed is a draft: it is not lost with the trial"
     page.locator("#trial_discard").click()
     wait_shiny(page)
-
-
-@NEEDS_AUDIT
-@NEEDS_GHOST
-def test_a_restore_brings_back_an_added_step_with_its_mark_and_not_a_removed_one(ready: Page, tables):
-    page = ready
-    try_at_resfinder(page, tables)
-    reason_box(page).fill(REASON)
-    reason_box(page).press("Tab")
-    expect(page.locator(ADD)).to_be_enabled(timeout=15_000)
-    page.locator(ADD).click()
-    wait_shiny(page, 60_000)
-    expect(page.locator(CARDS)).to_contain_text("Written at T1: ResFinder", timeout=30_000)
-    from app.modules.session_manager import SessionManager
-    from app.modules.session_manager import session_input_id_parts
-    from app.src.bootloader import bootloader
-    manager = SessionManager(bootloader.get_location("user_data"))
-    newest = sorted((app_dir("sessions")).glob("*/audits/*/audit_*.json"), key=lambda p: p.stat().st_mtime_ns)[-1]
-    key = json.loads(newest.read_text())["session_id"]
-    safe = session_input_id_parts([s["session_id"] for s in manager.list_all_sessions()])[key]
-    if not page.locator(f"#session_restore_{safe}").is_visible():
-        page.locator("#nav_accordion").get_by_text("Session", exact=True).first.click()
-        wait_shiny(page)
-    page.locator(f"#session_restore_{safe}").click()
-    wait_shiny(page, 60_000)
-    expect(page.locator(CARDS)).to_contain_text("Written at T1: ResFinder", timeout=30_000)
-    expect(page.locator(CARDS)).to_contain_text("User verified")
-    show_place(page, "T1:ResFinder", keep_chosen=False)
-    page.locator("[id^='t3_delete_']").first.click()                                    # remove it: the session is saved without it
-    wait_shiny(page)
-    expect(page.locator("[id^='t3_delete_']")).to_have_count(0, timeout=15_000)
-    page.locator(f"#session_restore_{safe}").click()
-    wait_shiny(page, 60_000)
-    expect(page.locator(CARDS)).not_to_contain_text("Written at T1: ResFinder")
-    assert page.locator("[id^='t3_delete_']").count() == 0, "the removed step did not come back with a Restore"
-
-
-@pytest.mark.skipif(LAUNCH != "pipeline-exploration-simple", reason="run with SPARMVET_APP_FEATURES=pipeline-exploration-simple")
-def test_without_the_audit_there_is_no_add(page: Page, shiny_app: ShinyAppProc):
-    page.goto(shiny_app.url)
-    page.wait_for_selector("#nav_accordion", timeout=30_000)
-    page.wait_for_selector(".nav-link:has-text('Quality Control')", timeout=120_000)
-    _wait_shiny(page)
-    _open_filters_panel(page)
-    page.locator("#filter_add_row").wait_for(state="attached", timeout=30_000)
-    for element in ("#step_try", "button[id^='place_add_']", "#trial_discard", "#trial_entry_ui .spv-trial-entry"):
-        assert page.locator(element).count() == 0, element
-    expect(page.locator(".spv-trial-panel")).to_have_count(0)
 
 
 @NEEDS_AUDIT
