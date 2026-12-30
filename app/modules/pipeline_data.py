@@ -54,8 +54,9 @@ class PipelineSetting:
 
 def resolve_pipeline_data(deployment_config: Mapping, environ: Mapping) -> PipelineSetting:
     """The pipeline data file: `SPARMVET_PIPELINE_DATA` when it is set and not empty, else the deployment's `pipeline_data`, else none (D-1007, option c: the variable overrides
-    the setting for one run, as SPARMVET_DATA_ANALYSIS_RECIPE does for the default recipe). A path of this file that is not absolute is relative to the folder the app is started
-    from, also when the deployment has `project_root`. The type of the setting is checked by the bootloader."""
+    the setting for one run, as SPARMVET_DATA_ANALYSIS_RECIPE does for the default recipe). Where the file is: a path given by the setting or the variable that is not absolute is
+    relative to the folder the app is started from, also when the deployment has `project_root`. The paths written INSIDE the file start elsewhere: at the deployment's
+    `project_root`, without one at the start folder (D-1048; `server.new_home_orchestrator`). The type of the setting is checked by the bootloader."""
     value = (environ or {}).get(PIPELINE_DATA_ENV)
     if value and str(value).strip():
         return PipelineSetting(Path(str(value).strip()), ENV_SOURCE)
