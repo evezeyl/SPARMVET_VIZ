@@ -29,6 +29,7 @@ from playwright.sync_api import Page, expect
 
 from app.tests.browser_view import ADDING_CLASS, confirm_and_add, preview_rows, show_place, set_mode, wait_preview_rows, wait_shiny
 from app.tests.conftest import shiny_app  # noqa: F401
+from app.modules.audit_add import ADD_ADVICE
 from app.modules.audit_tiers import tier_value
 from app.tests.test_audit_try_browser import (AREA, app_dir, HEATMAP_PLACE, LAUNCH, NEEDS_AUDIT, PANEL, PLOT, RECIPE, back_to_a_clean_page, build_condition, build_list_condition, close_notices, enter_audit,  # noqa: F401
                                               listing, notices, press_try, ready, tables, trial_files, user_data, world)
@@ -316,6 +317,7 @@ def test_a_changed_condition_ends_the_trial_and_the_reason_typed_is_kept_as_a_dr
     build_condition(page, "identity", "lt", tables["threshold"])
     press_try(page)
     expect(page.locator("#trial_entry_ui")).to_contain_text("is not added yet. It would be written at", timeout=60_000)
+    expect(page.locator("#trial_entry_ui .spv-trial-advice")).to_have_text(ADD_ADVICE)      # D-0094: purpose and advice where the step is added
     assert reason_box(page).input_value() == REASON, "the reason typed is a draft: it is not lost with the trial"
     page.locator("#trial_discard").click()
     wait_shiny(page)

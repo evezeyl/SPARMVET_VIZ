@@ -20,11 +20,12 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_audit_add.py -q
 """
 import copy
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
-from app.modules.audit_add import (ADD_LABEL, NOT_MARKED, REASON_NEEDED_LINE, added_notice, can_add, counter_line, coverage_sentences, decision_ids, decisions, leave_question, pending_places, reason_tags,
+from app.modules.audit_add import (ADD_ADVICE, ADD_LABEL, NOT_MARKED, REASON_NEEDED_LINE, added_notice, can_add, counter_line, coverage_sentences, decision_ids, decisions, leave_question, pending_places, reason_tags,
                                    removal_notice, several_places_line, stamp_added, verified_card_line, written_places)
 from app.modules.audit_places import nodes_signature, place_namer, place_step_records, steps_by_place_yaml
 from app.modules.session_manager import make_audit_step
@@ -232,3 +233,9 @@ def test_jump_notice_says_why_the_page_moved_only_when_it_moved():
                                          ("sample #3 of 4", ()), ("#2nd-run", ("#2nd-run",)), ("C#major a##b x/#anchor", ()), ("", ()), (None, ())])
 def test_the_tags_of_a_reason(reason, tags):
     assert reason_tags([{"reason": reason}]) == tags
+
+
+def test_the_help_of_home_gives_the_same_advice_as_the_audit_panel():
+    """D-0094: one text for the advice; the help repeats the line of the panel and must not drift from it. MUTATION (seen failing): the help without the line."""
+    help_text = (Path(__file__).resolve().parents[1] / "src" / "help" / "home.md").read_text(encoding="utf-8")
+    assert ADD_ADVICE in help_text
