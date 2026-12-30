@@ -159,7 +159,8 @@ def test_the_box_goes_with_its_name_when_the_page_scrolls(page: Page):
     scroll_to(150)
     expect(tip).to_be_visible()
     _beside(tip, name)
-    scroll_to(600)      # the name is above the part that scrolls, though still inside the window or not
+    scroll_to(250)      # the name is above the part that scrolls, but still inside the window: only the part cuts it off
+    assert name.bounding_box()["y"] > 0
     expect(tip).to_be_hidden()
     scroll_to(100)
     expect(tip).to_be_visible()
@@ -175,6 +176,32 @@ def test_the_box_goes_with_its_name_when_the_page_scrolls(page: Page):
     page.mouse.wheel(0, 100)      # the name leaves the pointer
     page.wait_for_function("() => document.getElementById('part').scrollTop >= 200")
     assert name.bounding_box()["y"] < at["y"] - at["height"]
+    expect(tip).to_be_hidden()
+
+
+def test_after_the_pointer_visits_another_name_the_box_of_the_focused_name_comes_back(page: Page):
+    """A page of its own: the focus stays on one name while the pointer visits another; after Escape nothing comes back."""
+    page.set_viewport_size({"width": 900, "height": 600})
+    page.set_content('<p style="margin-top:50px"><span id="a" tabindex="0" data-column-note="first note">one</span></p>'
+                     '<p style="margin-top:200px"><span id="b" tabindex="0" data-column-note="second note">two</span></p>')
+    page.add_style_tag(path=str(REPO / "config" / "ui" / "theme.css"))
+    page.add_script_tag(path=str(REPO / "app" / "src" / "www" / "column_notes.js"))
+    first, second, tip = page.locator("#a"), page.locator("#b"), page.locator("#spv-colnote-tip")
+
+    first.focus()
+    second.hover()
+    expect(tip).to_have_text("second note")
+    page.mouse.move(880, 5)
+    expect(tip).to_be_visible()
+    expect(tip).to_have_text("first note")
+    expect(first).to_have_attribute("aria-describedby", "spv-colnote-tip")
+    _beside(tip, first)
+
+    page.keyboard.press("Escape")
+    expect(tip).to_be_hidden()
+    second.hover()
+    expect(tip).to_have_text("second note")
+    page.mouse.move(880, 5)
     expect(tip).to_be_hidden()
 
 

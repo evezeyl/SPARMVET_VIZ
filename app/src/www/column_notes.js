@@ -6,6 +6,7 @@
   "use strict";
   var TIP_ID = "spv-colnote-tip";
   var shownFor = null;
+  var dismissed = null;      // the focused name whose box was closed with Escape
   var SCROLL_KEYS = {
     ArrowDown: function (box) { return 20; }, ArrowUp: function (box) { return -20; },
     PageDown: function (box) { return box.clientHeight; }, PageUp: function (box) { return -box.clientHeight; },
@@ -79,19 +80,23 @@
   }
 
   document.addEventListener("mouseover", function (event) { var t = noted(event); if (t && t !== shownFor) show(t); });
-  document.addEventListener("focusin", function (event) { var t = noted(event); if (t) show(t); });
+  document.addEventListener("focusin", function (event) { var t = noted(event); if (t) { dismissed = null; show(t); } });
   document.addEventListener("mouseout", function (event) {
     if (!shownFor) return;
     var box = tip();
     if (!box.contains(event.target) && noted(event) !== shownFor) return;
     var to = event.relatedTarget;
     if (to && (box.contains(to) || shownFor.contains(to))) return;
-    if (document.activeElement !== shownFor) hide();
+    if (document.activeElement === shownFor) return;
+    hide();
+    // the pointer only visited: the box of the name that has the focus comes back
+    var focused = document.activeElement;
+    if (focused && focused !== dismissed && focused.matches("[data-column-note]")) { show(focused); follow(); }
   });
   // a click into the box (to scroll it or to select its words) takes the focus off the name; the box stays while the pointer is in it
   document.addEventListener("focusout", function (event) { if (noted(event) === shownFor && shownFor && !tip().matches(":hover")) hide(); });
   document.addEventListener("keydown", function (event) {
-    if (event.key === "Escape") { hide(); return; }
+    if (event.key === "Escape") { dismissed = document.activeElement; hide(); return; }
     var box = shownFor ? tip() : null;
     if (!box || event.target !== shownFor || !SCROLL_KEYS.hasOwnProperty(event.key) || box.scrollHeight <= box.clientHeight) return;
     box.scrollTop += SCROLL_KEYS[event.key](box);
