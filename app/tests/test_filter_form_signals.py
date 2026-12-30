@@ -7,6 +7,13 @@ reactive pattern, and the real handler's Effect defined with stand-ins (it does 
 Why a file of its own: the tests here need no browser. In a browser file the usual headless run leaves them out, and a handler that gained an argument broke them unseen.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_filter_form_signals.py -q
+
+# @deps
+# provides: —
+# consumes: app/handlers/filter_and_audit_handlers.py, app/modules/t3_audit_engine.py, app/modules/session_manager.py, app/shared/build.py, app/tests/audit_nodes.py
+# consumed_by: —
+# doc: .claude/design/spaces/HOME.md
+# @end_deps
 """
 import asyncio
 from types import SimpleNamespace
