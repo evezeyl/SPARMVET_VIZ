@@ -14,7 +14,7 @@ opens Gallery (or Blueprint) and returns. Everything is as it was left. The snap
 import os
 
 import pytest
-from playwright.sync_api import Page
+from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
 from app.modules.frame_widths import BLUEPRINT
@@ -281,6 +281,25 @@ def test_audit_with_a_trial_comes_back_as_it_was(home: Page, space: str):
     assert before["mode"] == "audit" and before["compare"] is True and before["trial_panel"] == "present" and before["chosen_places"] == [PLACE], before
     assert before["data_panel_open"] is False, before
     _assert_back(page, space, before)
+
+
+@NEEDS_AUDIT
+def test_the_folded_answer_of_a_trial_stays_folded_and_a_new_try_opens_it(home: Page):
+    page = home
+    _audit_state(page, with_trial=True)
+    answer = page.locator("details.spv-trial-panel")
+    expect(answer).to_have_attribute("open", "")
+    page.locator(".spv-trial-summary-line").click()          # the user folds the answer away
+    page.wait_for_timeout(700)
+    wait_shiny(page)
+    expect(answer).not_to_have_attribute("open", "")
+    _round_trip(page, "Gallery")
+    expect(answer).to_have_count(1)
+    expect(answer).not_to_have_attribute("open", "")
+    show_place(page, PLACE)          # a condition is tried at a table, not at the figure that was shown
+    stage_condition(page, "identity", "lt", 96)
+    try_staged(page)          # a new Try, made while the old answer is folded: the new one is open
+    expect(answer).to_have_attribute("open", "", timeout=60_000)
 
 
 @NEEDS_AUDIT

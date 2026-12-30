@@ -408,7 +408,7 @@ D-0850 point 1 (a table shows a plot only when it is the table that plot reads) 
 2. The control "This step reaches", when it is offered (below).
 3. ONE quiet information line (the light teal `#d5efec`, text `#0b6358`, normal weight, no strong border; D-1491): the step in words (the staged rows, or the columns the chooser does not select) and the one sentence that says which place will hold the step and which plots it reaches. The trial result stays in the centre.
 4. The column drop's own button Try, beside the table (D-1490). When it cannot be tried it is off, with one plain sentence: no table shown for a drop; no column deselected (D-0840, D-0878).
-5. The fold-out of the answer (the places, what the step does there, "Discard"); it can be folded and scrolls inside 40 % of the window.
+5. The fold-out of the answer (the places, what the step does there, "Discard"); it can be folded and scrolls inside 40 % of the window. A new Try draws it open; a fold the user makes is kept over a visit to another user space.
 
 The button Try of a CONDITION is in the Filters panel on the left, to the right of "+ Add" on the same row (D-1490), with its one plain line (no row staged; a figure shown) under the row. There is no switch between the kinds of step: the button that is pressed names the kind, one at a time (D-0672). The reason and "Confirm and add" are in the entry of the right panel (D-1491, section 12).
 
