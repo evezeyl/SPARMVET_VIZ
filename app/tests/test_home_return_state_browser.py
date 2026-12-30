@@ -175,6 +175,36 @@ def test_a_plot_the_user_folded_stays_folded(home: Page):
             assert snapshot(page)["plot_panel_open"] is False
 
 
+@NEEDS_AUDIT
+def test_each_mode_keeps_its_own_fold_of_a_plot(home: Page):
+    """A plot folded in Exploration does not arrive folded in Audit mode, and a fold made in Audit mode does not reach Exploration."""
+    page = home
+
+    def fold() -> None:
+        page.locator(".spv-plot-accordion .accordion-button:visible").click()
+        page.wait_for_timeout(700)
+        wait_shiny(page)
+
+    def go(mode: str) -> bool:
+        set_mode(page, mode)
+        _wait_shiny(page, 60_000)
+        if mode == "exploration":
+            open_plot(page, PLOT)          # Audit mode draws no plot tabs: it shows the figure that was open
+        page.wait_for_timeout(1500)
+        wait_shiny(page)
+        return snapshot(page)["plot_panel_open"]
+
+    fold()
+    assert snapshot(page)["plot_panel_open"] is False
+    assert go("audit") is True, "the fold made in Exploration reached Audit mode"
+    assert go("exploration") is False
+    fold()          # open again in Exploration
+    assert go("audit") is True
+    fold()
+    assert go("exploration") is True, "the fold made in Audit mode reached Exploration"
+    assert go("audit") is False
+
+
 def test_the_columns_the_user_chose_stay_chosen(home: Page):
     page = home
     set_view(page, "T1")

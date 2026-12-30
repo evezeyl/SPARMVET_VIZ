@@ -1890,6 +1890,10 @@ def define_server(input, output, session, *,
                 word = "Original" if left else "Audited"
         return f"{name} ({word})"
 
+    def _collapse_key(p_id: str) -> str:
+        """Where the fold of a plot panel is kept: two recipes may use the same plot id, and Exploration and Audit mode each keep their own fold (PROVISIONAL)."""
+        return f"{_open_recipe_id()}|{'audit' if _in_audit() else 'exploration'}|{p_id}"
+
     def _make_plot_cell_handler(p_id: str):
         _acc_id = f"plot_acc_{_bid(p_id)}"
         _panel_val = f"plot_panel_{p_id}"
@@ -2064,7 +2068,7 @@ def define_server(input, output, session, *,
             # is only used when the component is fully re-mounted (e.g. Home → Gallery → Home).
             with reactive.isolate():
                 _hs = home_state.get() if home_state else {}
-            _is_open = _hs.get("plot_collapse_state", {}).get(p_id, True)
+            _is_open = _hs.get("plot_collapse_state", {}).get(_collapse_key(p_id), True)
 
             if in_comparison:
                 content = ui.div(ui.output_ui(f"plot_seed_{_bid(p_id)}"), ui.layout_columns(
@@ -2112,11 +2116,13 @@ def define_server(input, output, session, *,
             val = accordion_values(input, _acc_id)
             if home_state is None or val is None:      # None: the page has not told the app yet. A folded panel is an answer ([])
                 return
+            with reactive.isolate():      # only a report of the page is followed: a change of mode or recipe must not write the old fold under the new key
+                key = _collapse_key(p_id)
             _hs = home_state.get()
             _state = dict(_hs.get("plot_collapse_state", {}))
             _now_open = bool(val)
-            if _state.get(p_id) != _now_open:  # idempotent guard (Rule R3)
-                _state[p_id] = _now_open
+            if _state.get(key) != _now_open:  # idempotent guard (Rule R3)
+                _state[key] = _now_open
                 home_state.set({**_hs, "plot_collapse_state": _state})
 
         return _plot_cell_ui

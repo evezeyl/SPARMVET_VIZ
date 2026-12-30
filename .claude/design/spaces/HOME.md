@@ -75,7 +75,7 @@ The tiers are a way to do each logical step once: shared steps sit early, and pl
 
 **The recipe banner.** The recipe's `info.ui_label` (the file name when the recipe has none) is shown in the mode row; nothing else of `info` is read there. `branding.show_recipe_name: false` in the deployment hides it (D-0410, D-0470, D-0474, D-0482).
 
-**Accordions in the centre** (ADR-043; built). The plots and the data preview are in two accordions, both open by default. The user folds them; the fold is kept across tab changes and across a visit to another user space (section 21).
+**Accordions in the centre** (ADR-043; built). The plots and the data preview are in two accordions, both open by default. The user folds them; the fold is kept across tab changes and across a visit to another user space (section 21). The fold of a plot belongs to its recipe, its plot and its mode: Exploration and Audit mode each keep their own (PROVISIONAL).
 
 **Positive inclusion** (ADR-071). A feature that is off is absent, never greyed. The design is the same in every configuration; the app features file only switches functions on or off. A side panel whose slot list is `visible: false`, or whose panels are all switched off, is left out of the page and the centre takes its width (ADR-073 rule 5).
 
