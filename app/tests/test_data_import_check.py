@@ -628,7 +628,7 @@ def test_when_a_later_copy_fails_nothing_is_kept_nothing_is_mapped_and_nothing_i
     anchors = tmp_path / "anchors"
     anchors.mkdir()
     tier1_path_for(anchors, "tiny", "T").write_bytes(b"x")
-    assert refresh_replaced(out, "tiny", anchors, lambda *args: None) is False and tier1_path_for(anchors, "tiny", "T").exists()
+    assert refresh_replaced(out, "tiny", anchors, lambda *args: None) == (False, []) and tier1_path_for(anchors, "tiny", "T").exists()
 
 
 def test_refresh_replaced_refreshes_every_table_of_a_shared_file_and_nothing_when_nothing_was_written(tmp_path):
@@ -639,10 +639,10 @@ def test_refresh_replaced_refreshes_every_table_of_a_shared_file_and_nothing_whe
     for name in ("U", "S", "T"):
         tier1_path_for(anchors, "tiny", name).write_bytes(b"x")
     seen = []
-    assert refresh_replaced(out, "tiny", anchors, lambda r, d, *rest: seen.append(d)) is True
+    assert refresh_replaced(out, "tiny", anchors, lambda r, d, *rest: seen.append(d)) == (True, [])
     assert seen == ["U", "S"] and tier1_path_for(anchors, "tiny", "T").exists() and not tier1_path_for(anchors, "tiny", "U").exists() and not tier1_path_for(anchors, "tiny", "S").exists()
     refused = run(w, w.upload("U.tsv", "id\tvalue\nq\tnot a number\n", "U"))
-    assert refresh_replaced(refused, "tiny", anchors, lambda *a: seen.append("never")) is False and "never" not in seen
+    assert refresh_replaced(refused, "tiny", anchors, lambda *a: seen.append("never")) == (False, []) and "never" not in seen
 
 
 # -- the words a HOME user reads ----------------------------------------------------------------------------------------

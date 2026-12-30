@@ -37,6 +37,7 @@ from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules.data_import_check import Candidate, check_candidates
 from app.modules.session_data import session_intake
 from app.modules.orchestrator import DataOrchestrator
+from app.shared.build import tier1_path_for
 from app.tests.listed_data import list_data
 from app.modules.session_manager import SessionManager, files_now, make_audit_step
 
@@ -604,3 +605,91 @@ def test_when_a_later_copy_fails_the_handler_keeps_the_data_the_session_read_and
     if asks:
         panel.yes()
     assert panel.triggered() == 2 and set(world.orch.session_files("tiny")) == {"T", second[2]}
+
+
+# -- a stored table that cannot be removed -------------------------------------------------------------------------------
+
+def _stored_old_table(world, table: str) -> Path:
+    """The stored table of `table`, built from the data the view reads now, where the handler looks for it."""
+    path = tier1_path_for(world.root / "user" / "SPARMVET-VIZ_APP" / "tables", "tiny", table)
+    with contextlib.redirect_stdout(io.StringIO()):
+        world.orch.materialize_tier1("tiny", table, path)
+    assert path.is_file()
+    return path
+
+
+def _shown(world, table: str, path: Path) -> list:
+    """The rows HOME reads for `table` after the upload (the reader of every view)."""
+    with contextlib.redirect_stdout(io.StringIO()):
+        return world.orch.materialize_tier1("tiny", table, path).collect().rows()
+
+
+def _apply_with_unlink(panel, monkeypatch, asks: bool, path: Path, error: OSError):
+    """Apply while removing `path` raises `error` (a file held by another program, a folder without the right to write); the lock is released after."""
+    real = Path.unlink
+    tried = []
+
+    def unlink(self, *args, **kwargs):
+        if self == path:
+            tried.append(self)
+            raise error
+        return real(self, *args, **kwargs)
+
+    with monkeypatch.context() as locked:
+        locked.setattr(Path, "unlink", unlink)
+        panel.apply()
+        if asks:
+            panel.yes()
+    assert tried == [path], "the removal of the old table was not reached"
+
+
+@pytest.mark.parametrize("table, name, text, asks, new_value", [("T", "other_T.tsv", T_OTHER, True, "DK"), ("metadata_schema", "meta.tsv", M_NEW, False, "horse")])
+def test_an_old_stored_table_that_cannot_be_removed_is_told_in_one_line_and_never_shown_for_the_new_data(world, monkeypatch, table, name, text, asks, new_value):
+    panel = Panel(world, monkeypatch, _earlier_session_with_a_step(world))
+    dropped = []
+    handlers.bootloader.set_cached_asset = lambda *a: dropped.append(a)
+    path = _stored_old_table(world, table)
+    old_bytes = path.read_bytes()
+    panel.choose(world.upload(name, text, table))
+    panel.notes.clear()
+
+    _apply_with_unlink(panel, monkeypatch, asks, path, PermissionError(13, "Permission denied"))
+
+    kind, line = panel.notes[-1]
+    assert kind == "warning" and "imported and kept" in line and f"'{table}'" in line and str(path) in line and "Permission denied" in line, panel.notes
+    assert "close any program that uses the file" in line and "Plots are refreshing now" not in line, line
+    assert panel.triggered() == 1 and dropped and table in world.orch.session_files("tiny")
+    assert path.read_bytes() == old_bytes                         # the left-over file is there ...
+    assert any(new_value in row for row in _shown(world, table, path))      # ... and the table read is that of the new data
+    assert path.read_bytes() != old_bytes
+
+
+def test_a_file_that_stays_locked_gives_an_error_and_never_the_old_table(world, monkeypatch):
+    panel = Panel(world, monkeypatch, _earlier_session_with_a_step(world))
+    path = _stored_old_table(world, "T")
+    panel.choose(world.upload("other_T.tsv", T_OTHER, "T"))
+    real = Path.unlink
+
+    def unlink(self, *args, **kwargs):
+        if self == path:
+            raise PermissionError(13, "Permission denied")
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "unlink", unlink)
+    panel.apply()
+    panel.yes()
+    with pytest.raises(PermissionError):
+        _shown(world, "T", path)
+
+
+def test_an_old_stored_table_that_is_already_gone_is_no_error(world, monkeypatch):
+    """Another tab removed it between the look and the removal."""
+    panel = Panel(world, monkeypatch, _earlier_session_with_a_step(world))
+    path = tier1_path_for(world.root / "user" / "SPARMVET-VIZ_APP" / "tables", "tiny", "T")
+    real = Path.exists
+    monkeypatch.setattr(Path, "exists", lambda self, *a, **k: True if self == path else real(self, *a, **k))
+    panel.choose(world.upload("other_T.tsv", T_OTHER, "T"))
+    panel.apply()
+    panel.yes()
+    kind, line = panel.notes[-1]
+    assert kind == "success" and "Plots are refreshing now." in line and "could not remove" not in line, panel.notes
