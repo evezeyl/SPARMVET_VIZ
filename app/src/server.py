@@ -1,7 +1,7 @@
 # engine: python-polars (reads the stored tier 1 table with a Polars Parquet scan)
 # @deps
 # provides: server (Shiny server function)
-# consumes: shiny, polars, pathlib, app.src.bootloader, app.modules.orchestrator, app.modules.orchestrator_helpers, app.modules.session_manager, utils.config_loader, app.shared.engines (PlotEngines: the plot engine chosen per plot), app.shared.notices (make_notifier), app.modules.test_lab_studio (gated: test_lab_enabled), app.modules.gallery_viewer, app.modules.app_features_validator, app.modules.sidebar_validator, app.modules.deployment_error, app.handlers.home_theater, app.handlers.audit_stack, app.handlers.open_recipe_handlers (the one writer of the shared value chosen_recipe), app.handlers.log_wait_handlers, app.modules.log_wait (LogWait: a change waits for its line in the audit log), app.modules.audit_sections (AuditFolds), app.handlers.gallery_handlers, app.blueprint.helper_tab (HelperPanel: the Claude helper's tab of the new BLUEPRINT screen, BP-S20), app.testlab.screen and app.testlab.settings (the new TEST_LAB screen, gated: test_lab_enabled; TL9a)
+# consumes: shiny, polars, pathlib, app.src.bootloader, app.modules.orchestrator, app.modules.orchestrator_helpers, app.modules.session_manager, utils.config_loader, app.shared.engines (PlotEngines: the plot engine chosen per plot), app.shared.notices (make_notifier), app.modules.test_lab_studio (gated: test_lab_enabled), app.modules.gallery_viewer, app.modules.app_features_validator, app.modules.sidebar_validator, app.modules.deployment_error, app.handlers.home_theater, app.handlers.audit_stack, app.handlers.open_recipe_handlers (the one writer of the shared value chosen_recipe), app.handlers.log_wait_handlers, app.modules.log_wait (LogWait: a change waits for its line in the audit log), app.modules.stale_outputs (send_no_stale_output: no value is sent for an output that is out of date), app.modules.audit_sections (AuditFolds), app.handlers.gallery_handlers, app.blueprint.helper_tab (HelperPanel: the Claude helper's tab of the new BLUEPRINT screen, BP-S20), app.testlab.screen and app.testlab.settings (the new TEST_LAB screen, gated: test_lab_enabled; TL9a)
 # consumed_by: app.src.main
 # doc: ADR-045, ADR-003, ADR-094 §6 closure (issue #38 — active_cfg() empty-state stand-in)
 # @end_deps
@@ -26,6 +26,7 @@ from utils import size_limits
 from utils.table_keys import load_data_analysis_recipe
 from app.shared.upload_limit import install as install_upload_limit
 from app.shared.notices import make_notifier
+from app.modules.stale_outputs import send_no_stale_output
 from app.handlers.recipe_gate_handlers import usable_config, define_server as _define_recipe_gate_server
 from app.shared.engines import PlotEngines
 from app.modules.test_lab_studio import TestLabStudio
@@ -55,6 +56,9 @@ def server(input, output, session):
     _all_errors.extend(SidebarValidator().validate_file(str(bootloader.app_features_path)))
 
     exit_if_errors(_all_errors, header="SPARMVET startup blocked — app features configuration is invalid")
+
+    # a click is never lost: the page drops a whole message when it holds a value for an output that is out of date (app/modules/stale_outputs.py)
+    send_no_stale_output(session)
 
     @reactive.Calc
     def active_collection_id():

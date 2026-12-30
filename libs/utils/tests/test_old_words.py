@@ -255,3 +255,27 @@ def test_an_old_name_is_found_in_every_kind_of_figure_text(layer, field):
     after["data_schemas"]["other"]["tier1"]["steps"][0]["column"] = "locus"
     after["analysis_groups"]["g"]["plots"]["p"]["mapping"]["x"] = "locus"
     assert [(f.field, f.word) for f in old_words([before], after)] == [(field, "gene")]
+
+
+FISH_AS_TWO_HALVES = "\ud83d\udc1f"          # what YAML gives for the two escapes "\\ud83d\\udc1f"
+HALF = "\ud83d"
+
+
+@pytest.mark.parametrize("written,shown", [(FISH_AS_TWO_HALVES, "\U0001f41f"), (HALF, "\ufffd")])
+def test_a_recipe_with_a_character_written_in_halves_is_compared_and_its_texts_can_be_shown(written, shown):
+    before, after = _recipe(90, why=f"Above 90 {written} identity."), _recipe(95, why=f"Above 90 {written} identity.")
+    before["analysis_groups"]["g"]["plots"]["p"]["ui_label"] = after["analysis_groups"]["g"]["plots"]["p"]["ui_label"] = f"Hits {written}"
+    recipe_mark(after)                                                                      # no error
+    assert recipe_mark(after) != recipe_mark(before)
+    found = old_words([before], after, f"# Limits {shown}\nAbove 90 {shown} identity.\n")
+    said = [f.sentence for f in found if f.node == "P:p" and f.field == "why"]
+    assert said == [f"Above 90 {shown} identity."]
+    for finding in found:
+        " ".join((finding.node, finding.field, finding.sentence, finding.word, finding.key)).encode("utf-8")
+
+
+def test_a_word_written_in_halves_is_found_in_the_guide_that_holds_the_character():
+    before, after = _recipe(), _recipe()
+    before["data_schemas"]["other"]["tier1"]["steps"][0]["value"] = f"ab {FISH_AS_TWO_HALVES}"
+    found = old_words([before], after, "Rows of ab \U0001f41f are removed.\n")
+    assert [(f.node, f.word) for f in found] == [("guide", "ab \U0001f41f")]

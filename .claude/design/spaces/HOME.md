@@ -619,6 +619,8 @@ The completion of the ids belongs to the data engine document; the id log file: 
 
 **One result line per action** (built 2026-12-06, PROVISIONAL). In the Data Import, Export and Session panels the result of an action is one line. A new result of the panel replaces the one before. What one action says is gathered into one line when it ends. A change of template or mode removes the line; a change of session too. A dialog closes when its action ends. The rule and its code: `ui_implementation_contract.md`, "Result lines of the panels".
 
+**No value is sent for an output that is out of date** (built 2026-12-30). Problem: the page refuses such a value, and with it everything else the server sent at the same moment, so a click looked lost and the chosen template did not open. Context: what the app works out in one go is sent together; Shiny kept the value of an output that had left the page and had gone out of date again. It protects: what the app worked out for a click reaches the page. Code: `app/modules/stale_outputs.py` (it uses private parts of Shiny 1.10.0); test: `app/tests/test_no_stale_output.py`.
+
 **Notices that are drawn from the state** need no clearing: the template notice, the session list, the id warning, the trial panel.
 
 **Alerts** (D-0011; ADR-060; built). Every message of HOME is also kept in the Alerts panel of the left side; that panel shows only HOME's lines, never those of another user space (D-1412).

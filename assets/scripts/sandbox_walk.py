@@ -152,7 +152,8 @@ class Walk:
             return ""
 
     def idle(self, timeout: int = 180_000) -> None:
-        self.page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=timeout)
+        import smoke_portable_release as smoke      # beside this script, when it is run
+        smoke.wait_quiet(self.page, timeout)
 
     def clear_notifications(self, timeout: int = 20_000) -> None:
         """Close the toasts of the app and wait until none is left. A notice such as 'The data of this session is loaded: ...' (8 seconds, one line per table: about 900 pixels high) sits over the

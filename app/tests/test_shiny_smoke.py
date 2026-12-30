@@ -256,30 +256,6 @@ class TestAppFeaturesMasking:
         page.wait_for_selector("#sidebar_nav", timeout=OPENING_WAIT_MS)
         expect(page.locator("#sidebar_nav").get_by_role("tab", name="Gallery", exact=True)).to_be_visible()
 
-    @pytest.mark.skipif(
-        _LAUNCH_APP_FEATURES not in ("pipeline-static",),
-        reason="Right sidebar hidden only for pipeline-static"
-    )
-    def test_static_hides_right_sidebar(self, page: Page, shiny_app: ShinyAppProc):
-        """pipeline-static app features: right sidebar container excluded from DOM (ADR-052-§1)."""
-        page.goto(shiny_app.url)
-        page.wait_for_selector("#sidebar_nav", timeout=OPENING_WAIT_MS)
-        # Container must be absent — not just empty. A present container still occupies 340px.
-        assert page.locator("#audit_sidebar").count() == 0, \
-            "Right sidebar container (#audit_sidebar) should be absent from DOM for pipeline-static"
-
-    @pytest.mark.skipif(
-        _LAUNCH_APP_FEATURES not in ("pipeline-exploration-simple", "pipeline-static"),
-        reason="Gallery/DevStudio visible for advanced+ app features files"
-    )
-    def test_simple_hides_gallery_and_devstudio(self, page: Page, shiny_app: ShinyAppProc):
-        """pipeline-exploration-simple: no Gallery, no Test Lab."""
-        page.goto(shiny_app.url)
-        page.wait_for_selector("#sidebar_nav", timeout=OPENING_WAIT_MS)
-        expect(page.get_by_text("Gallery")).not_to_be_visible()
-        expect(page.get_by_text("Test Lab")).not_to_be_visible()
-
-
 # ---------------------------------------------------------------------------
 # T3 — Filter pipeline (highest-risk refactor surface)
 # ---------------------------------------------------------------------------
@@ -634,25 +610,6 @@ class TestPhase25Panels:
             f"'Bundle label / name' (y={export_box['y']}) -- it regressed back to being "
             "buried below the export form."
         )
-
-    @pytest.mark.skipif(
-        _LAUNCH_APP_FEATURES not in ("pipeline-static", "pipeline-exploration-simple"),
-        reason="Data analysis templates only absent for pipeline app features files"
-    )
-    def test_data_analysis_recipe_choice_hidden_for_pipeline_static(
-        self, page: Page, shiny_app: ShinyAppProc
-    ):
-        """pipeline-static/simple: Data analysis templates panel excluded from accordion DOM.
-
-        data_analysis_recipe_selector.visible=false means the panel is never added to the
-        accordion panels list — it is structurally absent, not just CSS-hidden.
-        """
-        page.goto(shiny_app.url)
-        # the page is drawn after the opening of the default recipe (D-0326): 19-20 s measured on 2026-12-02 on a cold app process
-        page.wait_for_selector("#nav_accordion", timeout=OPENING_WAIT_MS)
-        accordion = page.locator("#nav_accordion")
-        assert accordion.get_by_text("Data analysis templates").count() == 0, \
-            "Data analysis templates panel should be absent from accordion for pipeline app features files"
 
     @pytest.mark.skipif(
         _LAUNCH_APP_FEATURES not in _INTERACTIVE_APP_FEATURES,

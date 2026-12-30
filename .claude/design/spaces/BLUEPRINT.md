@@ -375,6 +375,13 @@ Column names and types are part of the recipe (sent to the helper without asking
 - **Fields of unwanted columns deleted:** a table need not import every column. HOME's ingestion accepts a file with columns that are not declared and does not import them, with a warning naming them (verified: `libs/ingestion/src/ingestion/ingestor.py:70-82`, severity `warning`, "file columns ... are not declared in input_fields and were not imported"). BLUEPRINT shows the same line in the preview ("3 columns of the file are not imported: ..."). Deleting a field that a step, a join key or `is_entity_id` uses gives the checker's problem at once (never blocked, D-0009).
 Tests (S11c): the suggestions of `utils.field_suggest` equal TEST_LAB's before the move on every shipped data file; TEST_LAB's scaffolder tests unchanged; a deleted field gives the not-imported line in the preview and HOME's gate gives the same verdict; a corrected type changes the read check's result as HOME's read does.
 
+### 2.6 Column names while a formula is typed (DECIDED D-1790: column names only; built, words and layout PROVISIONAL)
+
+- **What:** while the caret stands inside `pl.col('...` or `pl.col("...` in a formula box of a step (`named_exprs`, `named_aggs`, `predicates`; the registry's `expression`), a list offers the columns of the table BEFORE that step: first the exact name (capitals count), then those that begin with what is typed, then those that contain it. A click takes one; Enter or Tab takes one only after an arrow key chose it (Ctrl+Z takes it back); Escape closes. No line is chosen when the list opens, so Enter or Tab on a name that is right never replaces it with a longer or other one (PROVISIONAL choice of the builder: one rule, no special case for a finished name).
+- **Where:** `app/src/www/formula_columns.js`, in the page only: the names travel with the box as the form is drawn (`ScreenModel.formula_columns`, `screen.offering_columns`), so no letter asks the server and no form is drawn again. After a change in another window they are those of the draft as the form was drawn.
+- **Writing a name:** Python escapes (a quote, a backslash), then the quoting of the YAML value the caret stands in. A name an unquoted YAML value cannot hold (brackets with a comma, `: `, ` #`) is shown, not taken, with the way out. A name from `^` to `$` is shown, not taken: `pl.col` reads it as a pattern and would give another column without a message.
+- **No list:** outside `pl.col`, when no column is known, and for `modif_join_where` (its formulas read both tables, and the names a clash gets are not known there). When the app knows only some columns, the list says so.
+
 ---
 
 ## 3. Places and steps

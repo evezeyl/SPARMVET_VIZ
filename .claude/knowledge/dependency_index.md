@@ -276,7 +276,7 @@
 ## `app/blueprint/screen.py`
 - **Role:** `info`
 - **provides:** `function:blueprint_ui`, `function:blueprint_server (the input alert_pick: a click on a BLUEPRINT line of the Alerts panel picks its place`, `D-1407)`
-- **consumes:** `app/blueprint/words.py`, `app/blueprint/screen_model.py`, `app/blueprint/settings.py (BlueprintSettings.helper`, `ScreenHooks: the Claude helper's tab is given by the composition root and only mounted here`, `BP-S20)`, `app/blueprint/map_panel.py`, `app/blueprint/form_panels.py`, `app/blueprint/new_recipe_flow.py`, `app/blueprint/used_lists.py`, `app/blueprint/used_panel.py`, `app/blueprint/guide_tab.py`, `app/blueprint/scaffold.py`, `app/blueprint/field_mark.py`, `app/blueprint/help_view.py`, `app/shared/recipe_text_view.py`, `app/blueprint/drawn_for.py`, `app/blueprint/open_forms.py`, `libs/blueprint_arch/src/blueprint_arch/draft_session.py`
+- **consumes:** `app/blueprint/words.py`, `app/blueprint/screen_model.py`, `app/blueprint/settings.py (BlueprintSettings.helper`, `ScreenHooks: the Claude helper's tab is given by the composition root and only mounted here`, `BP-S20)`, `app/blueprint/map_panel.py`, `app/blueprint/form_panels.py`, `app/blueprint/new_recipe_flow.py`, `app/blueprint/used_lists.py`, `app/blueprint/used_panel.py`, `app/blueprint/guide_tab.py`, `app/blueprint/scaffold.py`, `app/blueprint/field_mark.py`, `app/blueprint/help_view.py`, `app/shared/recipe_text_view.py`, `app/blueprint/drawn_for.py`, `app/blueprint/open_forms.py`, `app/src/www/formula_columns.js (put into the page)`, `libs/blueprint_arch/src/blueprint_arch/draft_session.py`
 - **consumed_by:** `app/tests/test_blueprint_new_recipe_steps_browser.py`, `app/tests/test_blueprint_new_recipe_refused_then_right_browser.py`, `app/tests/test_blueprint_add_table_browser.py`, `app/tests/blueprint_screen_app.py`, `app/tests/blueprint_map_app.py`, `app/tests/test_blueprint_screen_browser.py`, `app/tests/test_blueprint_map_browser.py`, `app/tests/blueprint_helper_app.py`, `app/tests/test_blueprint_helper_tab.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (sections 8.1`, `8.2`, `14.2)`, `config/ui/theme.css (sections 37`, `41); the tree shows TreeNode.problems with "!" and TreeNode.infos with "i" (D-1405)`
 
@@ -1126,6 +1126,12 @@
 - **consumed_by:** `app/src/server.py`, `scripts/validate_app_features_config.py`
 - **doc:** `.claude/design/app_features_scoping_guide.md sections 2 to 4`, `.claude/rules/rules_ui_dashboard.md §2`
 
+## `app/modules/stale_outputs.py`
+- **Role:** `ref`
+- **provides:** `function:send_no_stale_output`
+- **consumes:** `shiny (private parts of the session; pinned to 1.10.0)`
+- **consumed_by:** `app/src/server.py`, `app/tests/test_no_stale_output.py`
+
 ## `app/modules/step_bar.py`
 - **Role:** `ref`
 - **provides:** `function:try_state`, `function:drop_words`, `function:fold_summary`, `const:TRY_BUTTON`, `const:STEP_BAR_LABEL`
@@ -1385,7 +1391,7 @@
 ## `app/src/server.py`
 - **Role:** `ref`
 - **provides:** `server (Shiny server function)`
-- **consumes:** `shiny`, `polars`, `pathlib`, `app.src.bootloader`, `app.modules.orchestrator`, `app.modules.orchestrator_helpers`, `app.modules.session_manager`, `utils.config_loader`, `app.shared.engines (PlotEngines: the plot engine chosen per plot)`, `app.shared.notices (make_notifier)`, `app.modules.test_lab_studio (gated: test_lab_enabled)`, `app.modules.gallery_viewer`, `app.modules.app_features_validator`, `app.modules.sidebar_validator`, `app.modules.deployment_error`, `app.handlers.home_theater`, `app.handlers.audit_stack`, `app.handlers.open_recipe_handlers (the one writer of the shared value chosen_recipe)`, `app.handlers.log_wait_handlers`, `app.modules.log_wait (LogWait: a change waits for its line in the audit log)`, `app.modules.audit_sections (AuditFolds)`, `app.handlers.gallery_handlers`, `app.blueprint.helper_tab (HelperPanel: the Claude helper's tab of the new BLUEPRINT screen`, `BP-S20)`, `app.testlab.screen and app.testlab.settings (the new TEST_LAB screen`, `gated: test_lab_enabled; TL9a)`
+- **consumes:** `shiny`, `polars`, `pathlib`, `app.src.bootloader`, `app.modules.orchestrator`, `app.modules.orchestrator_helpers`, `app.modules.session_manager`, `utils.config_loader`, `app.shared.engines (PlotEngines: the plot engine chosen per plot)`, `app.shared.notices (make_notifier)`, `app.modules.test_lab_studio (gated: test_lab_enabled)`, `app.modules.gallery_viewer`, `app.modules.app_features_validator`, `app.modules.sidebar_validator`, `app.modules.deployment_error`, `app.handlers.home_theater`, `app.handlers.audit_stack`, `app.handlers.open_recipe_handlers (the one writer of the shared value chosen_recipe)`, `app.handlers.log_wait_handlers`, `app.modules.log_wait (LogWait: a change waits for its line in the audit log)`, `app.modules.stale_outputs (send_no_stale_output: no value is sent for an output that is out of date)`, `app.modules.audit_sections (AuditFolds)`, `app.handlers.gallery_handlers`, `app.blueprint.helper_tab (HelperPanel: the Claude helper's tab of the new BLUEPRINT screen`, `BP-S20)`, `app.testlab.screen and app.testlab.settings (the new TEST_LAB screen`, `gated: test_lab_enabled; TL9a)`
 - **consumed_by:** `app.src.main`
 - **doc:** `ADR-045`, `ADR-003`, `ADR-094 §6 closure (issue #38 — active_cfg() empty-state stand-in)`
 
@@ -1520,7 +1526,7 @@
 
 ## `app/tests/page_quiet.py`
 - **Role:** `info`
-- **consumed_by:** `app/tests/browser_view.py (wait_shiny)`, `app/tests/test_shiny_smoke.py (_wait_shiny)`, `the browser tests that had a copy of the wait`, `app/tests/test_page_quiet_browser.py`
+- **consumed_by:** `assets/scripts/smoke_portable_release.py (wait_quiet`, `for the release scripts)`, `app/tests/browser_view.py (wait_shiny)`, `app/tests/test_shiny_smoke.py (_wait_shiny)`, `the browser tests that had a copy of the wait`, `app/tests/test_page_quiet_browser.py`
 
 ## `app/tests/plot_table_world.py`
 - **Role:** `info`
@@ -1551,6 +1557,11 @@
 ## `app/tests/test_audit_add_browser.py`
 - **Role:** `info`
 - **consumes:** `app/handlers/trial_handlers.py (the panel`, `the marks`, `the reason`, `Add)`, `app/handlers/audit_stack.py (the cards`, `the bin`, `the session save)`, `app/modules/audit_add.py (the words)`, `app/tests/test_audit_try_browser.py (the fixtures)`
+- **doc:** `.claude/design/spaces/HOME.md sections 2 to 14`, `.claude/knowledge/decision_ledger.md (D-0656`, `D-0662`, `D-0669`, `D-0670`, `D-0672)`
+
+## `app/tests/test_audit_add_ghost_browser.py`
+- **Role:** `info`
+- **consumes:** `app/handlers/trial_handlers.py (Add)`, `app/handlers/audit_stack.py (the session save)`, `app/modules/audit_log.py (the record)`, `app/tests/test_audit_add_browser.py (the helpers)`, `app/tests/test_audit_try_browser.py (the fixtures)`
 - **doc:** `.claude/design/spaces/HOME.md sections 2 to 14`, `.claude/knowledge/decision_ledger.md (D-0656`, `D-0662`, `D-0669`, `D-0670`, `D-0672)`
 
 ## `app/tests/test_audit_bin_browser.py`
@@ -1710,6 +1721,10 @@
 - **Role:** `info`
 - **consumes:** `app/blueprint/field_mark.py`, `app/shared/recipe_text_view.py`
 
+## `app/tests/test_blueprint_field_open_gone.py`
+- **Role:** `info`
+- **consumes:** `app/blueprint/form_panels.py (FormPanels.register: field_open)`, `app/blueprint/open_forms.py (CHANGED_MEANWHILE)`
+
 ## `app/tests/test_blueprint_focus.py`
 - **Role:** `info`
 - **consumes:** `app/blueprint/map_panel.py`, `libs/utils/src/utils/lineage_layout.py`
@@ -1733,6 +1748,16 @@
 - **Role:** `info`
 - **consumes:** `app/blueprint/form_text.py`, `app/blueprint/screen_model.py`, `app/tests/test_every_recipe_follows_the_spec.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md`
+
+## `app/tests/test_blueprint_formula_columns.py`
+- **Role:** `info`
+- **consumes:** `app/blueprint/screen_model.py (formula_columns)`, `app/blueprint/screen.py (step_fields`, `offering_columns)`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md (section 2.6)`
+
+## `app/tests/test_blueprint_formula_columns_browser.py`
+- **Role:** `info`
+- **consumes:** `app/src/www/formula_columns.js`, `app/tests/blueprint_screen_app.py`, `app/blueprint/screen.py`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md (section 2.6)`
 
 ## `app/tests/test_blueprint_guide_tab.py`
 - **Role:** `info`
@@ -2151,6 +2176,13 @@
 - **Role:** `info`
 - **consumes:** `libs/utils/src/utils/filter_values.py`, `app/modules/t3_audit_engine.py`, `libs/utils/src/utils/t3_translator.py`, `libs/transformer/src/transformer/actions/modified.py`
 
+## `app/tests/test_filter_form_signals.py`
+- **Role:** `info`
+- **provides:** `—`
+- **consumes:** `app/handlers/filter_and_audit_handlers.py`, `app/modules/t3_audit_engine.py`, `app/modules/session_manager.py`, `app/shared/build.py`, `app/tests/audit_nodes.py`
+- **consumed_by:** `—`
+- **doc:** `.claude/design/spaces/HOME.md`
+
 ## `app/tests/test_filter_missing_column.py`
 - **Role:** `info`
 - **consumes:** `app/handlers/filter_and_audit_handlers.py (_drop_filters_on_missing_column`, `_signal_dialog_table)`, `app/modules/t3_audit_engine.py (stale_filter_rows`, `stale_filters_notice`, `_apply_filter_rows)`, `app/tests/home_harness.py`, `app/tests/test_filters_cleared_on_view_change.py (Run)`
@@ -2373,6 +2405,14 @@
 ## `app/tests/test_no_row_sentence_browser.py`
 - **Role:** `info`
 - **consumes:** `app/handlers/home_theater.py (the output plot_facts_<plot>)`, `app/tests/test_audit_try_browser.py (the fixtures)`
+
+## `app/tests/test_no_stale_output.py`
+- **Role:** `info`
+- **consumes:** `app/modules/stale_outputs.py`, `app/src/server.py`
+
+## `app/tests/test_no_test_skipped_by_app_features.py`
+- **Role:** `info`
+- **consumes:** `app/tests/*.py (read as text)`
 
 ## `app/tests/test_old_component_names.py`
 - **Role:** `info`
@@ -3722,7 +3762,7 @@
 
 ## `libs/utils/src/utils/old_words.py`
 - **Role:** `ref`
-- **provides:** `function:step_signature`, `class:Finding`, `constant:STEPS_CHANGED`, `function:old_words`, `function:recipe_mark`, `function:place_of`
+- **provides:** `function:step_signature`, `class:Finding`, `constant:STEPS_CHANGED`, `function:old_words`, `function:recipe_mark`, `function:readable`, `function:place_of`
 - **consumes:** `libs/utils/src/utils/formula_check.py (parse_formula)`, `libs/utils/src/utils/recipe_graph.py (build_graph)`, `libs/utils/src/utils/recipe_tiers.py`, `libs/utils/src/utils/component_names.py (is_family)`, `libs/utils/src/utils/plot_settings.py (text_params`, `guide_titles)`, `libs/utils/src/utils/word_spans.py`
 - **consumed_by:** `app/blueprint/used_lists.py`, `libs/utils/tests/test_old_words.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md`

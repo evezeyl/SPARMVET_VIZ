@@ -1770,3 +1770,13 @@ summary.spv-sec-head.spv-reach-head::before { left: 0; top: 1px; }
 .spv-bp-helptext summary:focus-visible { outline: 2px solid #1a1a1a; }
 .spv-bp-helptext pre { font-size: 0.75rem; white-space: pre-wrap; max-height: 60vh; overflow: auto; margin: 4px 0 0 0; }
 .spv-recipe-marked { display: block; background: #eef0fb; border-left: 3px solid #345beb; padding-left: 4px; }
+
+/* ── 57. BLUEPRINT: the column names offered in a formula box (D-1790; PROVISIONAL; existing tokens only: rules_css_style_spec.md sections 1a to 1d, 2, 3a, 18) ──── */
+.spv-formula-panel { position: absolute; left: 0; right: 0; top: 100%; z-index: 2000; background: #ffffff; color: #1a1a1a; border: 1px solid #dee2e6; border-radius: 4px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+[data-formula-columns] { position: relative; }
+.spv-formula-list { list-style: none; margin: 0; padding: 0; max-height: 30vh; overflow-y: auto; font-size: 0.8rem; }
+.spv-formula-option { padding: 2px 6px; border-left: 3px solid transparent; cursor: pointer; white-space: pre-wrap; overflow-wrap: anywhere; }
+.spv-formula-option[aria-selected="true"] { background: #eef0fb; border-left-color: #345beb; font-weight: 700; }
+.spv-formula-option:hover { outline: 2px solid #345beb; outline-offset: -2px; }
+.spv-formula-option[aria-disabled="true"] { cursor: default; color: #6c757d; }
+.spv-formula-note { display: block; font-size: 0.75rem; font-weight: 400; color: #6c757d; padding: 0 6px; }
