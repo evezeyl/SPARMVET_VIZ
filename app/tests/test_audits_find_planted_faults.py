@@ -4,6 +4,9 @@ Two of them judged the folder names of the ABSOLUTE path, so a checkout under a 
 or `build` was scanned to nothing and passed. One typed the list of libraries by hand, so a new library was never judged.
 """
 import importlib.util
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -39,8 +42,10 @@ def test_deps_verify_finds_a_file_without_a_block_wherever_the_project_lies(proj
 def test_hardcoded_config_finds_a_machine_path_wherever_the_project_lies(project):
     _write(project, "app/x.py", 'P = "/home/somebody/data"\n')
     _write(project, "app/tests/y.py", 'P = "/home/somebody/data"\n')
+    _write(project, "libs/a/x.py", "")
+    _write(project, "assets/scripts/tool.py", 'P = "/home/somebody/data"\n')
     found = _audit("audit_hardcoded_config").scan(project)
-    assert {v["file"] for v in found} == {"app/x.py"}
+    assert {v["file"] for v in found} == {"app/x.py", "assets/scripts/tool.py"}
 
 
 def test_cross_lib_judges_every_library_of_the_folder(tmp_path):
@@ -62,3 +67,96 @@ def test_task_drift_sees_a_tool_of_assets_scripts_that_is_gone(tmp_path):
     audit = _audit("audit_task_drift")
     paths = audit.extract_task_paths(tmp_path / ".claude/tasks/tasks.md")
     assert [v["path"] for v in audit.check_paths(paths, tmp_path, set())] == ["assets/scripts/gone.py"]
+
+
+# ---- a check that could not look must not pass
+
+def _run(script: str, root: Path, *args: str, env: dict | None = None) -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, str(ROOT / "scripts" / f"{script}.py"), "--project-root", str(root), *args],
+                          capture_output=True, text=True, env=env)
+
+
+@pytest.mark.parametrize("script", [
+    "audit_hardcoded_config", "audit_css_style", "audit_task_drift", "audit_cross_lib", "audit_deps_verify",
+    "audit_docs_sync", "audit_palette_registry", "audit_package_deps",
+])
+def test_an_audit_of_an_empty_folder_is_not_a_pass(script, tmp_path):
+    report = tmp_path / "report.md"
+    done = _run(script, tmp_path / "nothing", "--output", str(report))
+    assert done.returncode == 2 and not report.exists(), done.stdout + done.stderr
+
+
+def test_the_recipe_audit_with_no_recipe_is_not_a_pass(monkeypatch, capsys):
+    audit = _audit("audit_recipe_check")
+    monkeypatch.setattr(audit.walk, "RECIPE_FILES", [])
+    assert audit.main([]) == 2 and "COULD NOT CHECK" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("script, rel", [("audit_hardcoded_config", "app/x.py"), ("audit_cross_lib", "libs/a/src/a/x.py")])
+def test_a_file_that_cannot_be_read_as_python_is_not_passed_over(script, rel, tmp_path):
+    for other in ("app/ok.py", "libs/a/src/a/__init__.py", "assets/scripts/ok.py"):
+        _write(tmp_path, other, "")
+    (tmp_path / rel).write_bytes(b"\xff\xfe def (\n")
+    done = _run(script, tmp_path)
+    assert done.returncode == 2 and "COULD NOT CHECK" in done.stderr, done.stdout + done.stderr
+
+
+def test_css_allows_the_shown_green_and_the_svg_sizes_and_finds_the_rest(tmp_path):
+    _write(tmp_path, "config/ui/theme.css",
+           ".a { fill: none; stroke: #1e7e34; }\n.b { font-size: 10px; fill: #6c757d; }\n"
+           ".c {\n  font-size: 12px;\n  fill: #0b6358;\n}\n"
+           ".d { font-size: 12px; color: #0b6358; }\n.e { font-size: 10px; fill-opacity: 1; }\n"
+           ".f { font-size: 11px; fill: #123456; }\n.g { font-size: 10px; }\n")
+    found, _ = _audit("audit_css_style").scan(tmp_path)
+    assert sorted((v["line"], v["value"]) for v in found) == [
+        (7, "12px"), (8, "10px"), (9, "#123456"), (9, "11px"), (10, "10px")]
+
+
+def test_task_drift_reads_each_span_and_the_testing_and_release_folders(tmp_path):
+    _write(tmp_path, "libs/here.py", "")
+    _write(tmp_path, "scripts/audit_a.py", "")
+    _write(tmp_path, "docs/page.md", "")
+    _write(tmp_path, ".claude/tasks/tasks.md",
+           "- [ ] **A** `[x/low]` `libs/here.py:21` then libs/never.py and `python libs/here.py::test --help` "
+           "`scripts/audit_*.py` `docs/page.md#part` `testing/gone.yaml` `release/gone.toml` `nothing/*.py` "
+           "`scripts/none_*.py`\n")
+    audit = _audit("audit_task_drift")
+    paths = audit.extract_task_paths(tmp_path / ".claude/tasks/tasks.md")
+    assert [v["path"] for v in audit.check_paths(paths, tmp_path, set())] == [
+        "testing/gone.yaml", "release/gone.toml", "scripts/none_*.py"]
+
+
+FAKE_UV = """#!/bin/sh
+case "$2 $3" in
+  "list --editable") echo '[]' ;;
+  "list --outdated") echo '[{"name": "planted", "version": "1.0.0", "latest_version": "2.0.0"}]' ;;
+  *) echo 'planted requires other, which is not installed' >&2; exit %d ;;
+esac
+"""
+
+
+def _packages(tmp_path: Path, uv: str | None) -> tuple[subprocess.CompletedProcess, Path]:
+    _write(tmp_path, "project/pyproject.toml", 'dependencies = [\n  "planted>=1",\n]\n')
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    if uv is not None:
+        (bin_dir / "uv").write_text(uv)
+        (bin_dir / "uv").chmod(0o755)
+    report = tmp_path / "report.md"
+    done = _run("audit_package_deps", tmp_path / "project", "--output", str(report),
+                env={**os.environ, "PATH": str(bin_dir)})
+    return done, report
+
+
+def test_package_deps_reports_the_conflict_and_the_major_update_uv_names(tmp_path):
+    done, report = _packages(tmp_path, FAKE_UV % 1)
+    assert done.returncode == 1, done.stderr
+    text = report.read_text()
+    assert "planted requires other" in text and "1.0.0 → 2.0.0" in text
+
+
+@pytest.mark.parametrize("uv", [None, "#!/bin/sh\nexit 2\n", "#!/bin/sh\necho not-a-list\n", FAKE_UV % 2],
+                         ids=["no uv", "uv fails", "no list", "check fails"])
+def test_package_deps_without_an_answer_is_not_a_pass(uv, tmp_path):
+    done, report = _packages(tmp_path, uv)
+    assert done.returncode == 2 and "COULD NOT CHECK" in done.stderr and not report.exists()

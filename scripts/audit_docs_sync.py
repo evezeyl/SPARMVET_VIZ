@@ -344,6 +344,11 @@ def main() -> int:
         else find_project_root(Path(__file__).resolve().parent)
     )
 
+    absent = [d for d in (LIBS_DIR, DOCS_DIR, RULES_DIR, KNOWLEDGE_DIR) if not any((project_root / d).glob("**/*"))]
+    if absent:
+        print(f"COULD NOT CHECK: missing or empty in {project_root}: {', '.join(absent)}", file=sys.stderr)
+        return 2
+
     readme_v = check_readme_coverage(project_root)
     deps_v = check_deps_documents(project_root)
     path_v = check_doc_backtick_paths(project_root)

@@ -22,8 +22,9 @@ Detects three classes of hardcoding that make the app fragile or deployment-spec
   5. HARDCODED INTERPRETER PATH — `python3` or `/usr/bin/python` used as a subprocess
      call in app/ or libs/ code instead of the `.venv` Python. (rules_runtime_environment.md)
 
-Scan scope: app/ and libs/ Python source files. Excludes: scripts/, assets/scripts/,
+Scan scope: app/, libs/ and assets/scripts/ Python source files. Excludes: scripts/,
 tests/, tmpAI/, tmp/, config/ (deployments are allowed to have relative paths).
+A scanned folder that is missing or holds no file, or a file that cannot be read, ends with exit 2: not checked.
 
 Usage:
   .venv/bin/python scripts/audit_hardcoded_config.py
@@ -40,7 +41,7 @@ from pathlib import Path
 
 # ── Scan scope ────────────────────────────────────────────────────────────────
 # Directories to scan (relative to project root)
-SCAN_DIRS = ["app", "libs"]
+SCAN_DIRS = ["app", "libs", "assets/scripts"]
 # Subdirectories to skip (matched against any path component)
 SKIP_DIRS = {"tests", "tmpAI", "tmp", "__pycache__", ".venv", "archives", "build"}
 # Files to skip entirely
@@ -150,10 +151,7 @@ def is_known_debt(filepath: str, reason: str) -> bool:
 
 def scan_file(path: Path, project_root: Path) -> list[dict]:
     violations = []
-    try:
-        text = path.read_text(encoding="utf-8")
-    except (UnicodeDecodeError, PermissionError):
-        return violations
+    text = path.read_text(encoding="utf-8")
 
     rel = str(path.relative_to(project_root))
     lines = text.splitlines()
@@ -196,11 +194,10 @@ def scan(project_root: Path) -> list[dict]:
     violations = []
     for scan_dir in SCAN_DIRS:
         base = project_root / scan_dir
-        if not base.exists():
-            continue
-        for py_file in sorted(base.rglob("*.py")):
-            if should_skip(py_file, project_root):
-                continue
+        files = [f for f in sorted(base.rglob("*.py")) if not should_skip(f, project_root)]
+        if not files:
+            raise FileNotFoundError(f"no Python file to scan in {base}")
+        for py_file in files:
             violations += scan_file(py_file, project_root)
     return violations
 
@@ -281,7 +278,11 @@ def main() -> int:
     args = parser.parse_args()
 
     project_root = Path(args.project_root) if args.project_root else find_project_root(Path(__file__).resolve().parent)
-    violations = scan(project_root)
+    try:
+        violations = scan(project_root)
+    except (OSError, UnicodeDecodeError) as exc:
+        print(f"COULD NOT CHECK: {exc}", file=sys.stderr)
+        return 2
     report = render_report(violations, project_root)
 
     print(report)

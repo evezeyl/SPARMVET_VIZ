@@ -161,6 +161,9 @@ def main() -> int:
         else find_project_root(Path(__file__).resolve().parent)
     )
     missing, present = scan(project_root)
+    if not missing and not present:
+        print(f"COULD NOT CHECK: no load-bearing file in {', '.join(SEARCH_ROOTS)} of {project_root}", file=sys.stderr)
+        return 2
     report = render_report(missing, present, project_root)
 
     print(report)

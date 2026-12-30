@@ -24,7 +24,8 @@ Usage: $0 <sunday|wednesday|thursday|friday|all|ondemand>
   all          every scheduled audit now
   ondemand     the slower audits run by hand (packages, documents, model)
   -h, --help   this text; nothing is run
-Runs only on the branch ${AUDIT_BRANCH} with nothing uncommitted (the reports do not count).
+A check that could not run (it crashed or said so) is named, its report says it, and the run ends with exit 4.
+Findings do not change the exit status. Runs only on the branch ${AUDIT_BRANCH} with nothing uncommitted (the reports do not count).
 USAGE
 }
 
@@ -67,11 +68,23 @@ run_audit() {
   local script="$1"
   local out="$2"
   local dir="${3:-scripts}"
+  local report="${LOGS}/${out}.md"
+  local status=0
   mkdir -p "${LOGS}"
   echo "--- $(date '+%H:%M:%S') Running ${script} ---"
-  "${PYTHON}" "${dir}/${script}" --output "${LOGS}/${out}.md" || true
-  echo "    -> ${LOGS}/${out}.md"
+  rm -f "${report}"     # an earlier report must not be read as the result of this run
+  "${PYTHON}" "${dir}/${script}" --output "${report}" || status=$?
+  # 0: nothing found; 1 with a report: findings. A crash also ends with 1, but writes no report.
+  if (( status > 1 )) || [[ ! -s "${report}" ]]; then
+    printf '# Audit Report: %s COULD NOT RUN\n\nExit status %s. Nothing was checked: run %s by hand to see why.\n' \
+      "${script}" "${status}" "${dir}/${script}" > "${report}"
+    NOT_RUN+=("${script}")
+    echo "    COULD NOT RUN (exit ${status})" >&2
+  fi
+  echo "    -> ${report}"
 }
+
+NOT_RUN=()
 
 if [[ "${DAY}" == "sunday" || "${DAY}" == "all" ]]; then
   run_audit audit_deps_verify.py     audit_deps
@@ -101,3 +114,7 @@ fi
 
 echo "=== Audit run complete. Unprocessed reports ==="
 grep -rL "^Status: PROCESSED" "${LOGS}"/*.md 2>/dev/null | xargs -I{} basename {} || echo "(none)"
+if (( ${#NOT_RUN[@]} )); then
+  echo "NOT CHECKED, the script could not run: ${NOT_RUN[*]}" >&2
+  exit 4
+fi

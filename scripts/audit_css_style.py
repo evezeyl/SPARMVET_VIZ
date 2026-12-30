@@ -62,6 +62,7 @@ ALLOWED_HEX = {
     "#5c636a",          # btn-file border in sidebar
     "#a0a0a0",          # sidebar accordion collapsed header bg
     "#000000",          # pure black — text on amber/yellow buttons (#000 shorthand)
+    "#1e7e34",          # the "shown" mark and frame of HOME's lineage (§1c, D-1422, PROVISIONAL green)
     # Code editor surface (§1g — Blueprint IDE YAML/docstring blocks only)
     "#1e1e2e",          # code editor bg (Catppuccin Mocha base)
     "#cdd6f4",          # code editor text (Catppuccin Mocha text)
@@ -108,6 +109,9 @@ ALLOWED_FONT_SIZES = {
     "0.85em",  ".85em",      # gallery-md-pane h1 font-size: 0.85em
     "1.5",                    # line-height
 }
+# Sizes of the drawing, allowed only on SVG text (a rule that sets `fill`): the headings, numbers and marks of
+# HOME's lineage map (.claude/design/screen_looks.md sections 9g and 14; AUDIT-FINDINGS-CSS-1).
+ALLOWED_SVG_FONT_SIZES = {"10px", "12px"}
 FORBIDDEN_FONT_SIZES = {
     "0.9rem", ".9rem",        # Outside scale — introduced in BP-AGENT-CSS-1
 }
@@ -202,15 +206,32 @@ def scan_hex(lines: list[tuple[int, str]], css_path: Path) -> list[dict]:
     return violations
 
 
+def svg_text_lines(lines: list[tuple[int, str]]) -> set[int]:
+    """Line numbers of the rules that set `fill`: their text is SVG text."""
+    found: set[int] = set()
+    rule: list[tuple[int, str]] = []
+    for lineno, line in lines:
+        for part in filter(str.strip, re.split(r"(?<=})", line)):
+            rule.append((lineno, part))
+            if part.endswith("}"):
+                if any(re.search(r"(?<![-\w])fill\s*:", text) for _, text in rule):
+                    found.update(number for number, _ in rule)
+                rule = []
+    return found
+
+
 def scan_font_sizes(lines: list[tuple[int, str]], css_path: Path) -> list[dict]:
     """Find font-size violations in stripped CSS lines."""
     violations = []
     # Match font-size: <value> (captures the value token)
-    fs_re = re.compile(r"\bfont-size\s*:\s*([^\s;!]+)")
+    fs_re = re.compile(r"\bfont-size\s*:\s*([^\s;!}]+)")
+    svg_lines = svg_text_lines(lines)
 
     for lineno, line in lines:
         for m in fs_re.finditer(line):
             val = m.group(1).rstrip(";").strip()
+            if val in ALLOWED_SVG_FONT_SIZES and lineno in svg_lines:
+                continue
             if val in FORBIDDEN_FONT_SIZES:
                 violations.append({
                     "file": str(css_path),
@@ -236,11 +257,10 @@ def scan_font_sizes(lines: list[tuple[int, str]], css_path: Path) -> list[dict]:
 
 def scan(project_root: Path, css_relative: str = "config/ui/theme.css") -> tuple[list[dict], Path]:
     css_path = project_root / css_relative
-    if not css_path.exists():
-        return [], css_path
-
     text = css_path.read_text(encoding="utf-8")
     stripped_lines = strip_css_comments(text)
+    if not any("{" in line for _, line in stripped_lines):
+        raise ValueError(f"no style rule in {css_path}")
 
     violations = []
     violations += scan_hex(stripped_lines, css_path)
@@ -327,7 +347,11 @@ def main() -> int:
     args = parser.parse_args()
 
     project_root = Path(args.project_root) if args.project_root else find_project_root(Path(__file__).resolve().parent)
-    violations, css_path = scan(project_root, args.css)
+    try:
+        violations, css_path = scan(project_root, args.css)
+    except (OSError, ValueError) as exc:
+        print(f"COULD NOT CHECK: {exc}", file=sys.stderr)
+        return 2
     report = render_report(violations, css_path, project_root)
 
     print(report)

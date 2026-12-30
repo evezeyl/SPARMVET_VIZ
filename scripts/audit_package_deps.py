@@ -8,7 +8,7 @@ Reports the health of all installed dependencies from three angles:
      on PyPI. Grouped by update type (PATCH / MINOR / MAJOR) and cross-
      referenced with which project library declares them.
 
-  2. Conflict detection — runs `pip check` to find installed packages with
+  2. Conflict detection — runs `uv pip check` to find installed packages with
      incompatible dependency requirements (dependency hell detection).
 
   3. Parity mandate alert — for packages governed by parity mandates (Polars
@@ -17,13 +17,16 @@ Reports the health of all installed dependencies from three angles:
      registries.
 
 NOTE on false positives: Local editable packages (installed via `pip install -e`)
-that share a name with a PyPI package will appear in `pip list --outdated` with
+that share a name with a PyPI package will appear in `uv pip list --outdated` with
 a misleading "latest" version. This script detects editable installs and marks
 them as LOCAL (excluded from update recommendations).
 
 This audit is informational — it does not modify anything. Run before a release,
 after a dependency freeze review, or after a long period without dependency
 updates.
+
+The packages looked at are those of the interpreter that runs this script. It needs `uv` on the PATH and, for
+the newer versions, the network. When it cannot look, it says so, writes no report and ends with exit 2.
 
 Usage:
   .venv/bin/python scripts/audit_package_deps.py
@@ -33,6 +36,7 @@ Usage:
 import argparse
 import json
 import re
+import shutil
 import subprocess
 import sys
 from datetime import datetime
@@ -104,36 +108,42 @@ def collect_declared_deps(project_root: Path) -> dict[str, list[str]]:
     return declared
 
 
+# ── Asking uv ─────────────────────────────────────────────────────────────────
+
+class CouldNotCheck(Exception):
+    """The check did not look at the packages: its result would be "nothing found" without being true."""
+
+
+def _uv_pip(*args: str, ok: tuple[int, ...] = (0,)) -> subprocess.CompletedProcess:
+    uv = shutil.which("uv")
+    if uv is None:
+        raise CouldNotCheck("uv is not on the PATH")
+    command = [uv, "pip", *args, "--python", sys.executable]
+    result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8")
+    if result.returncode not in ok:
+        raise CouldNotCheck(f"`uv pip {' '.join(args)}` ended with {result.returncode}: {result.stderr.strip()}")
+    return result
+
+
+def _uv_list(*args: str) -> list[dict]:
+    result = _uv_pip("list", *args, "--format=json")
+    try:
+        return json.loads(result.stdout)
+    except json.JSONDecodeError as exc:
+        raise CouldNotCheck(f"`uv pip list {' '.join(args)}` did not answer with a list: {exc}") from exc
+
+
 # ── Detect local editable installs ────────────────────────────────────────────
 
-def get_editable_packages(python_bin: Path) -> set[str]:
+def get_editable_packages() -> set[str]:
     """Return set of package names installed as editable (-e) installs."""
-    result = subprocess.run(
-        [str(python_bin), "-m", "pip", "list", "--editable", "--format=json"],
-        capture_output=True, text=True, encoding="utf-8",
-    )
-    if result.returncode != 0:
-        return set()
-    try:
-        pkgs = json.loads(result.stdout)
-        return {p["name"].lower().replace("-", "_") for p in pkgs}
-    except (json.JSONDecodeError, KeyError):
-        return set()
+    return {p["name"].lower().replace("-", "_") for p in _uv_list("--editable")}
 
 
 # ── Outdated packages ─────────────────────────────────────────────────────────
 
-def get_outdated(python_bin: Path) -> list[dict]:
-    result = subprocess.run(
-        [str(python_bin), "-m", "pip", "list", "--outdated", "--format=json"],
-        capture_output=True, text=True, encoding="utf-8",
-    )
-    if result.returncode != 0:
-        return []
-    try:
-        return json.loads(result.stdout)
-    except json.JSONDecodeError:
-        return []
+def get_outdated() -> list[dict]:
+    return _uv_list("--outdated")
 
 
 def classify_update(current: str, latest: str) -> str:
@@ -156,11 +166,8 @@ def classify_update(current: str, latest: str) -> str:
 
 # ── Conflict detection ────────────────────────────────────────────────────────
 
-def get_conflicts(python_bin: Path) -> tuple[int, str]:
-    result = subprocess.run(
-        [str(python_bin), "-m", "pip", "check"],
-        capture_output=True, text=True, encoding="utf-8",
-    )
+def get_conflicts() -> tuple[int, str]:
+    result = _uv_pip("check", ok=(0, 1))      # 1: packages disagree; anything else: not checked
     return result.returncode, (result.stdout + result.stderr).strip()
 
 
@@ -219,12 +226,12 @@ def render_report(
             conflicts_output,
             "```",
             "",
-            "**Fix:** Run `pip check` interactively, then update conflicting packages one at a time.",
+            "**Fix:** Run `uv pip check`, then update conflicting packages one at a time.",
             "Test the app after each update: `python -c 'from app.src.main import app; print(\"OK\")'`",
             "",
         ]
     else:
-        lines += ["## ✅ No Dependency Conflicts", "", "`pip check` reports no incompatibilities.", ""]
+        lines += ["## ✅ No Dependency Conflicts", "", "`uv pip check` reports no incompatibilities.", ""]
 
     # Parity mandate alerts
     if parity_hits:
@@ -256,7 +263,7 @@ def render_report(
         lines += [
             "",
             "MAJOR updates may contain breaking API changes. Review the release notes before upgrading.",
-            "Test locally: `pip install <package>==<latest>` then run the full test suite.",
+            "Test locally: `uv pip install <package>==<latest>` then run the full test suite.",
             "",
         ]
 
@@ -287,7 +294,7 @@ def render_report(
         lines += [
             "",
             "Patch updates typically contain only bug fixes and are low-risk to apply.",
-            "Upgrade in a batch: `pip install <p1> <p2> ... --upgrade` then re-run tests.",
+            "Upgrade in a batch: `uv pip install --upgrade <p1> <p2> ...` then re-run tests.",
             "",
         ]
 
@@ -296,8 +303,8 @@ def render_report(
         lines += [
             "## ℹ️ Local Packages (excluded — editable installs)",
             "",
-            "These appear in `pip list --outdated` because a PyPI package of the same name exists.",
-            "They are local editable installs and do not need updating via pip.",
+            "These appear in `uv pip list --outdated` because a PyPI package of the same name exists.",
+            "They are local editable installs and do not need updating.",
             "",
         ]
         for p in false_positives:
@@ -311,7 +318,7 @@ def render_report(
         "**For PATCH updates (batch upgrade):**",
         "```bash",
         "# Upgrade low-risk packages together",
-        ".venv/bin/pip install --upgrade " + " ".join(
+        "uv pip install --python .venv/bin/python --upgrade " + " ".join(
             p["name"] for p in patch[:5]
         ) if patch else "# (no patch updates)",
         "# Verify no regressions",
@@ -322,7 +329,7 @@ def render_report(
         "**For MINOR / MAJOR updates (one at a time):**",
         "```bash",
         "# Update one package",
-        ".venv/bin/pip install '<package>==<latest>'",
+        "uv pip install --python .venv/bin/python '<package>==<latest>'",
         "# Run full smoke tests",
         "PYTHONPATH=. SPARMVET_APP_FEATURES=qa .venv/bin/python -m pytest app/tests/test_shiny_smoke.py -v",
         "# If parity mandate package: run action/component inventory audit",
@@ -351,19 +358,25 @@ def main() -> int:
         Path(args.project_root) if args.project_root
         else find_project_root(Path(__file__).resolve().parent)
     )
-    python_bin = project_root / ".venv" / "bin" / "python"
-
     print("Collecting declared dependencies ...", file=sys.stderr)
     declared = collect_declared_deps(project_root)
 
-    print("Detecting editable (local) packages ...", file=sys.stderr)
-    editable = get_editable_packages(python_bin)
+    if not declared:
+        print(f"COULD NOT CHECK: no dependency declared under {project_root}", file=sys.stderr)
+        return 2
 
-    print("Checking for outdated packages ...", file=sys.stderr)
-    outdated = get_outdated(python_bin)
+    try:
+        print("Detecting editable (local) packages ...", file=sys.stderr)
+        editable = get_editable_packages()
 
-    print("Running pip check (conflict detection) ...", file=sys.stderr)
-    conflicts_code, conflicts_output = get_conflicts(python_bin)
+        print("Checking for outdated packages ...", file=sys.stderr)
+        outdated = get_outdated()
+
+        print("Running uv pip check (conflict detection) ...", file=sys.stderr)
+        conflicts_code, conflicts_output = get_conflicts()
+    except CouldNotCheck as exc:
+        print(f"COULD NOT CHECK: {exc}", file=sys.stderr)
+        return 2
 
     report = render_report(outdated, editable, conflicts_code, conflicts_output, declared, project_root)
     print(report)
