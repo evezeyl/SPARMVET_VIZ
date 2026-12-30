@@ -452,8 +452,9 @@ _eager("polars_pivot", "pivot", "Long table to wide table (Polars DataFrame.pivo
        rules=[{"one_item_when": ["on", "on_columns"]}])
 _eager("polars_sample", "sample", "A random sample of rows (Polars DataFrame.sample); `seed` is written in the step so that the same recipe gives the same table.",
        "- action: polars_sample\n  fraction: 0.1\n  seed: 1", rules=[{"one_of": ["n", "fraction"]}])
-_eager("polars_describe", "describe", "Summary statistics of every column as a table (Polars DataFrame.describe; the table is collected first).",
-       "- action: polars_describe")
+_eager("polars_describe", "describe", "Summary statistics of every column as a table (Polars DataFrame.describe; the table is collected first). The percentiles (25%, 50% and 75% when "
+       "none are written) take `interpolation` `nearest` in Polars, not linear, so the 50% line can differ from the median: write `interpolation` in the step.",
+       "- action: polars_describe\n  interpolation: linear")
 
 
 # -- an expression method applied to the listed columns --------------------------------------------------

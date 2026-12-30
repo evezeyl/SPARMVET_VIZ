@@ -542,12 +542,13 @@ Kind: wrapper.
 
 #### `polars_describe`
 
-Summary statistics of every column as a table (Polars DataFrame.describe; the table is collected first).
+Summary statistics of every column as a table (Polars DataFrame.describe; the table is collected first). The percentiles (25%, 50% and 75% when none are written) take `interpolation` `nearest` in Polars, not linear, so the 50% line can differ from the median: write `interpolation` in the step. The recipe check advises when it is not written (ST30).
 
 Kind: exact.
 
 ```yaml
 - action: polars_describe
+  interpolation: linear
 ```
 
 #### `polars_max_horizontal`
@@ -921,7 +922,7 @@ Kind: exact.
 
 #### `polars_quantile`
 
-The quantile (0 to 1) of each column, one row (Polars LazyFrame.quantile); `interpolation` is `nearest` in Polars, not linear: write it in the step. A null is skipped; a NaN is not skipped, it counts as a value larger than every number; a text, Boolean, categorical or list column gives null. The quantile of a Date column is a Datetime; Polars stops on a Date column of a table without rows, and the step says so.
+The quantile (0 to 1) of each column, one row (Polars LazyFrame.quantile); `interpolation` is `nearest` in Polars, not linear: write it in the step (the recipe check advises when it is not written, ST30). A null is skipped; a NaN is not skipped, it counts as a value larger than every number; a text, Boolean, categorical or list column gives null. The quantile of a Date column is a Datetime; Polars stops on a Date column of a table without rows, and the step says so.
 
 Kind: exact.
 
