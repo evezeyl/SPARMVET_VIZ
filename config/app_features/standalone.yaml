@@ -32,7 +32,7 @@ flags:
   # External Import helper visibility
   # rule, if off: data_ingestion_enabled has no effect
   import_helper_enabled: true
-  # Can the user access T3 sandbox (wrangling + right sidebar audit panel)?
+  # Can the user use Audit mode (audit steps and the right panel)?
   # rule, if on: comparison_mode_enabled, session_management_enabled and export_enabled must be on (else the app does not start); interactivity_enabled must be on (else this flag is ignored); when interactivity_enabled is on, the right panel of HOME must have a visible audit_stack slot (else the app does not start)
   # rule, if off: comparison_mode_enabled must be off (else the app does not start)
   t3_sandbox_enabled: true
