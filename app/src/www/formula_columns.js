@@ -158,7 +158,7 @@
 
   // ---- the list on the page --------------------------------------------------------------------------------------------------------------------------------
   var HOLDER = "[data-formula-columns]";
-  var open = null;        // {box, holder, list, names, active}
+  var open = null;        // {box, panel, active, and the value and selection the list was drawn for}
   var drawn = 0;
 
   function boxOf(target) {
@@ -226,15 +226,21 @@
     if (holder.hasAttribute("data-formula-more"))
       panel.appendChild(node("div", "spv-formula-note", "There may be more columns: the app cannot know them all here."));
     box.insertAdjacentElement("afterend", panel);
-    open = {box: box, panel: panel, active: -1};
+    open = {box: box, panel: panel, active: -1, value: box.value, start: box.selectionStart, end: box.selectionEnd};
     box.setAttribute("role", "combobox");
     box.setAttribute("aria-autocomplete", "list");
     box.setAttribute("aria-expanded", "true");
     box.setAttribute("aria-controls", id);
   }
 
+  // The box or its caret is no longer as when the list was drawn (a right click, PageDown): its lines are about another place, and none may be written.
+  function moved() {
+    return open.box.value !== open.value || open.box.selectionStart !== open.start || open.box.selectionEnd !== open.end;
+  }
+
   function take(option) {
     var box = open.box;
+    if (moved()) { close(); return; }
     if (option.getAttribute("aria-disabled") === "true") return;
     var c = change(box.value, box.selectionStart, option.getAttribute("data-name"));
     close();
@@ -262,6 +268,7 @@
   document.addEventListener("keydown", function (e) {
     if (!open || e.target !== open.box || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
     var key = e.key;
+    if (moved()) { close(); return; }          // the key does what it does without a list
     if (key === "ArrowDown") move(1);
     else if (key === "ArrowUp") move(-1);
     else if (key === "Escape") close();

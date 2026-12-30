@@ -361,3 +361,54 @@ def test_a_name_that_cannot_be_written_is_shown_and_not_taken(formula_page: Page
     box.press("Enter")
     expect(box).to_have_value("{n: pl.col('a")
     expect(_options(page)).to_have_count(0)
+
+
+TWO_PLACES = "a: pl.col('sc')\nc: pl.col('score"
+
+
+def _choose_at_the_first_place(box) -> None:
+    """The list is open for the first pl.col and its first line (sc_old) is chosen with an arrow key."""
+    box.fill(TWO_PLACES)
+    _caret(box, len("a: pl.col('sc"))
+    box.press("ArrowRight")
+    box.press("ArrowLeft")
+    box.press("ArrowDown")
+    expect(_options(box.page).first).to_have_attribute("aria-selected", "true")
+
+
+def _move_by_page_down(box) -> None:
+    box.press("PageDown")
+    assert box.evaluate("b => b.selectionStart") == len(TWO_PLACES)
+
+
+def _move_by_right_click(box) -> None:
+    box.click(button="right", position={"x": 150, "y": 24})
+    assert box.evaluate("b => b.selectionStart") != len("a: pl.col('sc")
+
+
+def _move_without_an_event(box) -> None:
+    _caret(box, len(TWO_PLACES))
+
+
+@pytest.mark.parametrize("move", [_move_by_page_down, _move_by_right_click, _move_without_an_event])
+@pytest.mark.parametrize("key", ["Enter", "Tab"])
+def test_a_line_chosen_before_the_caret_moved_is_not_written(lone_box, move, key):
+    page, box = lone_box(["sc_old", "score"])
+    _choose_at_the_first_place(box)
+    move(box)
+    at = box.evaluate("b => b.selectionStart")
+    box.press(key)
+    expect(box).to_have_value(TWO_PLACES[:at] + "\n" + TWO_PLACES[at:] if key == "Enter" else TWO_PLACES)
+    if key == "Tab":
+        expect(page.locator("#next")).to_be_focused()
+
+
+@pytest.mark.parametrize("change", ["b => b.setSelectionRange(b.value.length, b.value.length)", "b => { b.value = b.value + 'r'; }"])
+def test_a_click_on_a_line_of_a_list_drawn_for_another_place_writes_nothing(lone_box, change):
+    page, box = lone_box(["sc_old", "score"])
+    _choose_at_the_first_place(box)
+    box.evaluate(change)
+    held = box.input_value()
+    _options(page).first.click()
+    expect(box).to_have_value(held)
+    expect(_options(page)).to_have_count(0)

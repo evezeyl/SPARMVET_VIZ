@@ -82,6 +82,10 @@ def test_every_shipped_app_features_is_covered():
     assert shipped == {name for name, _ in CASES}
 
 
+# The files that hide the template selector (app_features_scoping_guide.md section 3). Named here, not read from the file: a file that loses `visible: false` must fail.
+SELECTOR_HIDDEN = ("pipeline-static", "pipeline-exploration-simple", "demo-vetinst", "web-demo")
+
+
 def _check_what_the_app_features_hides(page: Page, app_features: str, interactive: bool, audit: bool) -> None:
     """What a setup switches off is not on the page at all (ADR-071): the right panel, the Gallery, the template selector and, without the audit, everything that makes or shows an audit step.
 
@@ -91,7 +95,7 @@ def _check_what_the_app_features_hides(page: Page, app_features: str, interactiv
         assert page.locator("#audit_sidebar").count() == 0, "a right panel that is switched off still takes its place on the page"
     gallery = page.locator("#sidebar_nav").get_by_role("tab", name="Gallery", exact=True)
     assert gallery.count() == (1 if settings["flags"].get("gallery_enabled") else 0), "the Gallery tab does not follow gallery_enabled"
-    if not settings.get("data_analysis_recipe_selector", {}).get("visible", True):
+    if app_features in SELECTOR_HIDDEN:
         assert page.locator("#nav_accordion").get_by_text("Data analysis templates").count() == 0, "the template selector is hidden in this setup"
     if audit:
         return
