@@ -25,6 +25,11 @@ What a caller gets (`PlotCount`), layer by layer, and what is kept apart because
 - `at_edge`: rows that ARE drawn although the axis has no place for their value (0 on a log axis, an infinite value).
 - `hidden_by_zoom`: rows that exist in the picture but lie outside the part shown (`coord_cartesian` with limits).
 - `partly`: rows with one of two marks missing (a rug tick on one side).
+- `unheld`: rows with a value that an axis has no place for (0 or a negative value on a log axis, an infinite value). A plot
+  with such a row is refused (`false_plot.py`); these rows are the ones to take out. They can also stand in `losses` or `at_edge`.
+- `broken`: lost rows at which a drawn line, step, path or band really has a gap. `across`: lost rows that a shape is drawn
+  straight across. Both are read from the order in which the geom draws: a row without a place along the line, or at an end of
+  a line, is in neither.
 - `without_band`: the groups whose trend line is drawn without the confidence band that was asked for (too few rows for one).
 
 "Drawn" means that the row has a mark, or a part in one, inside the panel. A mark that no eye can find is still drawn: one
@@ -102,6 +107,14 @@ class MarksLost:
 
 
 @dataclass(frozen=True)
+class Unheld:
+    """Rows whose value in one column the axis has no place for. `trans` is the name of the transformation of that axis."""
+    column: str
+    trans: str
+    rows: tuple[int, ...]
+
+
+@dataclass(frozen=True)
 class LayerCount:
     number: Optional[int]     # the number of the layer in the recipe's `layers:`, or None when it is not known
     component: str            # the registered name, or the plotnine name when the plot was not made by the factory
@@ -117,6 +130,9 @@ class LayerCount:
     hidden_by_zoom: tuple[int, ...] = ()
     partly: tuple[Loss, ...] = ()
     without_band: tuple[tuple[int, ...], ...] = ()   # one group of rows each: the trend line is drawn, the band asked for is not
+    unheld: tuple[Unheld, ...] = ()
+    broken: tuple[int, ...] = ()         # lost rows at which the drawn line or band has a gap
+    across: tuple[int, ...] = ()         # lost rows that the drawn line or area goes straight across
     # the values plotnine splits this layer into groups by, one line for each row (index: the position of the row); a column
     # for each discrete aesthetic, none when the layer is split by nothing
     split_by: Optional[pd.DataFrame] = field(default=None, compare=False, repr=False)
@@ -184,6 +200,7 @@ _CUT_OFF = {
     "geom_dotplot": "a dot plot cuts off the stacks that are higher than its panel, and how high they are is known only in the picture",
     "geom_abline": "the axes are not made for the lines of a geom_abline, so a line of the table can lie outside the panel",
 }
+_JOINING = (_PATH, _STEP, _RIBBON)   # what is drawn from one row to the next; a polygon is a filled shape, not a line with gaps
 _NOT_SEEN = 1e-6   # a line shorter than this share of the drawn axis, along x and along y, shows nothing: a hundredth of a pixel on a panel of 10,000
 _NEAR = 0.01   # this near the edge (a share of the axis), a text that points outwards is cut off
 _NOT_BY_GROUP = {"stat_unique", "stat_sum", "stat_summary"}   # they work on a whole panel; every other statistic group by group
@@ -409,7 +426,10 @@ class _Layer:
     mark_source: Optional[np.ndarray] = None
     exact: Optional[pd.DataFrame] = None            # mark -> row, for the statistics with one mark for each x
     marks: Optional[np.ndarray] = None              # the marks a reader can see (an empty bin is none)
+    broken: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=int))     # marks at which the drawn line has a gap
     bandless: list = field(default_factory=list)    # the rows of each group whose trend line got no band
+    unheld: tuple = ()                              # `Unheld`, read after the axes transformed the values
+    before_position: Optional[pd.DataFrame] = None  # for a layer that draws a line or a band: mark, panel, group and x before the geom and the position took rows away
     steps: list = field(default_factory=list)       # the steps of the build this layer went through
     split_by: Optional[pd.DataFrame] = None         # the values the rows are split into groups by
     by_group: bool = False                          # did the statistic work on a group of the panel it is at
@@ -587,6 +607,8 @@ def _hook_layer(layer: _Layer) -> None:
     def watched_setup():
         _reached(layer, "setup_data")
         before = layer.ids()
+        if layer.draws in _JOINING and layer.traced and len(before) and {"PANEL", "group", "x"} <= set(lay.data):
+            layer.before_position = pd.DataFrame({"mark": before, **{name: lay.data[name].to_numpy() for name in ("PANEL", "group", "x")}})
         setup_data()
         layer.gone(before)
         layer.look(OTHER, inherit=True)
@@ -667,6 +689,7 @@ def _hook_layout(layout, followed: list) -> None:
         if not trained:   # only the transformation of the axes happened since the aesthetics were computed
             for layer in followed:
                 layer.look(AXIS)
+                layer.unheld = _unheld(layer, scales)
         trained.append(True)
         train(layers, scales)
 
@@ -679,6 +702,24 @@ def _hook_layout(layout, followed: list) -> None:
             layer.look(OTHER, outside=mask)
 
     layout.train_position, layout.map_position = watched_train, watched_map
+
+
+def _unheld(layer: _Layer, scales) -> tuple:
+    """The rows whose value a position axis has no place for, one entry for each mapped column. Read right after the axes
+    transformed the values: an infinite result, or a value that the transformation could not take."""
+    found: dict = {}
+    for name in sorted(_POSITION.intersection(layer.blame.state)):
+        mapped = layer.lay.mapping.get(name)
+        if mapped is None:
+            continue
+        state, code = layer.blame.state[name], layer.blame.code[name]
+        rows = np.flatnonzero((state == 2) | ((state == 1) & np.isin(code, (_CODE[INFINITE], _CODE[AXIS]))))      # a value was there; -inf on a logarithm becomes no number
+        if not len(rows):
+            continue
+        scale = scales.get_scales(name)
+        trans = type(getattr(scale, "_trans", None)).__name__
+        found.setdefault((_column_of(mapped), trans), set()).update(int(row) for row in rows)
+    return tuple(Unheld(column, trans, tuple(sorted(rows))) for (column, trans), rows in found.items())
 
 
 def _outside_limits(data: pd.DataFrame, layout) -> dict:
@@ -907,7 +948,7 @@ def _count_layer(layer: _Layer, plot, empty_panels: set, component: str, number:
     lay = layer.lay
     counted = dict(number=number, component=component, geom=layer.geom, stat=layer.stat, kind=_kind(layer),
                    na_rm=bool(lay.geom.params.get("na_rm", False)),
-                  without_band=tuple(_numbers(rows) for rows in layer.bandless), split_by=layer.split_by)
+                  without_band=tuple(_numbers(rows) for rows in layer.bandless), split_by=layer.split_by, unheld=layer.unheld)
     layer.look(NOT_IN_SCALE)
     before = layer.ids()
     blame = layer.blame if layer.traced else layer.mark_blame
@@ -924,6 +965,8 @@ def _count_layer(layer: _Layer, plot, empty_panels: set, component: str, number:
         drawn = layer.rows_of(seen)
         lost = np.setdiff1d(layer.present, drawn)
         counted["losses"] = _losses(layer, blame.groups(lost))
+        counted["broken"] = _numbers(np.intersect1d(layer.rows_of(layer.broken), lost))
+        counted["across"] = _numbers(np.intersect1d(layer.rows_of(_across(layer, seen)), lost))
         counted["at_edge"] = _apart(layer, edge, drawn)
         counted["partly"] = _apart(layer, partly, drawn)
         counted["hidden_by_zoom"] = _numbers(np.intersect1d(np.setdiff1d(zoomed, layer.rows_of(
@@ -1052,6 +1095,8 @@ def _seen(layer: _Layer, final: pd.DataFrame, plot, empty_panels: set, blame: _B
             unpainted = visible & unpainted & ~_joined(layer, final, visible, no_place, panels, paint=~unpainted)
         point = _without_length(layer, final, joined, plot, panels)
         alone, visible = visible & ~joined, visible & joined & ~point
+        if layer.traced and layer.draws in _JOINING:
+            layer.broken = ids[_between(layer, final, visible, panels)]
     elif layer.draws == _RASTER:
         taken = _tile_taken(final, plot, panels, visible)
         visible &= ~taken
@@ -1203,15 +1248,7 @@ def _joined(layer: _Layer, final: pd.DataFrame, valid: np.ndarray, no_place: dic
             paint: Optional[np.ndarray] = None) -> np.ndarray:
     """For lines, steps, ribbons and polygons: which values touch a piece that is drawn (a line needs two neighbours)."""
     joined = np.zeros(len(final), dtype=bool)
-    order = pd.DataFrame({"panel": panels, "group": final["group"].to_numpy(), "line": np.arange(len(final))})
-    if layer.draws in (_STEP, _RIBBON):
-        order["x"] = pd.to_numeric(final["x"], errors="coerce").to_numpy(dtype=float)
-        order = order.sort_values(["panel", "group", "x"], kind="mergesort")
-    else:
-        order = order.sort_values(["panel", "group"], kind="mergesort")
-    lines = order["line"].to_numpy()
-    same = np.zeros(len(lines), dtype=bool)   # line i and the next one belong to one group
-    same[:-1] = (order["group"].to_numpy()[1:] == order["group"].to_numpy()[:-1]) & (order["panel"].to_numpy()[1:] == order["panel"].to_numpy()[:-1])
+    lines, same = _drawing_order(layer, final, panels)
     if layer.draws == _STEP:
         return _joined_steps(layer, lines, same, no_place, joined)
     good = valid[lines]
@@ -1227,6 +1264,49 @@ def _joined(layer: _Layer, final: pd.DataFrame, valid: np.ndarray, no_place: dic
         piece &= paint[lines]
     joined[lines] = piece | np.concatenate([[False], piece[:-1]])
     return joined
+
+
+def _drawing_order(layer: _Layer, final: pd.DataFrame, panels: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The lines of `final` in the order the geom joins them, and whether each one and the next belong to one shape. A step and a
+    band are drawn in the order of x, where a row without x comes last; a path and a line in the order of the data (a line was
+    sorted by x before)."""
+    order = pd.DataFrame({"panel": panels, "group": final["group"].to_numpy(), "line": np.arange(len(final))})
+    if layer.draws in (_STEP, _RIBBON):
+        order["x"] = pd.to_numeric(final["x"], errors="coerce").to_numpy(dtype=float)
+        order = order.sort_values(["panel", "group", "x"], kind="mergesort")
+    else:
+        order = order.sort_values(["panel", "group"], kind="mergesort")
+    lines = order["line"].to_numpy()
+    same = np.zeros(len(lines), dtype=bool)   # line i and the next one belong to one group
+    same[:-1] = (order["group"].to_numpy()[1:] == order["group"].to_numpy()[:-1]) & (order["panel"].to_numpy()[1:] == order["panel"].to_numpy()[:-1])
+    return lines, same
+
+
+def _between(layer: _Layer, final: pd.DataFrame, visible: np.ndarray, panels: np.ndarray) -> np.ndarray:
+    """Which lines of `final` are not seen although something of their shape is drawn before them and after them: a gap."""
+    lines, same = _drawing_order(layer, final, panels)
+    found = np.zeros(len(final), dtype=bool)
+    for part in np.split(np.arange(len(lines)), np.flatnonzero(~same)[:-1] + 1 if len(lines) else []):
+        seen = visible[lines[part]]
+        found[lines[part]] = ~seen & (np.cumsum(seen) > 0) & (np.cumsum(seen[::-1])[::-1] > 0)
+    return found
+
+
+def _across(layer: _Layer, seen: np.ndarray) -> np.ndarray:
+    """The marks that were taken away before the drawing and have a place along x between two drawn ones of their shape."""
+    table = layer.before_position
+    if table is None:
+        return np.zeros(0, dtype=int)
+    kept = set(layer.ids().tolist())
+    found = []
+    for _, shape in table.groupby(["PANEL", "group"], observed=True):
+        x = pd.to_numeric(shape["x"], errors="coerce").to_numpy(dtype=float)
+        marks = shape["mark"].to_numpy(dtype=int)
+        drawn = x[np.isin(marks, seen) & np.isfinite(x)]
+        if len(drawn):
+            gone = np.array([mark not in kept for mark in marks]) & (x > drawn.min()) & (x < drawn.max())
+            found.extend(marks[gone].tolist())
+    return np.array(found, dtype=int)
 
 
 def _without_length(layer: _Layer, final: pd.DataFrame, joined: np.ndarray, plot, panels: np.ndarray) -> np.ndarray:

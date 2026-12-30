@@ -2,13 +2,13 @@
 
 "Show these rows" only looks: nothing is stored, nothing is exported and nothing is a filter (D-0327).
 
-Beside it, "Prepare a step that removes these rows" (slice D): it shows the table the figure reads and puts the condition "has a value" in the step being built, as "+ Add" would. It tries, adds and
+Beside it, "Prepare a step that removes these rows" (slice D): it shows the table the figure reads and puts the condition "has a value" in the step being built, as "+ Add" would. For a figure refused for 0, a negative or an infinite value the condition is on the values (D-1859). It tries, adds and
 removes nothing: Try, the reason and "Confirm and add" stay the user's. A prepared condition is taken away when the recipe, the data, the session or the audit steps change (`prepared_stamp`). The view ends by its button, or as soon as what it was made from changes (`rows_key`: recipe, data,
 session, mode, plot, place shown, data choice, audit steps, trial). The words are PROVISIONAL.
 
 # @deps
 # provides: function:define_plot_rows_server, function:rows_title, function:rows_note, function:offered, function:show_rows_button, function:shown_rows_now, class:ShownRows, constant:SHOW_ROWS_IN_EXPLORATION, function:define_prepare_removal_server, function:prepare_buttons, function:why_no_step
-# consumes: app/modules/view_badge.py (PREVIEW_ROW_LIMIT, row_count_note), app/modules/removal_facts.py (plot_filtered), app/shared/plot_rows_line.py (Line), app/modules/prepare_removal.py (removable_columns), app/modules/recipe_open.py (RECIPE_CANNOT_OPEN), app/modules/audit_try.py (request_to_show), app/modules/step_reach.py, app/modules/t3_audit_engine.py (staged_filter_row)
+# consumes: app/modules/view_badge.py (PREVIEW_ROW_LIMIT, row_count_note), app/modules/removal_facts.py (plot_filtered), app/shared/plot_rows_line.py (Line), app/modules/prepare_removal.py (removable_columns, step_condition), app/modules/recipe_open.py (RECIPE_CANNOT_OPEN), app/modules/audit_try.py (request_to_show), app/modules/step_reach.py, app/modules/t3_audit_engine.py (staged_filter_row, describe_filter)
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/design/spaces/HOME.md section 12
 # @end_deps
@@ -24,13 +24,14 @@ from shiny import reactive, render, ui
 
 from app.modules import step_reach
 from app.modules.audit_shown import request_to_show
-from app.modules.prepare_removal import removable_columns
+from app.modules.prepare_removal import removable_columns, step_condition
 from app.modules.recipe_open import RECIPE_CANNOT_OPEN
 from app.modules.removal_facts import plot_filtered
-from app.modules.t3_audit_engine import staged_filter_row
+from app.modules.t3_audit_engine import describe_filter, staged_filter_row
 from app.modules.view_badge import PREVIEW_ROW_LIMIT, row_count_note
 from app.shared.plot_rows_line import show_rows_words
 from utils.filter_values import HAS_VALUE
+from utils.na_choice import na_of
 
 logger = logging.getLogger(__name__)
 
@@ -56,7 +57,8 @@ NOT_PREPARED = {
 }
 _NO_STEP = "No step is prepared here: "
 WHY_NO_STEP = {      # beside "Show these rows", where the button is not (D-1799: never missing without a word); PROVISIONAL words. The fields are filled by `why_no_step`
-    "broken": _NO_STEP + "the line in the figure is broken at {these}, and removing {them} would join it.",
+    "broken": _NO_STEP + "the figure has a gap at {these}, and removing {them} would close it.",
+    "axis": _NO_STEP + "the app knows no condition for the values this axis can show. Write the step in the Filters panel, or change the recipe.",
     "layer": _NO_STEP + "another layer draws {these}.",
     "reasons": _NO_STEP + "there is more than one reason why {these} {are} not drawn.",
     "more": _NO_STEP + "the step would remove more rows than are counted here.",
@@ -77,7 +79,7 @@ def why_no_step(why: str, one: bool = False) -> str:
     return WHY_NO_STEP.get(why, WHY_NO_STEP["unknown"]).format(**words)
 
 
-PREPARED = "Prepared: {column} has a value, at {place}. Nothing is removed yet: press Try to see what it removes."
+PREPARED = "Prepared: {condition}, at {place}. Nothing is removed yet: press Try to see what it removes."
 UNPREPARED = "The prepared condition was taken away: the recipe, the data, the session or the audit steps changed. Prepare it again from the line under the figure."
 
 
@@ -197,22 +199,29 @@ def define_prepare_removal_server(input, output, session, *, pending_filters: An
             return refuse("gone")
         if shown_item.get() != place:
             shown_item.set(place)
-        wish.set((place, column, stamp()))
+        picture_of, built_of = figures[plot_id]
+        line = picture_of().not_drawn[index]
+        chosen_step = step_condition(line, column, plot_filtered(built_of().table, (built_of().spec or {}).get("filters") or []).collect())
+        if chosen_step is None:
+            return refuse("gone")
+        wish.set((place, column, chosen_step, stamp()))
 
     @reactive.Effect(priority=-10)      # after the clearing of the conditions built on the table shown before (`filter_and_audit_handlers`), whatever order they were registered in
     def _stage():
         wanted = wish.get()
         if wanted is None:
             return
-        place, column, true_of = wanted
+        place, column, (op, value, closed), true_of = wanted
         with reactive.isolate():
             wish.set(None)
             table = table_at(place) if in_audit() and shown_place() == place and stamp() == true_of else None
             if table is None:
                 return notify(NOT_PREPARED["gone"], type="warning", duration=10)
-            row = staged_filter_row(column, HAS_VALUE, None, str(table.collect_schema()[column]), None, view=view_key())
+            keep_empty = None if op == HAS_VALUE else True      # a condition on values keeps the rows with no value: they have their own line
+            row = staged_filter_row(column, op, value, str(table.collect_schema()[column]), keep_empty, closed=closed, view=view_key())
             pending_filters.set([{**row, "prepared": true_of}])
-            notify(PREPARED.format(column=column, place=place_name(place)), type="message", duration=10)
+            said = f"{column} has a value" if op == HAS_VALUE else describe_filter(column, op, value, na_of(row), row.get("closed"))
+            notify(PREPARED.format(condition=said, place=place_name(place)), type="message", duration=10)
 
     @reactive.Effect
     def _take_away_when_no_longer_true():
