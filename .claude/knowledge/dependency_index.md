@@ -1520,7 +1520,7 @@
 
 ## `app/tests/page_quiet.py`
 - **Role:** `info`
-- **consumed_by:** `app/tests/browser_view.py (wait_shiny)`, `app/tests/test_shiny_smoke.py (_wait_shiny)`, `the browser tests that had a copy of the wait`, `app/tests/test_page_quiet_browser.py`
+- **consumed_by:** `assets/scripts/smoke_portable_release.py (wait_quiet`, `for the release scripts)`, `app/tests/browser_view.py (wait_shiny)`, `app/tests/test_shiny_smoke.py (_wait_shiny)`, `the browser tests that had a copy of the wait`, `app/tests/test_page_quiet_browser.py`
 
 ## `app/tests/plot_table_world.py`
 - **Role:** `info`
@@ -1709,6 +1709,10 @@
 ## `app/tests/test_blueprint_field_mark.py`
 - **Role:** `info`
 - **consumes:** `app/blueprint/field_mark.py`, `app/shared/recipe_text_view.py`
+
+## `app/tests/test_blueprint_field_open_gone.py`
+- **Role:** `info`
+- **consumes:** `app/blueprint/form_panels.py (FormPanels.register: field_open)`, `app/blueprint/open_forms.py (CHANGED_MEANWHILE)`
 
 ## `app/tests/test_blueprint_focus.py`
 - **Role:** `info`

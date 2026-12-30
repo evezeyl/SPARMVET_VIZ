@@ -1191,7 +1191,7 @@ Done tasks checked against code and records on 2026-12-24; item text unchanged, 
 
 ## Closed 2026-12-29 (merge 23)
 
-In merge 23, not in dev.
+Merge 23 is in dev (7742333f4, 2026-12-30).
 
 - [x] **AUDIT-ADD-SLOW** `[sonnet/high]`: adding an audit step takes about 12 to 20 s at one place on the demo recipe on a busy machine, longer at two places, and grows with every step (`current_limits.md`).
   - **Closed 2026-12-29:** with merge 23: the plan of the original recipe is kept while recipe and data are the same (`app/shared/plan_composer.kept_plan_book`; `app/tests/test_kept_plan_book.py`, `app/tests/test_audit_reuse_proof.py`). An add still takes 8 to 14 s on the demo recipe (`current_limits.md`); the rest is the cards of the right panel, not decided. When the long test runs: question 184.
