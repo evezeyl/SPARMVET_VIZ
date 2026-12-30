@@ -311,9 +311,12 @@ def define_server(
         r = _dummy_result()
         if "error" in r:
             return ui.p(r["error"], class_="text-warning small mt-1")
+        from test_lab import dummy
+
         lines = [f"{t.name}: {len(t.rows)} lines" for t in r["result"].tables]
         return ui.div(
             ui.p(f"Made with seed {r['seed']}: " + "; ".join(lines) + ". The record file (dummy_data.yaml) is in the zip.", class_="text-muted small mt-1"),
+            ui.p(dummy.REAL_IDS_ELSEWHERE, class_="text-muted small mb-1"),
             ui.p("The id map is in the zip and holds REAL ids: do not share it.", class_="text-warning small") if "dummy_id_map.tsv" in r["files"] else ui.div(),
             *[ui.p(note, class_="small mb-1") for note in r["defaults"]],
             *[ui.p(note, class_="small mb-1") for note in r["result"].plan.written_as],

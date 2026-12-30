@@ -131,3 +131,31 @@ def test_no_file_of_testing_or_the_gallery_is_refused():
         except SeparatorMisread as why:
             refused.append((str(p.relative_to(ROOT)), str(why)))
     assert refused == []
+
+
+@pytest.mark.parametrize("option", [[], ["--separator", "tab"]], ids=["by name", "named"])
+def test_following_the_first_advice_of_a_right_file_of_two_columns_opens_it(tmp_path, capsys, option):
+    text = "id\tcity, country\nID77\tOslo, Norway\n"
+    f = _file(tmp_path, "a.tsv", text)
+    assert dummy.main([str(f), "--out-dir", str(tmp_path / "no"), *option]) == 2
+    said = capsys.readouterr().err
+    assert said.index("put every column name that holds a comma in double quotes") < said.index("--separator (tab")
+    f.write_text(text.replace("city, country", '"city, country"'), encoding="utf-8")
+    assert dummy.main([str(f), "--out-dir", str(tmp_path / "yes"), "--id-column", "a.tsv", "id", *option]) == 0
+
+
+@pytest.mark.parametrize("option, id_column", [([], None), ([], "id")])
+def test_the_command_line_says_at_the_end_that_a_real_id_elsewhere_stays(tmp_path, capsys, option, id_column):
+    f = _file(tmp_path, "a.tsv", "id\tnote\tID88\nID77\tsee ID77\tx\nID88\ty\tz\n")
+    chosen = ["--id-column", "a.tsv", id_column] if id_column else []
+    assert dummy.main([str(f), "--out-dir", str(tmp_path / "out"), "--keep-id-map", *chosen, *option]) == 0
+    assert capsys.readouterr().out.rstrip("\n").endswith(dummy.REAL_IDS_ELSEWHERE)
+    written = (tmp_path / "out" / "a_dummy.tsv").read_text(encoding="utf-8")
+    assert "see ID77" in written and "ID88" in written.splitlines()[0]       # what the sentence says is true
+
+
+def test_a_dry_run_and_a_refused_run_do_not_say_it(tmp_path, capsys):
+    f = _file(tmp_path, "a.tsv", "id\nID77\n")
+    assert dummy.main([str(f), "--out-dir", str(tmp_path / "out"), "--dry-run"]) == 0
+    assert dummy.main([str(tmp_path / "none.tsv"), "--out-dir", str(tmp_path / "out")]) == 2
+    assert dummy.REAL_IDS_ELSEWHERE not in capsys.readouterr().out

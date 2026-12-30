@@ -1050,7 +1050,10 @@ CLOSES_ON_CHANGE = "If you change a setting or a file after a run, the download 
 ANON_DATA_NAME = "data"                  # the name the file gets in the zip: a file name can itself hold a real id or a name (PROVISIONAL words)
 ANON_FILE_NAMES = "Your file {name} is in the zip as to_share/anonymised_{stem}.tsv. Its own name is not used there: a file name can hold a real id or a name."   # PROVISIONAL words
 ANON_PERSONAL_UNREAD = "Nothing was anonymised: the personal columns you chose could not be read. Upload the file again and choose them again."   # PROVISIONAL words
-ANON_NOTE_AFTER = "Done. Share only the folder `to_share`. Do not send the mapping file. Keep it safely: it is in the folder `keep_private`."
+ANON_REAL_IDS_ELSEWHERE = ("Only the id column you name is replaced: a real id that also stands in another column (unless you take it out as personal), "
+                           "in a text or in a column name stays, so look at the file before you share it.")   # PROVISIONAL words
+ANON_NOTE_AFTER = ("Done. Share only the folder `to_share`. " + ANON_REAL_IDS_ELSEWHERE
+                   + " Do not send the mapping file. Keep it safely: it is in the folder `keep_private`.")
 
 
 OTHER_TOOLS = (

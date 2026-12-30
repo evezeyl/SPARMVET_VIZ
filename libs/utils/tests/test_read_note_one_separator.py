@@ -88,3 +88,12 @@ def test_utf16_is_read_with_its_encoding(tmp_path):
 
 def test_a_one_column_file_with_cr_line_ends_is_judged_by_its_header_alone(tmp_path):
     require_columns(_file(tmp_path, "id\rx,y\r"), 1)
+
+
+@pytest.mark.parametrize("way_out", ["Do this.", NAME_THE_SEPARATOR_ON_THE_COMMAND_LINE])
+def test_two_or_more_columns_get_the_quoted_name_first_and_the_way_out_only_if_the_separator_is_wrong(tmp_path, way_out):
+    """A right file would be refused again after naming the same separator: so quoting comes first and the way out is said for a wrong separator only."""
+    with pytest.raises(SeparatorMisread) as refused:
+        require_columns(_file(tmp_path, "id\tcity, country\nS1\tOslo, Norway\n"), 2, way_out=way_out)
+    words = str(refused.value)
+    assert words.index("double quotes") < words.index("If a tab is not what separates the columns") < words.index(way_out)

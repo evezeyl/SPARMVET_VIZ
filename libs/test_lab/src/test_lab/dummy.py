@@ -785,6 +785,9 @@ def zip_bytes(files: dict) -> bytes:
 
 
 _SEPARATORS = {"tab": "\t", "comma": ",", "semicolon": ";"}
+# said after a run, by the command and by the screen (PROVISIONAL words)
+REAL_IDS_ELSEWHERE = ("Only the id column you name is replaced: a real id that also stands in another column (unless you set it to invented), in a text or in "
+                      "a column name stays, so look at the files before you share them.")
 
 
 def read_table(path, *, encoding: str = "utf-8", separator: Optional[str] = None, name: Optional[str] = None, id_column: Optional[str] = None,
@@ -935,6 +938,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     print("Written in " + str(out_dir) + ": " + ", ".join(files))
     if not args.keep_id_map and any(t.id_column for t in tables):
         print("The id map was not written. To make another file with the same fake ids later, run again with --keep-id-map and give it with --ids-from.")
+    print(REAL_IDS_ELSEWHERE)
     return 0
 
 

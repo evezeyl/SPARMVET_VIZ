@@ -206,9 +206,14 @@ def require_columns(path: Union[str, Path], columns: int, *, file_name: Optional
     splits = " and ".join(f"{_LOOKED_FOR[s]} splits every line into {n} columns" for s, n in found.items())
     said = ReadNote(name, separator, columns, None).said
     signs = " or ".join(_LOOKED_FOR[s] for s in found)
-    quoted = one_column if columns == 1 else f"If {SEPARATOR_NAMES.get(separator, 'the separator used')} is right, put every column name that holds {signs} in double quotes."
-    text_of_refusal = f"{said} But {splits} too, so the app cannot tell what separates the columns. {way_out}".rstrip()
-    raise SeparatorMisread(f"{text_of_refusal} {quoted}")
+    refusal = f"{said} But {splits} too, so the app cannot tell what separates the columns."
+    if columns == 1:
+        raise SeparatorMisread(f"{f'{refusal} {way_out}'.rstrip()} {one_column}")
+    # the quoted name first: for a right file, naming the same separator again (the way out) would be refused with the same words
+    used = SEPARATOR_NAMES.get(separator, "the separator used")
+    quoted = f"If {used} is right, put every column name that holds {signs} in double quotes."
+    otherwise = f" If {used} is not what separates the columns: {way_out}" if way_out else ""
+    raise SeparatorMisread(f"{refusal} {quoted}{otherwise}")
 
 
 def other_separators_sentence(path: Union[str, Path], separator: str, *, way_out: str = "") -> str:
