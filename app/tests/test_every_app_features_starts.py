@@ -3,6 +3,7 @@
 Why: until 2026-11-07 the two app features meant for researchers (standalone, pipeline-exploration-advanced)
 ended on a blank page because a state object was only created in developer mode; the browser suite ran
 under `qa` only, so nothing noticed. Each app features is launched here with a deployment that suits it.
+It also checks what each setup switches off (`_check_what_the_app_features_hides`): these checks stand here because this file starts every setup in every test run.
 Browser test: needs Playwright and takes about 15 s per app features.
 """
 import socket
@@ -17,6 +18,7 @@ from app.tests.fresh_user_data import with_fresh_user_data
 from app.tests.subprocess_env import app_command, app_env
 from playwright.sync_api import Page, expect
 from app.tests.browser_view import PROGRESS
+from app.tests.test_shiny_smoke import _open_filters_panel
 
 REPO = Path(__file__).resolve().parents[2]
 LOCAL = "testing/deployments/local.yaml"
@@ -80,6 +82,29 @@ def test_every_shipped_app_features_is_covered():
     assert shipped == {name for name, _ in CASES}
 
 
+def _check_what_the_app_features_hides(page: Page, app_features: str, interactive: bool, audit: bool) -> None:
+    """What a setup switches off is not on the page at all (ADR-071): the right panel, the Gallery, the template selector and, without the audit, everything that makes or shows an audit step.
+
+    Checked here, where the app of each setup is started, so that it runs in every test run: a test that waits for the run to be launched under one setup is skipped under `qa`."""
+    settings = yaml.load((REPO / "config" / "app_features" / f"{app_features}.yaml").read_text(encoding="utf-8"), Loader=_PlainLoader)
+    if app_features in ("pipeline-static", "pipeline-exploration-simple"):
+        assert page.locator("#audit_sidebar").count() == 0, "a right panel that is switched off still takes its place on the page"
+    gallery = page.locator("#sidebar_nav").get_by_role("tab", name="Gallery", exact=True)
+    assert gallery.count() == (1 if settings["flags"].get("gallery_enabled") else 0), "the Gallery tab does not follow gallery_enabled"
+    if not settings.get("data_analysis_recipe_selector", {}).get("visible", True):
+        assert page.locator("#nav_accordion").get_by_text("Data analysis templates").count() == 0, "the template selector is hidden in this setup"
+    if audit:
+        return
+    if interactive:
+        _open_filters_panel(page)
+        page.locator("#filter_add_row").wait_for(state="attached", timeout=30_000)          # the panel where Try would stand is drawn: absence below means something
+    for selector in ("#home_mode", "#shown_band_ui", "#acc_lineage", "#lineage_root", ".spv-stepbar", "#step_try", "#step_try_drop", "button[id^='place_add_']",
+                     "#trial_discard", "#trial_entry_ui .spv-trial-entry", ".spv-trial-panel"):
+        assert page.locator(selector).count() == 0, f"{selector} exists without the audit"
+    bar = page.locator("#step_bar_ui")
+    assert bar.count() == 0 or bar.inner_text().strip() == "", "the step bar holds something without the audit"
+
+
 @pytest.mark.parametrize("app_features, deployment", CASES)
 def test_app_features_renders_home_without_server_error(page: Page, tmp_path, app_features, deployment):
     log = tmp_path / "server.log"
@@ -125,6 +150,7 @@ def test_app_features_renders_home_without_server_error(page: Page, tmp_path, ap
             print(f"HEADER {app_features}: data choice={interactive} mode switch={interactive and audit}")
             _wait_opening_done(page)
             time.sleep(4)
+            _check_what_the_app_features_hides(page, app_features, interactive, audit)
             # D-1334 (EXPORT-IMPORT-SWITCH-PER-SETUP): each import control exists only when its panel exists AND its own switch is on (off means not created)
             want_bundle = bool(flags.get("export_enabled")) and bool(flags.get("bundle_import_enabled", True))
             want_zip = bool(flags.get("session_management_enabled")) and bool(flags.get("session_zip_import_enabled", True))

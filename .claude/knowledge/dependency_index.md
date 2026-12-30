@@ -1520,7 +1520,7 @@
 
 ## `app/tests/page_quiet.py`
 - **Role:** `info`
-- **consumed_by:** `app/tests/browser_view.py (wait_shiny)`, `app/tests/test_shiny_smoke.py (_wait_shiny)`, `the browser tests that had a copy of the wait`, `app/tests/test_page_quiet_browser.py`
+- **consumed_by:** `assets/scripts/smoke_portable_release.py (wait_quiet`, `for the release scripts)`, `app/tests/browser_view.py (wait_shiny)`, `app/tests/test_shiny_smoke.py (_wait_shiny)`, `the browser tests that had a copy of the wait`, `app/tests/test_page_quiet_browser.py`
 
 ## `app/tests/plot_table_world.py`
 - **Role:** `info`
@@ -1551,6 +1551,11 @@
 ## `app/tests/test_audit_add_browser.py`
 - **Role:** `info`
 - **consumes:** `app/handlers/trial_handlers.py (the panel`, `the marks`, `the reason`, `Add)`, `app/handlers/audit_stack.py (the cards`, `the bin`, `the session save)`, `app/modules/audit_add.py (the words)`, `app/tests/test_audit_try_browser.py (the fixtures)`
+- **doc:** `.claude/design/spaces/HOME.md sections 2 to 14`, `.claude/knowledge/decision_ledger.md (D-0656`, `D-0662`, `D-0669`, `D-0670`, `D-0672)`
+
+## `app/tests/test_audit_add_ghost_browser.py`
+- **Role:** `info`
+- **consumes:** `app/handlers/trial_handlers.py (Add)`, `app/handlers/audit_stack.py (the session save)`, `app/modules/audit_log.py (the record)`, `app/tests/test_audit_add_browser.py (the helpers)`, `app/tests/test_audit_try_browser.py (the fixtures)`
 - **doc:** `.claude/design/spaces/HOME.md sections 2 to 14`, `.claude/knowledge/decision_ledger.md (D-0656`, `D-0662`, `D-0669`, `D-0670`, `D-0672)`
 
 ## `app/tests/test_audit_bin_browser.py`
@@ -1709,6 +1714,10 @@
 ## `app/tests/test_blueprint_field_mark.py`
 - **Role:** `info`
 - **consumes:** `app/blueprint/field_mark.py`, `app/shared/recipe_text_view.py`
+
+## `app/tests/test_blueprint_field_open_gone.py`
+- **Role:** `info`
+- **consumes:** `app/blueprint/form_panels.py (FormPanels.register: field_open)`, `app/blueprint/open_forms.py (CHANGED_MEANWHILE)`
 
 ## `app/tests/test_blueprint_focus.py`
 - **Role:** `info`
@@ -2373,6 +2382,10 @@
 ## `app/tests/test_no_row_sentence_browser.py`
 - **Role:** `info`
 - **consumes:** `app/handlers/home_theater.py (the output plot_facts_<plot>)`, `app/tests/test_audit_try_browser.py (the fixtures)`
+
+## `app/tests/test_no_test_skipped_by_app_features.py`
+- **Role:** `info`
+- **consumes:** `app/tests/*.py (read as text)`
 
 ## `app/tests/test_old_component_names.py`
 - **Role:** `info`

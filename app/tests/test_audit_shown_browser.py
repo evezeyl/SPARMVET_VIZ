@@ -2,8 +2,7 @@
 
 Run (qa app features: every flag on, ghost save off; the file runs about four minutes on an idle machine):
     PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_audit_shown_browser.py -q
-and, for the test that nothing of this exists without the audit:
-    PYTHONPATH=. SPARMVET_DATA_ANALYSIS_RECIPE=1_test_data_ST22_dummy SPARMVET_APP_FEATURES=pipeline-exploration-simple ./.venv/bin/python -m pytest app/tests/test_audit_shown_browser.py -q
+That nothing of this is there without the audit is checked in `test_every_app_features_starts.py`.
 
 # @deps
 # consumes: app/handlers/home_theater.py (the band, the data preview, the strip), app/handlers/lineage_handlers.py (Show), app/src/www/lineage_view.js (the chosen places), app/handlers/filter_and_audit_handlers.py (the guard), app/tests/browser_view.py
@@ -24,7 +23,6 @@ What a person does and sees, on the demo `1_test_data_ST22_dummy`:
 - a staged condition survives showing the same table again and is cleared, with a notice, when another table is shown;
 - a selection that is not the table shown is refused at "Try" of the Filters panel with "Select individually to show", and nothing is tried;
 - leaving Audit mode forgets the shown item; entering it again shows the open plot's table;
-- pipeline-exploration-simple (no audit): no band, no lineage, the data choice is there.
 
 Mutation index (each seen failing): MUTATION B1 the server shows the first chosen place as soon as it is chosen (the first test); MUTATION B2 `_forget_shown_item` does not forget (the leave-and-enter test);
 MUTATION B3 the key of the view does not hold the table shown (the cleared-with-notice test).
@@ -37,7 +35,7 @@ import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
-from app.tests.browser_view import open_plot, in_audit_mode, preview_rows, set_mode, set_view, show_place, wait_preview_rows, wait_shiny
+from app.tests.browser_view import open_plot, preview_rows, set_mode, set_view, show_place, wait_preview_rows, wait_shiny
 from app.tests.conftest import shiny_app  # noqa: F401
 from app.tests.test_filters_cleared_on_recipe_change import _choose_column_firmly
 from app.tests.test_lineage_view_browser import _clear_choice, _line, _open_panel
@@ -46,7 +44,6 @@ from pathlib import Path
 
 LAUNCH = os.environ.get("SPARMVET_APP_FEATURES", "developer")
 NEEDS_AUDIT = pytest.mark.skipif(LAUNCH not in _INTERACTIVE_APP_FEATURES or LAUNCH == "pipeline-exploration-simple", reason="needs the audit")
-NO_AUDIT = pytest.mark.skipif(LAUNCH != "pipeline-exploration-simple", reason="the app without the audit")
 RECIPE = "1_test_data_ST22_dummy"
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -303,13 +300,3 @@ def test_leaving_audit_mode_forgets_the_shown_item_and_entering_it_again_shows_t
     set_mode(page, "audit")
     expect(page.locator("#shown_band_ui")).to_contain_text("Shown: AMR Heatmap: Figure", timeout=30_000)
     wait_preview_rows(page, tables["amr_heatmap"].height, timeout=60_000)
-
-
-@NO_AUDIT
-def test_without_the_audit_there_is_no_band_no_lineage_and_the_data_choice_is_there(page: Page, shiny_app: ShinyAppProc):
-    page.goto(shiny_app.url)                       # the recipe is named by SPARMVET_DATA_ANALYSIS_RECIPE (these app features hide the selector)
-    page.wait_for_selector(".nav-link:has-text('Quality Control')", timeout=90_000)
-    _wait_shiny(page, 60_000)
-    expect(page.locator("#data_view")).to_have_count(1, timeout=30_000)
-    assert page.locator("#shown_band_ui").count() == 0 and page.locator("#step_bar_ui").inner_text().strip() == ""
-    assert page.locator("#lineage_root").count() == 0 and page.locator("#home_mode").count() == 0 and not in_audit_mode(page)

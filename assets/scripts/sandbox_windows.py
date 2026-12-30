@@ -58,6 +58,7 @@ from pathlib import Path
 from typing import Iterable, List, Optional
 
 import sandbox_walk as walk
+from smoke_portable_release import wait_quiet
 
 CONTAINER = "sparmvet-win"
 IMAGE = "docker.io/dockurr/windows"
@@ -732,7 +733,7 @@ Copy-Item '{old}\sparmvet_settings.yaml' '{self.app(new)}\' -Force
                 page.set_viewport_size({"width": 1500, "height": 1000})
                 page.goto(GUEST_APP)
                 page.wait_for_selector("#data_analysis_recipe_id", timeout=180_000)
-                page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=180_000)
+                wait_quiet(page, 180_000)
                 page.locator("#data_analysis_recipe_id").select_option(recipe or walk.DEMO)
                 page.locator("#example_data_continue").or_(page.get_by_text("Continue this session")).first.wait_for(timeout=240_000)
                 if page.locator("#example_data_continue").count():
@@ -743,7 +744,7 @@ Copy-Item '{old}\sparmvet_settings.yaml' '{self.app(new)}\' -Force
                     page.locator(walk.GROUP).or_(page.locator("#shown_band_ui")).first.wait_for(timeout=240_000)      # a stored session with an audit step opens in Audit mode (the band instead of the group tabs)
                     if shot:
                         time.sleep(15)
-                        page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=240_000)
+                        wait_quiet(page, 240_000)
                         self.out.mkdir(parents=True, exist_ok=True)
                         page.screenshot(path=str(self.out / shot), full_page=False)
                         self.last_page_text = page.locator("body").inner_text()
@@ -906,7 +907,7 @@ Select-String -Path $f -Pattern 'a_recipe_id' | Out-String""", 60)
                 page.set_viewport_size({"width": 1500, "height": 1000})
                 page.goto(GUEST_APP)
                 page.wait_for_selector("#data_analysis_recipe_id", timeout=180_000)
-                page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=180_000)
+                wait_quiet(page, 180_000)
                 time.sleep(3)
                 text = page.locator("body").inner_text()
                 options = page.locator("#data_analysis_recipe_id option").all_inner_texts()
@@ -952,7 +953,7 @@ Select-String -Path $f -Pattern '{ok_stem}|{over_stem}' | Out-String""", 60)
                 page.set_viewport_size({"width": 1500, "height": 1000})
                 page.goto(GUEST_APP)
                 page.wait_for_selector("#data_analysis_recipe_id", timeout=180_000)
-                page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=180_000)
+                wait_quiet(page, 180_000)
                 time.sleep(3)
                 text = page.locator("body").inner_text()
                 options = page.locator("#data_analysis_recipe_id option").all_inner_texts()

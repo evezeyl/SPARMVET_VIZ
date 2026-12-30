@@ -1,7 +1,7 @@
 """page_quiet.py - the one wait of the browser tests for "the app has answered".
 
 # @deps
-# consumed_by: app/tests/browser_view.py (wait_shiny), app/tests/test_shiny_smoke.py (_wait_shiny), the browser tests that had a copy of the wait, app/tests/test_page_quiet_browser.py
+# consumed_by: assets/scripts/smoke_portable_release.py (wait_quiet, for the release scripts), app/tests/browser_view.py (wait_shiny), app/tests/test_shiny_smoke.py (_wait_shiny), the browser tests that had a copy of the wait, app/tests/test_page_quiet_browser.py
 # @end_deps
 
 "Not busy" alone is not enough: Shiny puts the mark `shiny-busy` on the page only when the server's message arrives, about 13 ms

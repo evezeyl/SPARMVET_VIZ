@@ -52,6 +52,21 @@ RECIPE = "1_test_data_ST22_dummy"
 GROUP = ".nav-link:has-text('Quality Control')"
 
 
+def wait_quiet(page, timeout: int) -> None:
+    """The wait of the browser tests for "the app has answered" (app/tests/page_quiet.py, loaded by path when first needed, as it needs Playwright): "not busy" alone returns before the app
+    has started to work."""
+    global _page_quiet
+    if _page_quiet is None:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("page_quiet", ROOT / "app" / "tests" / "page_quiet.py")
+        _page_quiet = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_page_quiet)
+    _page_quiet.wait_quiet(page, timeout)
+
+
+_page_quiet = None
+
+
 class SmokeError(Exception):
     pass
 
@@ -425,7 +440,7 @@ def export_and_check_report(page, formats: Iterable[str] = ("html", "pdf", "docx
     html_size = 0
     for fmt in formats:
         page.locator(f"input[name='export_report_format'][value='{fmt}']").check()
-        page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=60_000)
+        wait_quiet(page, 60_000)
         with page.expect_download(timeout=900_000) as info:
             page.locator("#export_bundle_download").click()
         downloaded = Path(info.value.path()).read_bytes()
@@ -521,14 +536,14 @@ def open_demo_recipe(url: str, wait_ms: int, screenshot: Path, docs_site: Path) 
             page.wait_for_selector("#example_data_continue", timeout=wait_ms)
             page.locator("#example_data_continue").click()
             page.wait_for_selector(GROUP, timeout=wait_ms)
-            page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=wait_ms)
+            wait_quiet(page, wait_ms)
             if page.locator(".shiny-output-error").count():
                 raise SmokeError("An output of the page shows an error: " + page.locator(".shiny-output-error").first.inner_text()[:300])
             page.screenshot(path=str(screenshot))
             page.locator("a.nav-link:has-text('GALLERY'), a.nav-link:has-text('Gallery'), [data-value*='allery']").first.click()
-            page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=60_000)
+            wait_quiet(page, 60_000)
             page.locator("a.nav-link:has-text('HOME'), a.nav-link:has-text('Home')").first.click()
-            page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=60_000)
+            wait_quiet(page, 60_000)
             size = export_and_check_report(page)
             if docs_site.is_dir():
                 print(f"opened {open_documentation(page, url, docs_site)} pages of the documentation")
