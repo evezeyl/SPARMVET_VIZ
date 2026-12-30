@@ -28,7 +28,7 @@ blueprint_arch
 app
 
 # ── Runtime dependencies (pinned from .venv, no test tooling) ─────────────────
-anyio==4.13.0
+anyio==4.14.2
 asgiref==3.11.1
 certifi==2026.4.22
 charset-normalizer==3.4.7
