@@ -49,6 +49,8 @@ The example data of the demo recipes have their own credits and licences in `DAT
 
 ## How a pinned dependency is checked
 
+**Shiny is asked for in exactly one version** (`shiny==1.10.0`, in `pyproject.toml`, `app/pyproject.toml` and `requirements-connect.txt`, the version `uv.lock` holds). The app uses inner parts of Shiny that may change in any release: for the values it sends to the page, and to refuse a file that is too large before it is sent. A test (`app/tests/test_shiny_version_declared.py`) fails when one of these files allows another version.
+
 A download that does not match its hash is removed and nothing is installed from it.
 
 ## How a download is made, and what happens when it fails

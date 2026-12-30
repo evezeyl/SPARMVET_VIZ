@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "app"
 version = "0.1.0"
 dependencies = [
-    "shiny>=1.0.0",
+    "shiny==1.10.0",      # exactly the tested version: app/modules/stale_outputs.py and app/shared/upload_limit.py use inner parts of Shiny
     "polars>=1.0.0",
     "pandas>=2.0.0",
     "pyyaml>=6.0.0",
