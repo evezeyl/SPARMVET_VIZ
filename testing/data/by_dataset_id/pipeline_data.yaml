@@ -1,7 +1,7 @@
 # The data a pipeline hands to the app (slice W6; D-0974, D-0976, D-1007, D-1022). It has the form of a template's example-data file: the recipe it is for (recipe_id) and,
 # per table, the file and an optional comment. Named by the deployment testing/deployments/pipeline_test.yaml (key pipeline_data; the environment variable
 # SPARMVET_PIPELINE_DATA overrides it for one run). HOME copies every file listed here into a session, with no question; one file missing and nothing is imported.
-# Paths are relative to the project root (PROVISIONAL, as for the example data). This file simulates what a pipeline run writes: here it is written by hand.
+# A relative path starts at the deployment's project_root, without one (as in pipeline_test) at the folder the app is started from: here the repository folder. This file simulates what a pipeline run writes: here it is written by hand.
 recipe_id: 1_test_data_ST22_dummy
 tables:
   Summary:

@@ -354,3 +354,34 @@ def test_each_table_keeps_its_own_listed_path_when_tables_share_one_copy(world, 
     for table in SHARERS:
         assert records[table]["original_path"] == world.entries[table].from_project, table
         assert world.entries[table].from_project in "\n".join(data_file_lines({table: records[table]}))
+
+
+# -- D-1048: the paths inside the pipeline data file start at the project root, not at the folder the app is started from --------------
+
+@pytest.mark.parametrize("with_project_root", (True, False))
+def test_the_paths_inside_the_pipeline_file_start_at_the_project_root_of_the_deployment(tmp_path, monkeypatch, with_project_root):
+    """The app's own objects (the bootloader and HOME's orchestrator as `server.py` makes it), started from a folder that holds a file of the same name. With a
+    `project_root` in the deployment file that folder's file is not read; without one the paths start at the folder the app is started from, as before."""
+    from app.src.bootloader import Bootloader
+    from app.src.server import new_home_orchestrator
+    from app.tests.test_bootloader_launch import _deployment
+    for var in ("SPARMVET_DEPLOYMENT", "SPARMVET_APP_FEATURES", "SPARMVET_DATA_ANALYSIS_RECIPE", pd.PIPELINE_DATA_ENV):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    project, started_from = tmp_path / "project", tmp_path / "dep_data" / "user_data"      # a `locations` folder, so its files may be read
+    for folder in (tmp_path / "home", project / "data", started_from / "data"):
+        folder.mkdir(parents=True)
+    for folder in (project, started_from):
+        (folder / "data" / "a.tsv").write_text("sample_id\tv\n1\t2\n", encoding="utf-8")
+    pipeline = tmp_path / "handoff" / "pipeline.yaml"
+    pipeline.parent.mkdir()
+    pipeline.write_text("recipe_id: tpl\ntables:\n  A:\n    path: data/a.tsv\n", encoding="utf-8")
+    extra = {"project_root": str(project)} if with_project_root else {}
+    dep, root = _deployment(tmp_path, default_app_features="qa", pipeline_data=str(pipeline), **extra)
+    (root / "data_analysis_recipes" / "tpl.yaml").write_text("id: tpl\n", encoding="utf-8")
+    monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(dep))
+    monkeypatch.chdir(started_from)
+    entry = new_home_orchestrator(Bootloader()).pipeline_data_of("tpl").entries["A"]
+    assert entry.usable, entry.problem
+    base = project if with_project_root else started_from      # without a `project_root`: unchanged, the folder the app is started from
+    assert os.path.realpath(entry.path) == os.path.realpath(base / "data" / "a.tsv")

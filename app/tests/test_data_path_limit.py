@@ -187,3 +187,24 @@ def test_the_refusal_names_data_import_only_when_the_app_has_it(tmp_path, monkey
     with_import = DataOrchestrator(recipes, allowed_data_folders=(recipes,), uploads=Uploads(True, True)).no_file_reason("tpl", "A")
     assert "ask the person who runs this app to allow its folder" in without and "Data Import" not in without
     assert "load it with Data Import" in with_import and "deployment" not in with_import
+
+
+def test_the_project_root_as_the_base_of_the_pipeline_paths_widens_no_folder(boot, tmp_path, monkeypatch):
+    """D-1048 with D-1596: HOME's orchestrator, as `server.py` makes it, takes the deployment's `project_root` as the base of the pipeline file's paths. That folder is
+    allowed already, so the folders are the same with and without the base, and a relative path that climbs out of them is still refused."""
+    from app.src.server import new_home_orchestrator
+    project = tmp_path / "project"
+    project.mkdir()
+    (tmp_path / "elsewhere").mkdir()
+    (tmp_path / "elsewhere" / "a.tsv").write_text("x\n", encoding="utf-8")
+    pipeline = tmp_path / "handoff" / "p.yaml"
+    pipeline.parent.mkdir()
+    pipeline.write_text("recipe_id: tpl\ntables:\n  A:\n    path: ../elsewhere/a.tsv\n", encoding="utf-8")
+    b, root = boot(project_root=str(project), pipeline_data=str(pipeline))
+    (root / "data_analysis_recipes" / "tpl.yaml").write_text("id: tpl\n", encoding="utf-8")
+    view = new_home_orchestrator(b)
+    assert view.example_base == project
+    built = _real(b.allowed_data_folders)
+    assert os.path.realpath(project) in built and _real(view._allowed()) == built
+    entry = view.pipeline_data_of("tpl").entries["A"]
+    assert not entry.usable and "lies outside" in entry.problem

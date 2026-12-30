@@ -41,6 +41,16 @@ from app.modules.orchestrator_helpers import (
 
 
 
+def new_home_orchestrator(bootloader) -> DataOrchestrator:
+    """HOME's orchestrator for one browser session, wired to the deployment. The paths inside a pipeline data file start at the deployment's `project_root`
+    (D-1048), not at the folder the app is started from; without a `project_root` they start at that folder."""
+    return DataOrchestrator(data_analysis_recipes_dir=bootloader.get_location("data_analysis_recipes"),
+                            pipeline_data=bootloader.pipeline_data, example_base=bootloader.project_root,
+                            allowed_data_folders=bootloader.allowed_data_folders,
+                            uploads=Uploads.of_setup(bootloader.is_enabled),
+                            session_panel=bootloader.is_enabled("session_management_enabled"))
+
+
 def server(input, output, session):
 
     # Startup validation gate (ADR-077, ADR-078). Both validators run; if either
@@ -105,12 +115,7 @@ def server(input, output, session):
         # caller only reads `.raw_config` and renders its own "nothing to show" state (recipe_gate_handlers.usable_config)
         return usable_config(bootloader, data_analysis_recipe_id, load_data_analysis_recipe, orchestrator)      # W2: the session's flat copy of the template
 
-    def _new_orchestrator():
-        return DataOrchestrator(data_analysis_recipes_dir=bootloader.get_location("data_analysis_recipes"),
-                                pipeline_data=bootloader.pipeline_data, allowed_data_folders=bootloader.allowed_data_folders,
-                                uploads=Uploads.of_setup(bootloader.is_enabled),
-                                session_panel=bootloader.is_enabled("session_management_enabled"))
-    orchestrator = _new_orchestrator()      # HOME's: its copy opener is set below, with the session manager (W2)
+    orchestrator = new_home_orchestrator(bootloader)      # HOME's: its copy opener is set below, with the session manager (W2)
     # BP-COLOR-3: inject deployment palettes from deployment registry.
     # A factory works with built-ins alone when no registry is passed (library independence). `viz_factory` draws each plot with the
     # plot engine its entry or its recipe names (D-0219); today that is the plotnine factory.
