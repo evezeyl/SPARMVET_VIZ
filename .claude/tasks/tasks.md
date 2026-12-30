@@ -332,6 +332,7 @@ Not started before the hygiene is done (D-1800):
   - **2026-12-24 (records pass c):** the plan is accepted (D-1847); also: a readable page of the whole conversation in the export (D-1849), no removal of single messages (D-1851), a session with a cut-off history opens read-only (D-1852), the export refuses a data file name the import cannot take (D-1853). Plan: `tmpAI/briefs/blueprint_sessions_plan.md`. Not built; starts after closing and hygiene.
   - Carried from EXPORT-SAYS-WHAT-IT-HOLDS (item 684): BLUEPRINT's line beside its export says that the conversation is included (395, D-1792).
 - [x] **BLUEPRINT-FORMULA-COLUMN-COMPLETION** `[sonnet/medium]` (394 (3), D-1790): completion of column names (PROVISIONAL) while typing a formula, only if not too difficult (else the AI helper). Built (branch task/formula-columns; BLUEPRINT.md section 2.6).
+- [ ] **RECIPE-HALF-CHARACTERS** `[sonnet/low]` (open point, not decided): a recipe whose YAML writes a character as two escapes (or one half alone) loads; BLUEPRINT's box of old texts shows it readable, other places are not checked (a column name written so fails in the preview of its step). Open: should the recipe check refuse it by name?
 
 Wish, no task to build: a picture of each choice such as shape or palette (394 (2), D-1789). Confirmed list of what BLUEPRINT will not do: 393 (D-1787).
 

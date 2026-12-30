@@ -14,7 +14,7 @@ ignored; a number is no part of another number or word ("1990", "T3", "tier 3").
 Pure: resolved recipes (dictionaries) and the guide's text in, plain records out.
 
 # @deps
-# provides: function:step_signature, class:Finding, constant:STEPS_CHANGED, function:old_words, function:recipe_mark, function:place_of
+# provides: function:step_signature, class:Finding, constant:STEPS_CHANGED, function:old_words, function:recipe_mark, function:readable, function:place_of
 # consumes: libs/utils/src/utils/formula_check.py (parse_formula), libs/utils/src/utils/recipe_graph.py (build_graph), libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/component_names.py (is_family), libs/utils/src/utils/plot_settings.py (text_params, guide_titles), libs/utils/src/utils/word_spans.py
 # consumed_by: app/blueprint/used_lists.py, libs/utils/tests/test_old_words.py
 # doc: .claude/design/spaces/BLUEPRINT.md
@@ -65,7 +65,23 @@ class Finding:
 
 def recipe_mark(raw: Any) -> str:
     """A short identity of the recipe as it reads: equal recipes give equal marks."""
-    return hashlib.sha256(json.dumps(raw, sort_keys=True, default=str, ensure_ascii=False).encode("utf-8")).hexdigest()
+    return hashlib.sha256(json.dumps(raw, sort_keys=True, default=str, ensure_ascii=False).encode("utf-8", "surrogatepass")).hexdigest()
+
+
+def readable(text: str) -> str:
+    """The text as a page can show it. YAML that writes a character as two escapes gives its two halves: they are put together; a half alone becomes U+FFFD."""
+    return text.encode("utf-16-le", "surrogatepass").decode("utf-16-le", "replace")
+
+
+def _readable_recipe(value: Any, keep_keys: bool = False) -> Any:
+    """`value` with every text `readable`. The ids of the groups stay as written (`keep_keys`): the screen finds a group by its id."""
+    if isinstance(value, str):
+        return readable(value)
+    if isinstance(value, Mapping):
+        return {key if keep_keys or not isinstance(key, str) else readable(key): _readable_recipe(item, key == "analysis_groups") for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_readable_recipe(item) for item in value]
+    return value
 
 
 def old_words(earlier: Sequence[Any], current: Any, guide: str = "", memo: Optional[dict] = None) -> Tuple[Finding, ...]:
@@ -76,6 +92,7 @@ def old_words(earlier: Sequence[Any], current: Any, guide: str = "", memo: Optio
     caller that hands the same dictionaries again."""
     if not earlier or not isinstance(current, dict):
         return ()
+    current, guide = _readable_recipe(current), readable(guide)
     graph = _graph(current)
     now, now_at = _values(current, graph)
     now_all = _total(now)
@@ -88,8 +105,9 @@ def old_words(earlier: Sequence[Any], current: Any, guide: str = "", memo: Optio
         if not isinstance(before, dict):
             continue
         if id(before) not in memo:
-            read_graph = _graph(before)
-            held, held_at = _values(before, read_graph)
+            as_read = _readable_recipe(before)
+            read_graph = _graph(as_read)
+            held, held_at = _values(as_read, read_graph)
             memo[id(before)] = (before, held, held_at, _total(held), _groups(read_graph))
         _, held, held_at, total, groups = memo[id(before)]
         for key, (under, _) in groups.items():

@@ -22,7 +22,7 @@ from typing import Any, List, Optional, Tuple
 from app.blueprint import words
 from app.shared.catalogues import action_schemas
 from utils import recipe_tiers
-from utils.old_words import Finding, old_words, recipe_mark
+from utils.old_words import Finding, old_words, readable, recipe_mark
 from utils.place_names import place_name
 from utils.recipe_edit import EditRefused
 from utils.recipe_guide import find_guide, read_guide
@@ -236,7 +236,7 @@ def _where(model, finding: Finding) -> str:
     if finding.node == "guide":
         where = f"Guide, {finding.field}" if finding.field else "Guide"
         return words.GUIDE_LINE.format(where=where, line=finding.line)
-    return f"{_title(model, finding.node)}, {finding.field}"
+    return readable(f"{_title(model, finding.node)}, {finding.field}")
 
 
 def guide_groups(texts: Tuple[OldText, ...]) -> Tuple[Tuple[OldText, ...], Tuple[Tuple[str, Tuple[OldText, ...]], ...]]:

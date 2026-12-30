@@ -414,7 +414,7 @@ When a step is stored in a file that other places read too, BLUEPRINT asks befor
 
 ---
 
-**Column names while you write a formula.** In a step form, type `pl.col('` and a list shows the columns of the table as it is before that step. Type a part of the name to shorten the list. Choose with the arrow keys and press Enter or Tab, or click; Escape closes the list. Nothing is written until you choose, and Ctrl+Z takes it back.
+**Column names while you write a formula.** In a step form, type `pl.col('` and a list shows the columns of the table as it is before that step. Type a part of the name to shorten the list. To take a name, click it, or choose it with an arrow key and press Enter or Tab; Escape closes the list. Without the arrow key, Enter and Tab do what they always do. Nothing is written until you choose, and Ctrl+Z takes it back. A name that begins with `^` and ends with `$` is not taken: `pl.col` reads it as a pattern.
 
 ## Branching — when to split a dataset
 

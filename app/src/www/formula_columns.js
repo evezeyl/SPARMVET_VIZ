@@ -4,7 +4,8 @@
 //
 // Why: a column name must be typed exactly, and a wrong letter is told only after the Save (D-1790). The names come with the box (`data-formula-columns`, the
 // columns of the table BEFORE the step as the form was drawn), so nothing is asked of the server while a letter is typed and no form is drawn again.
-// The box is changed only when the person takes a name (Enter, Tab or a click), never by itself.
+// The box is changed only when the person takes a name, never by itself: by a click, or by Enter or Tab after an arrow key chose a line. No line is chosen
+// when the list opens, so a name that is right is never replaced by another one that the list happens to show first.
 //
 // The box holds YAML, and the formula inside it is Python text, so a name is written for both: Python escapes first, then the quoting of the YAML scalar the
 // caret stands in. A name that an unquoted YAML value cannot hold (a comma inside brackets, ": ", " #") is shown but not taken, with the way out.
@@ -100,14 +101,20 @@
     return {yaml: yaml, quote: found.quote, typed: found.typed, start: yaml.ends[found.from]};
   }
 
-  // The names to offer for what is typed: first those that begin with it, then those that contain it; capitals do not matter for finding.
+  // The names to offer for what is typed: the exact name (capitals count) first, then those that begin with it, then those that contain it; capitals do not
+  // matter for finding.
   function offered(names, typed) {
-    var want = typed.toLowerCase(), begin = [], inside = [];
+    var want = typed.toLowerCase(), exact = [], begin = [], inside = [];
     names.forEach(function (name) {
       var i = name.toLowerCase().indexOf(want);
-      if (i === 0) begin.push(name); else if (i > 0) inside.push(name);
+      if (name === typed) exact.push(name); else if (i === 0) begin.push(name); else if (i > 0) inside.push(name);
     });
-    return begin.concat(inside);
+    return exact.concat(begin, inside);
+  }
+
+  // Why pl.col cannot name this column at all ("" when it can): Polars reads a name from ^ to $ as a pattern and would give another column without a word.
+  function pattern(name) {
+    return /^\^[\s\S]*\$$/.test(name) ? "Not taken: pl.col reads a name that begins with ^ and ends with $ as a pattern, not as this column." : "";
   }
 
   function pythonText(name, quote) {
@@ -127,10 +134,11 @@
     return piece;
   }
 
-  // The change that takes `name` at the caret: {start, end, insert, caret}; null when the caret is in no pl.col or the YAML value cannot hold the name.
+  // The change that takes `name` at the caret: {start, end, insert, caret}; null when the caret is in no pl.col, pl.col reads the name as a pattern or the YAML
+  // value cannot hold the name.
   function change(text, caret, name) {
     var found = at(text, caret);
-    if (!found) return null;
+    if (!found || pattern(name)) return null;
     var mode = found.yaml.mode, q = found.quote, quoted = yamlText(q, mode), end = caret;
     var rest = /^[^'"()\n\\]*/.exec(text.slice(caret))[0];          // the rest of a name that is written already, up to its own closing quote
     if (rest && text.slice(caret + rest.length).indexOf(quoted + ")") === 0) end = caret + rest.length;
@@ -174,9 +182,10 @@
     return el;
   }
 
-  function highlight(index) {
+  // One arrow key: from no line, down goes to the first and up to the last.
+  function move(step) {
     var options = open.panel.querySelectorAll("[role='option']");
-    open.active = (index + options.length) % options.length;
+    open.active = open.active < 0 && step < 0 ? options.length - 1 : (open.active + step + options.length) % options.length;
     Array.prototype.forEach.call(options, function (option, i) { option.setAttribute("aria-selected", i === open.active ? "true" : "false"); });
     open.box.setAttribute("aria-activedescendant", options[open.active].id);
     options[open.active].scrollIntoView({block: "nearest"});
@@ -204,23 +213,24 @@
       option.id = id + "-" + i;
       option.setAttribute("role", "option");
       option.setAttribute("data-name", name);
+      option.setAttribute("aria-selected", "false");
       option.appendChild(node("span", "spv-formula-name", name));
       if (!change(box.value, box.selectionStart, name)) {
         option.setAttribute("aria-disabled", "true");
-        option.appendChild(node("span", "spv-formula-note", "To write this name, put the whole formula between double quotation marks first."));
+        option.appendChild(node("span", "spv-formula-note", pattern(name) || "To write this name, put the whole formula between double quotation marks first."));
       }
       list.appendChild(option);
     });
     panel.appendChild(list);
+    panel.appendChild(node("div", "spv-formula-note", "To take a name: click it, or choose it with an arrow key and press Enter or Tab."));
     if (holder.hasAttribute("data-formula-more"))
       panel.appendChild(node("div", "spv-formula-note", "There may be more columns: the app cannot know them all here."));
     box.insertAdjacentElement("afterend", panel);
-    open = {box: box, panel: panel, active: 0};
+    open = {box: box, panel: panel, active: -1};
     box.setAttribute("role", "combobox");
     box.setAttribute("aria-autocomplete", "list");
     box.setAttribute("aria-expanded", "true");
     box.setAttribute("aria-controls", id);
-    highlight(0);
   }
 
   function take(option) {
@@ -252,12 +262,12 @@
   document.addEventListener("keydown", function (e) {
     if (!open || e.target !== open.box || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
     var key = e.key;
-    if (key === "ArrowDown") highlight(open.active + 1);
-    else if (key === "ArrowUp") highlight(open.active - 1);
+    if (key === "ArrowDown") move(1);
+    else if (key === "ArrowUp") move(-1);
     else if (key === "Escape") close();
     else if ((key === "Enter" || key === "Tab") && !e.shiftKey) {
       var option = open.panel.querySelectorAll("[role='option']")[open.active];
-      if (option.getAttribute("aria-disabled") === "true") { close(); return; }      // the key does what it does without a list
+      if (!option || option.getAttribute("aria-disabled") === "true") { close(); return; }      // the key does what it does without a list
       take(option);
     } else return;
     e.preventDefault();

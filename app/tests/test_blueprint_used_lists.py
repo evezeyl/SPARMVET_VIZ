@@ -289,3 +289,20 @@ def test_a_session_file_with_too_many_changes_is_refused(model, tmp_path):
         store.import_session(archive, limits=limits)
     assert sorted(p.name for p in store.root.iterdir()) == before
     assert store.import_session(archive).session.changes()
+
+
+@pytest.mark.parametrize("written,shown", [("\ud83d\udc1f", "\U0001f41f"), ("\ud83d", "\ufffd")])
+def test_the_box_of_old_texts_holds_readable_text_when_a_name_has_a_character_written_in_halves(model, monkeypatch, written, shown):
+    """`\\ud83d\\udc1f` in a recipe loads as two halves, which no page can be sent."""
+    _raise_limit(model)
+    raw = model.raw
+    def halves():
+        held = raw()
+        held["info"]["description"] = f"Above 90 {written}."
+        return held
+    monkeypatch.setattr(model, "raw", halves)
+    monkeypatch.setattr(used_lists, "_title", lambda m, node: f"Figure Name {written}")
+    found = used_lists.old_texts(model)
+    assert any(t.sentence == f"Above 90 {shown}." for t in found.texts), [t.sentence for t in found.texts]
+    assert any(t.where.startswith(f"Figure Name {shown}") for t in found.texts)
+    " ".join(part for t in found.texts for part in (t.where, t.sentence, t.word)).encode("utf-8")

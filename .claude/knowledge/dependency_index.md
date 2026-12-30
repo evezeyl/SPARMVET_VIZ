@@ -3732,7 +3732,7 @@
 
 ## `libs/utils/src/utils/old_words.py`
 - **Role:** `ref`
-- **provides:** `function:step_signature`, `class:Finding`, `constant:STEPS_CHANGED`, `function:old_words`, `function:recipe_mark`, `function:place_of`
+- **provides:** `function:step_signature`, `class:Finding`, `constant:STEPS_CHANGED`, `function:old_words`, `function:recipe_mark`, `function:readable`, `function:place_of`
 - **consumes:** `libs/utils/src/utils/formula_check.py (parse_formula)`, `libs/utils/src/utils/recipe_graph.py (build_graph)`, `libs/utils/src/utils/recipe_tiers.py`, `libs/utils/src/utils/component_names.py (is_family)`, `libs/utils/src/utils/plot_settings.py (text_params`, `guide_titles)`, `libs/utils/src/utils/word_spans.py`
 - **consumed_by:** `app/blueprint/used_lists.py`, `libs/utils/tests/test_old_words.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md`

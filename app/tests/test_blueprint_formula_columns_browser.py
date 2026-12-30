@@ -10,6 +10,8 @@ Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/test
 # @end_deps
 """
 import ast
+import html
+import json
 import shutil
 from pathlib import Path
 
@@ -25,7 +27,7 @@ BLUEPRINT_FOLDER = FOLDER      # conftest sets SPARMVET_TEST_BLUEPRINT_FOLDER to
 screen_app = create_app_fixture(str(Path(__file__).parent / "blueprint_screen_app.py"), scope="module")
 SCRIPT = Path(__file__).resolve().parents[1] / "src" / "www" / "formula_columns.js"
 
-ODD = ["O'Doe", 'say "hi"', "blå bær ø", "fish 🐟", "<b>x</b>", "a, b", "x: y", "n #2", "back\\slash", "br[0]{1}?", "tab\there"]
+ODD = ["O'Doe", 'say "hi"', "blå bær ø", "fish 🐟", "<b>x</b>", "a, b", "x: y", "n #2", "back\\slash", "br[0]{1}?", "tab\there", "a\\new", "end\\"]
 # a box as the app shows it or a person types it, with | where the caret is
 BOXES = ["n: pl.col('|", "n: pl.col(\"|", "n: pl.col('| * 2", "n: pl.col('|') * 2", "{n: pl.col('|') * 2}", "{n: 'pl.col(''|'') + 1'}", "{n: 'pl.col(\"|\")'}",
          "{n: \"pl.col('|')\"}", "{n: \"pl.col(\\\"|\\\")\"}", "- pl.col('|') > 1", "[\"pl.col('|') > 1\"]", "n: |-\n  pl.col('|') +\n  1",
@@ -88,7 +90,107 @@ def test_outside_the_name_of_pl_col_there_is_nothing(script_page: Page, text):
 
 
 def test_begin_with_comes_before_contain(script_page: Page):
-    assert _js(script_page, "offered", ["zsc", "Score", "a", "sc"], "sc") == ["Score", "sc", "zsc"]
+    assert _js(script_page, "offered", ["zsc", "Score", "a", "sc"], "sc") == ["sc", "Score", "zsc"]
+    assert _js(script_page, "offered", ["score_2", "score"], "score") == ["score", "score_2"]                     # the exact name first
+    assert _js(script_page, "offered", ["Score", "score_2", "score"], "score") == ["score", "Score", "score_2"]   # capitals count for that
+
+
+@pytest.mark.parametrize("name", ["^a.*$", "^$", "^x\ny$"])
+def test_a_name_that_polars_reads_as_a_pattern_is_not_written(script_page: Page, name):
+    assert _js(script_page, "taken", "n: pl.col('", 12, name) is None
+    assert _js(script_page, "taken", "n: pl.col('", 12, name[:-1]) is not None
+
+
+# -- the list, on a box alone ----------------------------------------------------------------------------------------------------------------------------------
+@pytest.fixture
+def lone_box(browser):
+    """A page with one formula box for the columns given, and a field after it; `keys` records what reaches the document after the box."""
+    opened = []
+
+    def make(columns):
+        page = browser.new_page()
+        opened.append(page)
+        page.set_content(f'''<div data-formula-columns="{html.escape(json.dumps(columns))}"><textarea id="box"></textarea></div><input id="next">''')
+        page.add_script_tag(path=str(SCRIPT))
+        page.evaluate("() => { window.keys = []; document.addEventListener('keydown', e => window.keys.push(e.key + (e.defaultPrevented ? '!' : ''))); }")
+        return page, page.locator("#box")
+    yield make
+    for page in opened:
+        page.close()
+
+
+def _caret(box, at: int) -> None:
+    box.evaluate("(b, at) => { b.focus(); b.setSelectionRange(at, at); }", at)
+
+
+@pytest.mark.parametrize("columns,typed", [(["score_2", "score"], "score"), (["Score", "score"], "score"), (["score", "Score"], "Score"), (["sc_old", "score"], "sc")])
+@pytest.mark.parametrize("key", ["Enter", "Tab"])
+def test_enter_and_tab_take_nothing_until_an_arrow_key_chose_a_line(lone_box, columns, typed, key):
+    page, box = lone_box(columns)
+    box.press_sequentially(f"pl.col('{typed}")
+    expect(_options(page)).not_to_have_count(0)
+    assert page.locator("[role='option'][aria-selected='true']").count() == 0
+    box.press(key)
+    expect(box).to_have_value(f"pl.col('{typed}" + ("\n" if key == "Enter" else ""))
+    if key == "Tab":
+        expect(page.locator("#next")).to_be_focused()
+        expect(_options(page)).to_have_count(0)
+
+
+def test_the_caret_inside_a_finished_name_and_enter_change_no_name(lone_box):
+    page, box = lone_box(["sc_old", "score"])
+    box.fill("pl.col('score')")
+    _caret(box, len("pl.col('sc"))
+    box.press("ArrowRight")
+    box.press("ArrowLeft")                                            # the caret moved with a key: the list opens
+    expect(_options(page)).to_have_text(["sc_old", "score"])
+    box.press("Enter")
+    expect(box).to_have_value("pl.col('sc\nore')")
+
+
+def test_typing_on_and_arrow_down_reach_the_longer_name(lone_box):
+    page, box = lone_box(["score_2", "score"])
+    box.press_sequentially("pl.col('score")
+    expect(_options(page).locator(".spv-formula-name")).to_have_text(["score", "score_2"])
+    box.press("ArrowUp")                                              # from no line, up goes to the last
+    expect(_options(page).nth(1)).to_have_attribute("aria-selected", "true")
+    box.press("Enter")
+    expect(box).to_have_value("pl.col('score_2')")
+
+
+def test_escape_closes_the_list_and_passes_on_to_nothing_else(lone_box):
+    page, box = lone_box(["score"])
+    box.press_sequentially("pl.col('")
+    page.evaluate("() => { window.keys = []; }")
+    box.press("Escape")
+    expect(_options(page)).to_have_count(0)
+    assert page.evaluate("() => window.keys") == []
+    box.press("Escape")                                               # with no list the key goes on as before
+    assert page.evaluate("() => window.keys") == ["Escape"]
+
+
+def test_there_is_no_list_while_text_is_selected(lone_box):
+    page, box = lone_box(["score"])
+    box.press_sequentially("pl.col('sc")
+    expect(_options(page)).to_have_count(1)
+    box.press("Shift+ArrowLeft")
+    expect(_options(page)).to_have_count(0)
+    box.press("ArrowRight")
+    expect(_options(page)).to_have_count(1)
+
+
+def test_a_pattern_name_is_shown_with_why_and_not_taken(lone_box):
+    page, box = lone_box(["^a.*$"])
+    box.press_sequentially("pl.col('")
+    option = _options(page).first
+    expect(option).to_have_attribute("aria-disabled", "true")
+    expect(option).to_contain_text("as a pattern")
+    box.press("ArrowDown")
+    box.press("Enter")
+    expect(box).to_have_value("pl.col('\n")
+    box.fill("pl.col('")
+    option.click(force=True)
+    expect(box).to_have_value("pl.col('")
 
 
 # -- the screen ----------------------------------------------------------------------------------------------------------------------------------------------
@@ -135,6 +237,7 @@ def test_the_list_opens_inside_pl_col_and_a_name_is_taken_by_an_act(formula_page
     expect(box).to_have_attribute("role", "combobox")
     expect(page.get_by_role("listbox", name="Column names at this step")).to_be_visible()
     expect(box).to_have_value("n: pl.col('sc")                       # nothing is taken by itself
+    box.press("ArrowDown")
     box.press("Enter")
     expect(box).to_have_value("n: pl.col('score')")
     expect(_options(page)).to_have_count(0)
@@ -148,6 +251,7 @@ def test_arrows_tab_click_and_escape(formula_page: Page):
     names = _options(page).all_inner_texts()
     assert {"sample_id", "group", "score", "O'Doe", "<b>x</b>", "blå bær", "a, b"} <= set(names), names
     assert page.locator(".spv-formula-list b").count() == 0      # a name is text, never markup
+    box.press("ArrowDown")
     box.press("ArrowDown")
     expect(_options(page).nth(1)).to_have_attribute("aria-selected", "true")
     assert box.get_attribute("aria-activedescendant") == _options(page).nth(1).get_attribute("id")
@@ -176,6 +280,7 @@ def test_no_list_outside_pl_col_and_enter_does_what_it_did(formula_page: Page):
 def test_save_keeps_the_exact_text(formula_page: Page):
     page = formula_page
     box = _type(page, "n: pl.col('sc")
+    box.press("ArrowDown")
     box.press("Enter")
     box.press_sequentially(" * 2")
     page.click("#bp-step_save")
@@ -186,8 +291,8 @@ def test_save_keeps_the_exact_text(formula_page: Page):
     assert held[-1]["named_exprs"] == {"n": "pl.col('score') * 2"}, held[-1]
 
 
-def test_a_written_step_and_a_second_window(formula_page: Page, screen_app, browser):
-    """A written step is shown as YAML in a text area; its names are those BEFORE the step, and those of the draft as the form was drawn."""
+def test_a_written_step_offers_the_columns_before_it(formula_page: Page):
+    """A written step is shown as YAML in a text area; its names are those BEFORE the step."""
     page = formula_page
     page.locator("button:has-text('Edit')").nth(1).click()
     _wait(page)
@@ -196,14 +301,48 @@ def test_a_written_step_and_a_second_window(formula_page: Page, screen_app, brow
     text = box.input_value()
     at = text.index("pl.lit(1)")
     box.evaluate("(b, at) => { b.focus(); b.setSelectionRange(at, at); }", at)
-    other = browser.new_page()
-    other.goto(screen_app.url)
-    other.wait_for_load_state("networkidle")
     box.press_sequentially("pl.col('")
     names = _options(page).all_inner_texts()
     assert "score" in names and "O'Doe" not in names, names      # the step's own columns are not before it
-    other.close()
     box.press("Escape")
+
+
+def _add_form(page: Page) -> None:
+    page.click("#bp-add_open")
+    _wait(page)
+    page.select_option("#bp-step_action", "polars_with_columns")
+    _wait(page)
+
+
+def test_after_a_change_in_another_window_the_names_are_those_of_the_form_as_drawn(formula_page: Page, screen_app, browser):
+    page = formula_page
+    page.click("#bp-step_cancel")
+    _wait(page)
+    _add_form(page)
+    other = browser.new_page()
+    other.goto(screen_app.url)
+    other.locator("button:text-is('Open')").first.click()
+    _wait(other)
+    other.click(".spv-bp-node:has-text('Tier 1') >> nth=0")
+    _wait(other)
+    _add_form(other)
+    other.locator("#bp-sp_named_exprs").fill("late_col: pl.lit(2)")
+    _wait(other)
+    other.click("#bp-step_save")
+    _wait(other)
+    saved = [path for path in Path(FOLDER).rglob("messy.yaml")]
+    assert "late_col" in saved[0].read_text(encoding="utf-8")             # the draft did change
+    other.close()
+    _type(page, "n: pl.col('")
+    names = _options(page).all_inner_texts()
+    assert "score" in names and "late_col" not in names, names
+    page.locator("#bp-sp_named_exprs").press("Escape")                    # the open list lies over the buttons below
+    page.click("#bp-step_cancel")
+    _wait(page)
+    _add_form(page)
+    _type(page, "n: pl.col('late")
+    expect(_options(page).locator(".spv-formula-name")).to_have_text(["late_col"])      # a form drawn now knows it
+    page.locator("#bp-sp_named_exprs").press("Escape")
 
 
 def test_a_name_that_cannot_be_written_is_shown_and_not_taken(formula_page: Page):
