@@ -1,7 +1,7 @@
 """The app finds the files that belong to it (style sheet, palettes, app features, the development settings) in its own folder, whatever folder it is started from.
 
 # @deps
-# consumes: app/src/bootloader.py (app_file, NEEDED_APP_FILES, TOLD_APP_FILES, get_palettes, get_theme_css_path), app/src/ui.py
+# consumes: app/src/bootloader.py (app_file, NEEDED_APP_FILES, TOLD_APP_FILES, set_app_features, get_palettes, get_theme_css_path), app/src/ui.py, app/handlers/export_handlers.py (build_export_provenance)
 # @end_deps
 
 Why it matters: the files were looked for in the folder the app was started from. Without a palette file there, a figure was drawn in other colours and nobody was told; with another
@@ -11,6 +11,7 @@ Every start below is made from a folder that holds other files of the same names
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_app_files_from_any_folder.py -q
 """
+import datetime
 import os
 import socket
 import subprocess
@@ -19,11 +20,13 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import yaml
 
 import app.src.bootloader as bootloader_module
+from app.handlers.export_handlers import build_export_provenance
 from app.src.bootloader import Bootloader
 from app.tests.subprocess_env import app_env
 from viz_gallery.gallery_manager import GalleryManager
@@ -221,3 +224,46 @@ def test_a_missing_script_of_the_page_is_said(capsys):
     from app.src.ui import _versioned
     assert _versioned("/no_such_script.js") == "/no_such_script.js"
     assert "no_such_script.js" in capsys.readouterr().err
+
+
+# ---- what an export calls the recipe file --------------------------------------------------------------------------------------------------------------------------
+
+def test_the_export_names_the_recipe_file_the_same_from_every_start_folder(elsewhere, tmp_path, monkeypatch):
+    monkeypatch.setenv("SPARMVET_USER_DATA", str(tmp_path / "user"))
+    (tmp_path / "gallery").mkdir()
+    monkeypatch.setenv("SPARMVET_GALLERY_DIR", str(tmp_path / "gallery"))
+    names = []
+    for folder in (REPO, elsewhere):
+        monkeypatch.chdir(folder)
+        b = Bootloader()
+        recipe = Path(b.get_location("data_analysis_recipes")) / "cgmlst_hamming.yaml"
+        view = SimpleNamespace(recipe_file=lambda rid, found=recipe: found, recipe_run=lambda rid: None, get_source_files=lambda rid: {})
+        prov = build_export_provenance(now=datetime.datetime(2026, 12, 30, 12, 0, 0), data_analysis_recipe_id="cgmlst_hamming", safe_name="u", app_features="qa", preset="web",
+                                       dpi=300, all_plots=[], tiers_exported=["T1"], data_analysis_recipe_sha="m" * 64, data_sha="d" * 64, bootloader=b, orchestrator=view)
+        names.append(prov["data_analysis_recipe_path"])
+    assert names == ["testing/recipes/cgmlst_hamming.yaml"] * 2
+
+
+# ---- a file of the start folder under a short name of app features ---------------------------------------------------------------------------------------------------
+
+def test_a_file_of_the_start_folder_that_a_short_name_no_longer_means_is_said_in_one_line(elsewhere, tmp_path, monkeypatch, capsys):
+    b = _named(tmp_path, monkeypatch)
+    lines = [line for line in capsys.readouterr().err.splitlines() if "app features" in line]
+    assert len(lines) == 1, lines
+    assert str(REPO / "config/app_features/qa.yaml") in lines[0] and str(elsewhere / "config/app_features/qa.yaml") in lines[0] and "not used" in lines[0]
+    assert b.app_features_path == REPO / "config/app_features/qa.yaml"
+
+
+@pytest.mark.parametrize("case", ["no file in the start folder", "the same content", "started in the app folder", "named by its path"])
+def test_nothing_is_said_about_app_features_when_nothing_is_passed_over(case, elsewhere, tmp_path, monkeypatch, capsys):
+    named = {}
+    if case == "no file in the start folder":
+        (elsewhere / "config/app_features/qa.yaml").unlink()
+    elif case == "the same content":
+        (elsewhere / "config/app_features/qa.yaml").write_bytes((REPO / "config/app_features/qa.yaml").read_bytes())
+    elif case == "started in the app folder":
+        monkeypatch.chdir(REPO)
+    else:
+        named = {"default_app_features": str(REPO / "config/app_features/qa.yaml")}
+    _named(tmp_path, monkeypatch, **named)
+    assert "not used" not in capsys.readouterr().err

@@ -227,6 +227,7 @@ The app can be started from any folder. **The files of the app itself** (its sty
 |---|---|
 | `locations` of the deployment file | `project_root` when the file has it, else the folder the app is started from |
 | `branding.theme_css`, `branding.banner.logo_url`, `branding.tab_icon` | the folder the app is started from, also when the file has `project_root` |
+| `pipeline_data` of the deployment file, `SPARMVET_PIPELINE_DATA`, and the paths written inside that file | the folder the app is started from, also when the file has `project_root` |
 | `default_app_features`, `SPARMVET_APP_FEATURES` and `SPARMVET_DEPLOYMENT` as a path, the folder variables | the folder the app is started from |
 
 Write full paths when the app may be started from more than one folder. A style sheet that is named and not found stops the start, and the message shows where it was looked for.
@@ -238,7 +239,7 @@ Write full paths when the app may be started from more than one folder. A style 
 pipeline_data: "testing/data/by_dataset_id/pipeline_data.yaml"
 ```
 
-The file a pipeline writes to hand its data to the app (PROVISIONAL name), in the form of a template's example-data file (`recipe_id`, per table `path` and an optional `comment`; the paths are relative to the project root, PROVISIONAL, unlike a template's example-data file). `SPARMVET_PIPELINE_DATA` overrides it for one run. HOME copies every listed file into a session with no question, all or none (a recipe names no data file). The folder that holds this file is one of the folders a listed data file may lie in (with the project folder and the `locations` folders): a listed file that ends elsewhere is refused with a line that names it. A value that is not a path stops the app at start.
+The file a pipeline writes to hand its data to the app (PROVISIONAL name), in the form of a template's example-data file (`recipe_id`, per table `path` and an optional `comment`; a relative path starts at the folder the app is started from, unlike a template's example-data file, see [Where a relative path starts](#where-a-relative-path-starts); PROVISIONAL). `SPARMVET_PIPELINE_DATA` overrides it for one run. HOME copies every listed file into a session with no question, all or none (a recipe names no data file). The folder that holds this file is one of the folders a listed data file may lie in (with the project folder and the `locations` folders): a listed file that ends elsewhere is refused with a line that names it. A value that is not a path stops the app at start.
 
 ### `data_lookup` (removed)
 

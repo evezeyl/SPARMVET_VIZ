@@ -83,6 +83,19 @@ def told_at_start(text: str) -> None:
     print(f"[Bootloader] WARNING: {text}", file=sys.stderr, flush=True)
 
 
+def tell_passed_over_app_features(name: str, used: Path) -> None:
+    """A short name means a file of the app. A different file of the same name under the start folder is not used: say so, so that nobody takes its flags for those of the run. Words PROVISIONAL."""
+    other = (Path.cwd() / "config" / "app_features" / f"{name}.yaml").resolve()
+    if other == used or not other.is_file() or not used.is_file():
+        return
+    try:
+        if other.read_bytes() == used.read_bytes():
+            return
+    except OSError:
+        pass      # one of them cannot be read, so they cannot be called the same
+    told_at_start(f"the app features '{name}' are read from {used}; the file {other} in the folder the app was started from is not used (to use it, name it by its path).")
+
+
 def empty_recipes_folder_message(folder, listed, settings_path) -> str:
     """The plain stop when the recipes folder holds no recipe at all: what is wrong, where the app looked, and what to do (no developer words)."""
     return "\n".join([
@@ -648,6 +661,7 @@ class Bootloader:
         else:
             # Short name: a file in config/app_features/
             self.app_features_path = app_file(f"config/app_features/{app_features}.yaml").resolve()
+            tell_passed_over_app_features(app_features, self.app_features_path)
 
         cache_key = str(self.app_features_path)
         if cache_key not in self._app_features_cache:

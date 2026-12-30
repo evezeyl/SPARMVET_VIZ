@@ -49,8 +49,6 @@ The example data of the demo recipes have their own credits and licences in `DAT
 
 ## How a pinned dependency is checked
 
-**Shiny is asked for in exactly one version** (`shiny==1.10.0`, in `pyproject.toml`, `app/pyproject.toml` and `requirements-connect.txt`, the version `uv.lock` holds). The app uses inner parts of Shiny that may change in any release: for the values it sends to the page, and to refuse a file that is too large before it is sent. A test (`app/tests/test_shiny_version_declared.py`) fails when one of these files allows another version.
-
 A download that does not match its hash is removed and nothing is installed from it.
 
 ## How a download is made, and what happens when it fails
@@ -62,6 +60,10 @@ Every download of the first start of the uv way and of a build (Quarto, LaTeX an
 * **Your proxy.** The proxy variables of the computer (`HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`) are used by all three ways.
 * **One source for every file.** Every file is fetched from the site of its maker (for example Google, GitHub, CTAN or Ubuntu) and accepted **only when its hash matches** the one pinned in `release/*.toml`. We keep no copy of these files: they would have to be redistributed without their licence texts and source offers.
 * **When the source fails** (down, blocked by a firewall or a company proxy) the app says which file failed, the address and the reason, and what to do: try again later; get the file on a computer or network that reaches it, put it in the folder the message names under exactly that name and start again (the start checks it against the pinned hash), or use the full zip, which needs no download. A pinned archive that has disappeared from its server (CTAN keeps only the newest revision of a TeX package) stops with the hash it expected: the pin is then updated by hand, with the new hash. The versions are written in `VERSION.txt` of every build.
+
+## The version of Shiny
+
+**Shiny is asked for in exactly one version** (`shiny==1.10.0`, in `pyproject.toml`, `app/pyproject.toml` and `requirements-connect.txt`, the version `uv.lock` holds). The app uses inner parts of Shiny that may change in any release: for the values it sends to the page, and to refuse a file that is too large before it is sent. A test (`app/tests/test_shiny_version_declared.py`) fails when one of these files allows another version.
 
 ## Adding a dependency
 
