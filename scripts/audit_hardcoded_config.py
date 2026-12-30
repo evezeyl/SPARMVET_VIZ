@@ -113,6 +113,27 @@ INTERPRETER_PATTERNS = [
      "Hardcoded /usr/bin/env python in subprocess — use venv interpreter path"),
 ]
 
+# ── Paths inside a test container ─────────────────────────────────────────────
+# These scripts name folders that exist inside the container or sandbox they start, not on this computer.
+# Only a path that starts with one of these, in this file, is accepted; any other path is a finding.
+_IMAGE_PATHS = ("/usr/local", "/data/user", "/data/recipes", "/data/gallery")
+CONTAINER_PATHS: dict[str, tuple[tuple[str, ...], str]] = {
+    "assets/scripts/sandbox_linux.py": (("/home/tester", "/home/{USER}", "/usr/bin:/bin"),
+                                        "the user 'tester' of the test containers and the PATH given to them"),
+    "assets/scripts/smoke_release_image.py": (_IMAGE_PATHS, "folders of the container image and its mounts"),
+    "assets/scripts/smoke_release_apptainer.py": (_IMAGE_PATHS, "folders of the container image and its mounts"),
+}
+
+
+def inside_a_container(rel: str, quoted: str) -> bool:
+    """True when the quoted path is one this file may name: the whole prefix, not a longer folder name."""
+    path = quoted[1:-1]
+    for prefix in CONTAINER_PATHS.get(rel, ((), ""))[0]:
+        if path.startswith(prefix) and path[len(prefix):len(prefix) + 1] in ("", "/", "\\", " "):
+            return True
+    return False
+
+
 # ── Known-debt exceptions ─────────────────────────────────────────────────────
 # File+line fragments that are known acceptable hardcodings or pre-existing debt.
 # Format: (file_substring, pattern_description_substring)
@@ -171,7 +192,11 @@ def scan_file(path: Path, project_root: Path) -> list[dict]:
                 # Skip pure comment lines (Python # comments)
                 if stripped.startswith("#"):
                     continue
-                if not patt.search(line):
+                if category == "absolute_path":
+                    # every path of the line is judged: an accepted one must not hide another
+                    if all(inside_a_container(rel, m.group(0)) for m in patt.finditer(line)):
+                        continue
+                elif not patt.search(line):
                     continue
 
                 severity = default_sev
@@ -258,6 +283,8 @@ def render_report(violations: list[dict], project_root: Path) -> str:
         f"- Directories scanned: {', '.join(SCAN_DIRS)}",
         f"- Skipped dirs: {', '.join(sorted(SKIP_DIRS))}",
         f"- Skipped files: {', '.join(sorted(SKIP_FILES))}",
+        *[f"- Accepted in `{name}`: paths under {', '.join(prefixes)} ({why})"
+          for name, (prefixes, why) in CONTAINER_PATHS.items()],
         "",
         "## References",
         "- `ADR-048` — Deployment & Connector Abstraction",
