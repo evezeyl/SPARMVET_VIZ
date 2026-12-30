@@ -69,11 +69,11 @@ TESTLAB_RIGHT_FILE = "config/ui/sidebars/testlab_standard_right.yaml"
 NEEDED_APP_FILES = ((BASE_STYLESHEET, None), (TESTLAB_RIGHT_FILE, "test_lab_enabled"), ("app/src/www/formula_columns.js", "blueprint_enabled"))
 # (file, the flag, what is missing without it): the app starts and says it. Words PROVISIONAL.
 TOLD_APP_FILES = (
-    ("app/src/help/home.md", None, "the help button of HOME shows no text"),
-    ("app/src/help/gallery.md", "gallery_enabled", "the help button of GALLERY shows no text"),
-    ("app/src/help/blueprint.md", "blueprint_enabled", "the help button of BLUEPRINT shows no text"),
-    ("app/src/help/test_lab.md", "test_lab_enabled", "the help button of TEST_LAB shows no text"),
-    ("config/ui/agents/recipe_agent.md", "blueprint_agent_enabled", "the Claude helper of BLUEPRINT is off"),
+    ("app/src/help/home.md", None, "the help button of that user space shows no text"),
+    ("app/src/help/gallery.md", "gallery_enabled", "the help button of that user space shows no text"),
+    ("app/src/help/blueprint.md", "blueprint_enabled", "the help button of that user space shows no text"),
+    ("app/src/help/test_lab.md", "test_lab_enabled", "the help button of that user space shows no text"),
+    ("config/ui/agents/recipe_agent.md", "blueprint_agent_enabled", "the Claude helper is off"),
 )
 PUT_BACK = "Put the file back from the release or the repository the app came from"
 
