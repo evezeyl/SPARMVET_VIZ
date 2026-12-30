@@ -937,6 +937,18 @@ class ScreenModel(FormParts):
             return Done("Nothing changed.")
         return self._apply(edits[0] if len(edits) == 1 else Compound(tuple(edits), what), what, change_shared)
 
+    def formula_columns(self, sel: Selection, action: str, index: Optional[int]) -> Dict[str, Known]:
+        """{box key: the columns of the table before the step} for the boxes of the step form that hold formulas (the registry's `expression`); the page offers these names
+        while one is typed. `modif_join_where` has none: its formulas read both tables, and the names a clash gets are not known here."""
+        if action == action_names.JOIN_WHERE:
+            return {}
+        params = ((self.catalogs.get("actions") or {}).get(action) or {}).get("params") or {}
+        keys = [key for key, one in params.items() if "expression" in (one.get("widget"), one.get("value_widget"))]
+        if not keys:
+            return {}
+        known = self.columns_for_step(sel, index)
+        return {key: known for key in keys}
+
     def step_controls(self, sel: Selection, action: str, index: Optional[int]) -> Tuple[Form, Optional[dict], Dict[str, Control]]:
         """The form of a step, the step it changes (None: a new one) and one control per box of the form, by key."""
         steps = self.steps(sel)
