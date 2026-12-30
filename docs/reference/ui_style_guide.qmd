@@ -103,23 +103,27 @@ input types — see §3 for what is currently wired and what remains `#007bc2`.
 ```
 LEFT SIDEBAR (#nav_sidebar)
 │  Nav Pills Strip
+│  ├── Alerts
+│  ├── "?Recipe" and "?Recipe guide" (buttons)
 │  ├── Info, Deployment info (accordions)
 │  ├── Data analysis templates       (accordion, open at startup)
-│  ├── Data Import           (accordion, collapsed at startup)
+│  ├── Tables                (accordion, collapsed at startup)
 │  ├── Filters               (accordion, collapsed at startup)
+│  ├── Data Import           (accordion, collapsed at startup)
 │  ├── Export (accordion, collapsed at startup)
-│  ├── Session   (accordion, collapsed at startup)
-│  └── Alerts
+│  └── Session   (accordion, collapsed at startup)
 │
 CENTRAL THEATER (.theater-container-main)
 │  Mode row                  recipe title, and "Exploration | Audit" (input id "home_mode", only with the audit on)
-│  Compare                   switch, only in Audit mode (input id "audit_compare")
-│  Groups Pill Nav           (#home_groups_nav, navset_pill)
+│  Compare                   switch, only in Audit mode with a plot shown (input id "audit_compare")
+│  Path of the data          only in Audit mode
+│  Groups Pill Nav           (#home_groups_nav, navset_pill), Exploration only; Audit mode shows one plot, without tabs
 │  └── Active Group Tab
 │       └── Plot Subtab Card (#subtabs_{group_id}, navset_card_tab)
 │  Theater header strip      (.theater-header-strip), below the plots, Exploration only
 │  │  "Table to view:"       Source / T1 / T2 / T3 (input id "data_view")
 │  │  "Source table:"        only with Source (select, input id "source_table")
+│  Step bar                  "Create an audit step", only in Audit mode
 │  Data Preview              (#acc_home_data, bslib accordion)
 │
 RIGHT SIDEBAR (#audit_sidebar)
@@ -142,7 +146,6 @@ RIGHT SIDEBAR (#audit_sidebar)
 | Any sidebar accordion header | `#nav_sidebar .accordion-button` | bg `#a0a0a0`, 0.85rem/700 | Yes — §3 |
 | Any sidebar accordion body | `#nav_sidebar .accordion-body` | bg `#c0c0c0` | Yes — §3 |
 | Theater header strip | `.theater-header-strip` | white bg, rounded 10px | Yes — §12 |
-| "Mode:" label | class `spv-strip-label` on `ui.tags.span` | `#345beb`, 0.85rem | Yes — `config/ui/theme.css` |
 | "Table to view:" label | class `spv-strip-label` on `ui.tags.span` | `#345beb`, 0.85rem | Yes — `config/ui/theme.css` |
 | Mode radio (checked bg, `home_mode`: Exploration/Audit) | `#nav_sidebar .shiny-input-container .radio input:checked` | `#345beb` | Partial — §3; see Shiny note above |
 | Data-view radio (checked bg, `data_view`: Source/T1/T2/T3) | `#nav_sidebar .shiny-input-container .radio input:checked` | `#345beb` | Partial — §3; see Shiny note above |

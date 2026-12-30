@@ -68,7 +68,7 @@ Paths are as the sources state them (this page, the user guide `understanding_yo
 | `<recipe id>_guide.md` | The guide of the recipe as its author wrote it, byte for byte, at the bundle root beside `audit_steps.yaml`; no line is added (D-1634, D-1639, D-1660). It is the guide HOME shows, with the same notices, which are in `README.txt` and in the report. A recipe with no guide: no file, and `README.txt` and the report say so. The session part holds the session's own copy too | built (2026-12-20, `app/modules/recipe_guide_view.py`; `app/tests/test_recipe_guide_export.py`) |
 | `audit_log.jsonl`, `audit_log.md` | The audit log and its view (section 8). Always, also with no audit step. | built (2026-12-01) |
 | `id_log.yaml` | The log of the ids (section 10). | built (D-0575, D-0576) |
-| `effective_run.yaml` | The verification record (section 10). Identical content in both parts. | built |
+| `effective_run.yaml` | The verification record (section 10). | built |
 | `README.txt` | The manifest: timestamp, recipe, app features (written as `ui_label (id)`, D-0497), mode, tiers, contact, every hash and key, the per-file hash table, plot warnings, the log hash, what each file is. A text of several lines (a reason) is written on one line, so that it cannot look like another line of the file; `audit_steps.yaml` keeps a reason as typed. | built <!-- audit:allow-old-word --> |
 | `report.qmd` and the rendered `report.<html|pdf|docx>` | The report (section 11). | built |
 | `report_RENDER_FAILED.txt` | When Quarto could not render the chosen format; `report.qmd` stays. | built |

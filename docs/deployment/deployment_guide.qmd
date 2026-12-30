@@ -218,7 +218,7 @@ This isolation means that a bug in one pipeline's data or data analysis recipe c
 
 # 5. The Three Data Locations
 
-Every deployment defines the same three locations. All paths are relative to `project_root`.
+Every deployment defines the same three locations. A relative path starts at `project_root`; an absolute one is used as it is.
 
 | Key | Purpose | Typical subdirectory |
 |---|---|---|

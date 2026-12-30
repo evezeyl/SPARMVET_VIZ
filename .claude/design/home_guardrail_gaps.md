@@ -26,11 +26,11 @@
 
 ## G1. Steps of one dataset applied to another (Restore on other data)
 
-**CLOSED by S1 (branch `task/register-s1`, 2026-11-28; channel blocks M721 and M727). The Restore half (the guard) and the live half: a session is a register per main dataset; when the data on disk change the view moves to the session of those data, the steps of the earlier data are set aside under their own session and the view starts with none (`app/handlers/home_theater.py` `_move_steps`; tests `test_steps_cannot_mix_live.py` and `test_steps_cannot_mix_restore.py`). One edge is named: a file replaced by hand while the screen shows the old tables is a new session at once and the screen keeps the old tables until F5. The text below is the history of the problem.**
+**CLOSED by S1 (branch `task/register-s1`, 2026-11-28; channel blocks M721 and M727). The Restore half (the guard) and the live half: a session is a register per main dataset; when the data on disk change the view moves to the session of those data, the steps of the earlier data are set aside under their own session and the view starts with none (`app/handlers/home_theater.py` `_move_steps`; tests `test_steps_cannot_mix_live.py` and `test_steps_cannot_mix_restore.py`). One edge is named: a file replaced by hand while the screen shows the old tables is a new session at once and the screen keeps the old tables until F5.**
 
 ## G2. An upload replaces the data file with no copy; a new session appears by itself
 
-**CLOSED (checked 2026-12-24 against the code; D-0712, D-0720, D-1034). An upload is kept as a copy in the session's own folder, with its name, date and hash recorded in the session; the user's files are never written. Before an upload of other main data a dialog says what happens (a new session on the original recipe, or the session already there on these data; the audit stays in the earlier session) and waits for Apply or Cancel (`app/handlers/data_import_handlers.py`, `_show_new_session_dialog`; words PROVISIONAL, `app/modules/data_import_session.py`). A data file replaced by hand still makes another session without asking (`current_limits.md`). The text below is the history of the problem.**
+**CLOSED (checked 2026-12-24 against the code; D-0712, D-0720, D-1034). An upload is kept as a copy in the session's own folder, with its name, date and hash recorded in the session; the user's files are never written. Before an upload of other main data a dialog says what happens (a new session on the original recipe, or the session already there on these data; the audit stays in the earlier session) and waits for Apply or Cancel (`app/handlers/data_import_handlers.py`, `_show_new_session_dialog`; words PROVISIONAL, `app/modules/data_import_session.py`). A data file replaced by hand still makes another session without asking (`current_limits.md`).**
 
 ## G3. A file with old Mac line endings (CR only) reads as zero rows
 
@@ -152,13 +152,13 @@ What A then sees (READ, `StepsEffect._alive` in `steps_effect.py`): a trial whos
 
 ## G11. Who marked "User verified" is not recorded
 
-**CLOSED (checked 2026-12-24 against the code; D-0670, D-0677, D-0815). The initials typed once per session are stored with the step and written in the audit log; the log says they were typed in the app and not checked, else "not recorded" (`app/modules/audit_add.py`, `app/modules/audit_log.py`). They are not a signature. The text below is the state of 2026-11-28.**
+**CLOSED (checked 2026-12-24 against the code; D-0670, D-0677, D-0815). The initials typed once per session are stored with the step and written in the audit log; the log says they were typed in the app and not checked, else "not recorded" (`app/modules/audit_add.py`, `app/modules/audit_log.py`). They are not a signature.**
 
 ## G12. The audit log is not built
 
-**CLOSED (merged 9f1e04757; checked 2026-12-24 against the code). Built: one history file per session and a copy in every export (`app/modules/audit_log.py`, `app/modules/audit_log_use.py`; test `app/tests/test_audit_log.py`). The size warnings exist with PROVISIONAL numbers (`audit_log.LIMITS`); nothing is cut or blocked. The text below is the state of 2026-11-28.**
+**CLOSED (merged 9f1e04757; checked 2026-12-24 against the code). Built: one history file per session and a copy in every export (`app/modules/audit_log.py`, `app/modules/audit_log_use.py`; test `app/tests/test_audit_log.py`). The size warnings exist with PROVISIONAL numbers (`audit_log.LIMITS`); nothing is cut or blocked.**
 
 ## G13. The demo-case slices D1 to D4 (decided direction, not built)
 
-**CLOSED (checked 2026-12-24 against the code). D1 to D4 are built: the data is checked when the recipe is chosen (D1, as changed by ADR-107), no recipe is selected at start where the selector is shown and nothing names one (D2), the name, date and hash of each upload are recorded in the session (D3, `app/modules/session_register.py`), and a dialog asks before other main data starts another session (D4, `_show_new_session_dialog`). Other data is a new audit (D-0712); a metadata update keeps the session (D-0985). The text below is the history.**
+**CLOSED (checked 2026-12-24 against the code). D1 to D4 are built: the data is checked when the recipe is chosen (D1, as changed by ADR-107), no recipe is selected at start where the selector is shown and nothing names one (D2), the name, date and hash of each upload are recorded in the session (D3, `app/modules/session_register.py`), and a dialog asks before other main data starts another session (D4, `_show_new_session_dialog`). Other data is a new audit (D-0712); a metadata update keeps the session (D-0985).**
 

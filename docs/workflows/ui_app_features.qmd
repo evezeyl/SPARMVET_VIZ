@@ -94,12 +94,10 @@ Some features depend on others being enabled. Enabling a flag without its depend
 
 ## Group A — Viewing (no dependencies)
 
-These features are always available regardless of app features. They require only that data has been ingested and a data analysis recipe is loaded.
+These features need no other flag. They require only that data has been ingested and a data analysis recipe is loaded.
 
-- View plots at T1 and T2 tiers
-- Row filter builder (left sidebar, Home mode)
-- Export Results Bundle
-- Data Preview with column selector
+- The plots and the table below them
+- Export Results Bundle (`export_enabled`)
 
 ## Group B — Exploration and Audit mode
 
@@ -236,6 +234,9 @@ config/app_features/
   pipeline-exploration-advanced.yaml
   standalone.yaml
   developer.yaml
+  qa.yaml
+  demo-vetinst.yaml
+  web-demo.yaml
 ```
 
 ## Full flag reference
@@ -408,10 +409,10 @@ workspaces:
       panels:
         - type: audit_stack
   blueprint:
-    left_sidebar: !include sidebars/blueprint_standard_left.yaml
-    right_sidebar: !include sidebars/blueprint_standard_right.yaml
+    left_sidebar: !include ../ui/sidebars/blueprint_standard_left.yaml
+    right_sidebar: !include ../ui/sidebars/blueprint_standard_right.yaml
   gallery:
-    left_sidebar: !include sidebars/gallery_focus_left.yaml
+    left_sidebar: !include ../ui/sidebars/gallery_focus_left.yaml
     right_sidebar:
       visible: false
       panels: []
@@ -440,13 +441,14 @@ Panel lists that are shared across several app features files live in `config/ui
 
 ```
 config/ui/sidebars/
-  home_static_left.yaml
-  home_advanced_left.yaml      ← shared by advanced, independent, developer, qa
-  home_advanced_right.yaml     ← shared by all T3-capable app features files
+  home_standard_left.yaml      ← shared by all app features files
+  home_standard_right.yaml     ← shared by the app features files with the audit
   blueprint_standard_left.yaml
   blueprint_standard_right.yaml
   gallery_focus_left.yaml
+  gallery_focus_right.yaml
   testlab_standard_left.yaml
+  testlab_standard_right.yaml
 ```
 
 Reference them in the app features file with `!include`:
@@ -455,8 +457,8 @@ Reference them in the app features file with `!include`:
 ```yaml
 workspaces:
   home:
-    left_sidebar: !include sidebars/home_advanced_left.yaml
-    right_sidebar: !include sidebars/home_advanced_right.yaml
+    left_sidebar: !include ../ui/sidebars/home_standard_left.yaml
+    right_sidebar: !include ../ui/sidebars/home_standard_right.yaml
 ```
 
 Changing a shared sidebar file propagates to all app features files that `!include` it. Custom app features files override only the file they need — no Python changes required.
