@@ -84,12 +84,27 @@ def _open(page: Page, url: str) -> None:
     expect(page.locator("#home_data_preview thead th[data-column-note]", has_text="score")).to_be_visible(timeout=20_000)
 
 
+def _after_scroll(page: Page) -> None:
+    """Two drawn frames: the scroll events of what was done before have been handled."""
+    page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 50))))")
+
+
+def _beside(tip, name) -> None:
+    """The box touches its column name, under it or over it."""
+    box, at = tip.bounding_box(), name.bounding_box()
+    assert min(abs(box["y"] - (at["y"] + at["height"] - 1)), abs(box["y"] + box["height"] - (at["y"] + 1))) <= 2, (box, at)
+
+
 def test_pointing_at_a_column_name_shows_its_explanation_and_leaving_hides_it(page: Page, staged_app):
     _open(page, staged_app)
     tip = page.locator("#spv-colnote-tip")
-    _header(page, "score").hover()
+    name = _header(page, "score")
+    name.hover()      # as a person does it: the page is scrolled to the name and the pointer rests on it
     expect(tip).to_be_visible()
     expect(tip).to_contain_text(SENTENCE)
+    _after_scroll(page)
+    expect(tip).to_be_visible()
+    _beside(tip, name)
     page.locator("#data_analysis_recipe_id").hover()
     expect(tip).to_be_hidden()
 
@@ -107,6 +122,87 @@ def test_the_tab_key_reaches_a_column_name_and_shows_its_explanation(page: Page,
     expect(page.locator("#spv-colnote-tip")).to_contain_text(SENTENCE)
     page.keyboard.press("Escape")
     expect(page.locator("#spv-colnote-tip")).to_be_hidden()
+
+
+def test_the_tab_key_to_a_name_outside_the_view_shows_its_explanation_beside_it(page: Page, staged_app):
+    """The browser scrolls the name into view by itself; the box stays, beside the name."""
+    page.set_viewport_size({"width": 1280, "height": 500})
+    _open(page, staged_app)
+    name = _header(page, "score")
+    _header(page, "year").evaluate("e => e.focus({preventScroll: true})")
+    assert name.bounding_box()["y"] > 500, "the name must be outside the view for this test to say anything"
+    page.keyboard.press("Tab")
+    expect(page.locator("#home_data_preview thead th:focus")).to_have_text("score")
+    assert name.bounding_box()["y"] < 500
+    _after_scroll(page)
+    tip = page.locator("#spv-colnote-tip")
+    expect(tip).to_be_visible()
+    expect(tip).to_contain_text(SENTENCE)
+    _beside(tip, name)
+
+
+def test_the_box_goes_with_its_name_when_the_page_scrolls(page: Page):
+    """A page of its own with a part that scrolls: the box follows the name, is hidden while the name is out of view or
+    once the pointer has left it, and comes back to a name that has the focus."""
+    page.set_viewport_size({"width": 900, "height": 600})
+    page.set_content('<div id="part" style="height:300px;margin-top:100px;overflow:auto"><div style="height:1500px;padding-top:200px">'
+                     f'<span tabindex="0" class="spv-colnote" data-column-note="{SENTENCE}">score</span></div></div>')
+    page.add_style_tag(path=str(REPO / "config" / "ui" / "theme.css"))
+    page.add_script_tag(path=str(REPO / "app" / "src" / "www" / "column_notes.js"))
+    name, tip = page.locator(".spv-colnote"), page.locator("#spv-colnote-tip")
+
+    def scroll_to(top: int) -> None:
+        page.evaluate("top => { document.getElementById('part').scrollTop = top; }", top)
+        _after_scroll(page)
+
+    name.focus()
+    scroll_to(150)
+    expect(tip).to_be_visible()
+    _beside(tip, name)
+    scroll_to(250)      # the name is above the part that scrolls, but still inside the window: only the part cuts it off
+    assert name.bounding_box()["y"] > 0
+    expect(tip).to_be_hidden()
+    scroll_to(100)
+    expect(tip).to_be_visible()
+    _beside(tip, name)
+    page.keyboard.press("Escape")
+    scroll_to(150)
+    expect(tip).to_be_hidden()
+    name.blur()
+
+    name.hover()
+    expect(tip).to_be_visible()
+    at = name.bounding_box()
+    page.mouse.wheel(0, 100)      # the name leaves the pointer
+    page.wait_for_function("() => document.getElementById('part').scrollTop >= 200")
+    assert name.bounding_box()["y"] < at["y"] - at["height"]
+    expect(tip).to_be_hidden()
+
+
+def test_after_the_pointer_visits_another_name_the_box_of_the_focused_name_comes_back(page: Page):
+    """A page of its own: the focus stays on one name while the pointer visits another; after Escape nothing comes back."""
+    page.set_viewport_size({"width": 900, "height": 600})
+    page.set_content('<p style="margin-top:50px"><span id="a" tabindex="0" data-column-note="first note">one</span></p>'
+                     '<p style="margin-top:200px"><span id="b" tabindex="0" data-column-note="second note">two</span></p>')
+    page.add_style_tag(path=str(REPO / "config" / "ui" / "theme.css"))
+    page.add_script_tag(path=str(REPO / "app" / "src" / "www" / "column_notes.js"))
+    first, second, tip = page.locator("#a"), page.locator("#b"), page.locator("#spv-colnote-tip")
+
+    first.focus()
+    second.hover()
+    expect(tip).to_have_text("second note")
+    page.mouse.move(880, 5)
+    expect(tip).to_be_visible()
+    expect(tip).to_have_text("first note")
+    expect(first).to_have_attribute("aria-describedby", "spv-colnote-tip")
+    _beside(tip, first)
+
+    page.keyboard.press("Escape")
+    expect(tip).to_be_hidden()
+    second.hover()
+    expect(tip).to_have_text("second note")
+    page.mouse.move(880, 5)
+    expect(tip).to_be_hidden()
 
 
 def test_a_text_higher_than_the_box_can_be_read_to_its_end_with_the_mouse_and_with_the_keyboard(page: Page):
