@@ -48,7 +48,7 @@ locations:
   gallery:       "..."   # gallery assets (read-only)
 ```
 
-The keys `cache` (D-0731) and `raw_data` (D-1102: nothing reads it since a recipe names no data file) are removed: a deployment file that lists one is refused at start with one plain line. All location paths are relative to `project_root` (if set), otherwise relative to CWD.
+The keys `cache` (D-0731) and `raw_data` (D-1102: nothing reads it since a recipe names no data file) are removed: a deployment file that lists one is refused at start with one plain line. All location paths are relative to `project_root` (if set), otherwise relative to the folder the app is started from (`docs/reference/environment_variables.qmd`, "Where a relative path starts").
 
 ## The demo deployment of December 2026
 

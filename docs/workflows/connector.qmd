@@ -256,7 +256,7 @@ When `false`: the Data Ingestion section in System Tools is suppressed entirely,
 
 ## Dev fallback (`local.yaml`)
 
-The dev fallback is at `testing/deployments/local.yaml`. It uses the full schema with `deployment_type: filesystem` and no `project_root` (paths resolve relative to CWD — the repository root when running locally).
+The dev fallback is at `testing/deployments/local.yaml`. It uses the full schema with `deployment_type: filesystem` and no `project_root`: the app finds this file and its folders from its own folder (the repository root), whatever folder it is started from.
 
 <!-- example: not a recipe -->
 ```yaml
