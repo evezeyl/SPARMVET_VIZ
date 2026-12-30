@@ -501,6 +501,7 @@ def define_server(
                     pattern=pattern,
                     prefix=prefix,
                     out_dir=out_dir,
+                    shown_as=info["name"],                  # messages name the user's file, never the copy
                 )
                 from test_lab.anonymiser import separate_outputs
                 separate_outputs(out_dir)                       # two folders and a readme.md (item 347 (4))

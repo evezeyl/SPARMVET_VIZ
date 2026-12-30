@@ -62,7 +62,7 @@ def _server(values, monkeypatch):
 
 def _upload(tmp_path: Path, folder: str, text: str = CSV) -> list:
     (tmp_path / folder).mkdir()
-    path = tmp_path / folder / "b.csv"
+    path = tmp_path / folder / "0.csv"      # Shiny stores an upload under a name of its own: the app must say the user's name, not this one
     path.write_text(text, encoding="utf-8")
     return [{"name": "b.csv", "datapath": str(path), "size": path.stat().st_size}]
 

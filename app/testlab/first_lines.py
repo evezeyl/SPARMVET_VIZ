@@ -63,7 +63,7 @@ def from_file(path, file: str, encoding: str, separator: str, open_: bool = Fals
     from test_lab import reading
     label = words.encoding_label(encoding) + (words.PROPOSED_NOT_CHOSEN if proposed else "")
     try:
-        headers, rows, rows_exist = reading.first_lines(path, encoding, separator, LINES)
+        headers, rows, rows_exist = reading.first_lines(path, encoding, separator, LINES, file=file)
     except (reading.ReadRefused, OSError) as error:
         return ui.div(words.first_lines_failed(file, getattr(error, "message", None) or type(error).__name__), class_="spv-tl-note")
     return box(file, headers, rows, encoding=label, separator=reading.SEPARATORS[separator], open_=open_, rows_exist=rows_exist)

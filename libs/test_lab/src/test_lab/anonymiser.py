@@ -118,7 +118,7 @@ def separator_of(name: str) -> str:
 def column_names(path: str | Path, name: str) -> list[str]:
     """The column names of a file, for the choice of the id column. `name` is the user's file name, it decides the separator as in `anonymise`. No type is read from the values, so a column
     that holds text after many numbers does not stop the reading."""
-    headers = list(reading.first_lines(path, "utf-8", separator_of(name), 0)[0])      # the reader of the run; says an empty file in its own words
+    headers = list(reading.first_lines(path, "utf-8", separator_of(name), 0, file=name)[0])      # the reader of the run; says an empty file in its own words
     _refuse_misread(path, name, len(headers), separator_of(name))
     if text_encoding.only_cr_line_ends(path):      # D-1882: Polars would read the whole file as one line; the run itself reads it with `reading`, so the list does too
         return headers
@@ -126,8 +126,8 @@ def column_names(path: str | Path, name: str) -> list[str]:
 
 
 def _refuse_misread(path: str | Path, name: str, columns: int, sep: str) -> None:
-    """Raise `utils.read_note.SeparatorMisread` when the read gave one column and the first line holds another separator: the whole line would be taken as the id
-    and every other column would be gone from the copy (D-0050)."""
+    """Raise `utils.read_note.SeparatorMisread` when the app cannot be sure how the file is separated (`require_columns`): with a wrong separator, columns would be
+    gone from the copy, or a part of a line that holds a real id would be written as it is (D-0050)."""
     require_columns(path, columns, file_name=name, separator=sep, way_out=NAME_THE_SEPARATOR_IN_TEST_LAB)
 
 
@@ -215,6 +215,7 @@ class Anonymiser:
         existing_mapping: dict[str, str] | None = None,
         out_dir: str | Path | None = None,
         mapping_file: str | Path | None = None,
+        shown_as: str | None = None,
     ) -> tuple[pl.DataFrame, pl.DataFrame]:
         """Pseudonymise a single TSV/CSV file.
 
@@ -238,11 +239,13 @@ class Anonymiser:
             If set, writes anonymised TSV, mapping TSV, and config YAML here.
         mapping_file:
             A mapping file of an earlier run: its codes and (hash mode) its secret are used again, so the same ids get the same codes.
+        shown_as:
+            The name of the file as the user knows it, said in messages, when `filepath` is a copy under another name.
         """
         filepath = Path(filepath)
         personal_columns = list(personal_columns or [])
         mapping = self._start(pattern, existing_mapping, mapping_file)
-        table = self._read_table(filepath, id_column)
+        table = self._read_table(filepath, id_column, shown_as=shown_as)
 
         self._extend_mapping(table.ids, mapping, pattern, prefix)
 
@@ -478,18 +481,21 @@ class Anonymiser:
         return mapping
 
     @staticmethod
-    def _read_table(filepath: Path, id_column: str, *, restoring: bool = False) -> "_Table":
+    def _read_table(filepath: Path, id_column: str, *, restoring: bool = False, shown_as: Optional[str] = None) -> "_Table":
         """Read a prepared copy strictly (UTF-8) through `test_lab.reading` with the line of every row; refuse a missing id with its file and line."""
         sep = separator_of(filepath.name)
-        read = reading.read_text(filepath, "utf-8", sep)
-        _refuse_misread(filepath, filepath.name, len(read.headers), sep)
+        shown = shown_as or filepath.name
+        read = reading.read_text(filepath, "utf-8", sep, file=shown)
+        # a restore of a file that holds the code column is not judged: it writes the real ids back, so a misread hides nothing there, and the file is one this tool wrote
+        if not (restoring and id_column in read.headers):
+            _refuse_misread(filepath, shown, len(read.headers), sep)
         if id_column not in read.headers:
             if restoring:
                 raise MappingRefused(f"{filepath.name} has no column '{id_column}', so it was not made with this mapping file.")
             raise ValueError(f"ID column not found in source: {id_column!r}")
         if read.width_problems:
             line, width = read.width_problems[0]
-            raise ValueError(f"{filepath.name}, line {line}: the line has {width} cells, the header has {len(read.headers)}. Nothing was written."
+            raise ValueError(f"{shown}, line {line}: the line has {width} cells, the header has {len(read.headers)}. Nothing was written."
                              + other_separators_sentence(filepath, sep))
         if restoring:
             # the restore writes a change table: the ONE reader (TL4) trims every cell and removes empty rows, each with its change
@@ -509,7 +515,7 @@ class Anonymiser:
             df = df.with_columns(trimmed.alias(id_column))
         for value, line in zip(ids, lines):
             if value == "":
-                raise MissingId(filepath.name, line, id_column)
+                raise MissingId(shown, line, id_column)
         return _Table(df, ids, lines, changes, read)
 
     def _extend_mapping(self, ids: list[str], mapping: dict[str, str], pattern: str, prefix: str) -> dict[str, str]:
