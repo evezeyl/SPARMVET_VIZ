@@ -20,6 +20,7 @@ import contextlib
 import hashlib
 import io
 import json
+import shutil
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -551,3 +552,55 @@ def test_two_deleted_copies_come_back_together_or_one_after_the_other(world, tog
     files = world.files()
     assert files["T"]["sha256"] == hashlib.sha256(T_OTHER.encode()).hexdigest()
     assert files["metadata_schema"]["sha256"] == hashlib.sha256(M_NEW.encode()).hexdigest()
+
+
+# -- a replacement that fails half way (HOME-DATA-IMPORT-HANDLER-TEST) -----------------------------------------------------
+
+@pytest.mark.parametrize("new_t, second, asks", [(T_THIRD, ("second_U.tsv", "id\tvalue\nu9\t9.0\n", "U"), True), (T_OTHER, ("second_meta.tsv", M_NEW, "metadata_schema"), False)])
+def test_when_a_later_copy_fails_the_handler_keeps_the_data_the_session_read_and_says_nothing_was_imported(world, monkeypatch, new_t, second, asks):
+    """The user replaces two files of a session that already reads an upload, and the copy of the second one cannot be made: the view reads what it read before (never one new and one old file), the one
+    result line says so, nothing is refreshed, and the chosen files stay listed, so that a second Apply takes them. With other main data (`asks`) this is the yes of the dialog."""
+    panel = Panel(world, monkeypatch, _earlier_session_with_a_step(world))
+    dropped = []
+    handlers.bootloader.set_cached_asset = lambda *a: dropped.append(a)
+    panel.choose(world.upload("first_T.tsv", T_OTHER, "T"))
+    panel.apply()
+    panel.yes()
+    assert panel.triggered() == 1 and len(world.stored()) == 1
+    read_before, stored_before, sessions = world.orch.session_files("tiny"), _tree(world.store), _tree(world.manager.root)
+
+    panel.choose(world.upload("second_T.tsv", new_t, "T"), world.upload(*second))
+    if asks:
+        panel.apply()          # asked first; nothing is copied before the yes
+        assert panel.modals[1:]
+    real_copy, failed = shutil.copyfile, []
+
+    def the_second_copy_fails(src, dst):
+        if str(src).endswith(second[0]):
+            failed.append(dst)
+            Path(dst).write_bytes(b"half")          # part of the file is on disk when the copy stops
+            raise OSError("disk full")
+        return real_copy(src, dst)
+
+    panel.notes.clear()
+    dropped.clear()
+    with monkeypatch.context() as broken:
+        broken.setattr(shutil, "copyfile", the_second_copy_fails)
+        if asks:
+            panel.yes()
+        else:
+            panel.apply()
+    assert len(failed) == 1, "the copy of the second file was not reached"
+    assert bool(panel.modals[1:]) is asks
+    last_kind, last_text = panel.notes[-1]
+    assert last_kind == "warning" and "Nothing was imported" in last_text and f"'{second[0]}'" in last_text, panel.notes
+    assert not any("imported and kept" in t for t in panel.texts), panel.texts
+    assert world.orch.session_files("tiny") == read_before and _tree(world.store) == stored_before and _tree(world.manager.root) == sessions
+    assert panel.triggered() == 1 and dropped == [] and _run_version(panel) == 0
+    listed = str(panel.run("data_import_assignment_ui"))
+    assert "second_T.tsv" in listed and second[0] in listed, "the chosen files are gone: the user would think they were taken"
+
+    panel.apply()
+    if asks:
+        panel.yes()
+    assert panel.triggered() == 2 and set(world.orch.session_files("tiny")) == {"T", second[2]}
