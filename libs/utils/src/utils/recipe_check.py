@@ -55,7 +55,7 @@ from utils.smooth_weight import draws_quantile, draws_smooth, ignored_weight_wor
 from utils.engines import ENGINES
 from utils.filter_values import FilterValueError, check_filter
 from utils.fix_text import split_fix, with_fix
-from utils.formula_check import LOOSE_CHANGE_FIX, LOOSE_CHANGE_WHAT, cast_problems, exponent_columns, formula_problems, integer_casts, text_cast_message
+from utils.formula_check import LOOSE_CHANGE_FIX, LOOSE_CHANGE_WHAT, cast_problems, exponent_columns, formula_problems, integer_casts, quantiles_without_interpolation, text_cast_message
 from utils.plot_text_check import facet_variable_problems, layer_text_problems
 from utils import audit_place_id, id_completion, join_keys, key_drop, portable_names
 from utils.action_names import AUDIT_ACTIONS
@@ -88,6 +88,9 @@ _RECIPE_ID = portable_names.IdForm()
 NAME_RULE_CODES = ("F09", "AU05", "N01", "N02")      # the checks of the name rules for an id: told here, read by BLUEPRINT's rename (`recipe_branch`) through this name, so that a code is written in one file
 RECIPE_ID_FORM = _RECIPE_ID      # the form of a recipe id (Latin letters, digits, underscore, hyphen): one place, read by the BLUEPRINT draft session too
 _TIER1_ONLY_DEFAULT = TIER1_ONLY
+# What Polars does when a recipe writes no interpolation (ST30; PROVISIONAL words; the numbers are tested against Polars)
+QUANTILE_DEFAULT = ("Polars then takes one of the values ('nearest'), which can differ from what you expect with few values: for 1, 2, 3, 4, 5, 6 the "
+                    "quantile 0.25 is 2.0, and 2.25 with 'linear', the usual way of numpy and pandas.")
 
 
 def _formula_texts(step: dict, schema: dict) -> List[Tuple[str, List[str]]]:
@@ -1443,6 +1446,19 @@ class _Check:
                 # ST20: what `strict: false` empties is named nowhere (FOR_EVE item 558; PROVISIONAL words)
                 self.add("ST20", f"{where}.strict", f"With strict not true, {LOOSE_CHANGE_WHAT}.", f"Suggestion: {LOOSE_CHANGE_FIX}.")
             self.formulas(step, schema, where)
+            self.quantile_advice(name, step, where)
+
+    def quantile_advice(self, name: str, step: dict, where: str) -> None:
+        """ST30 (advice, never blocks, D-0278, D-0279): a quantile or percentile step that does not say its `interpolation`. A formula is judged in `formulas`."""
+        if name == action_names.QUANTILE:
+            what = "quantile is"
+        elif name == action_names.DESCRIBE and step.get("percentiles", True) not in (None, []):
+            what = "percentiles are"
+        else:
+            return
+        if step.get("interpolation") is None:
+            self.add("ST30", where, f"the step does not say how the {what} worked out. {QUANTILE_DEFAULT}",
+                     "Suggestion: did you mean interpolation: linear? Write it in the step. To keep the numbers as they are now, write interpolation: nearest.", "A")
 
     def cast_type(self, dtype: Any, where: str) -> None:
         """ST28: a type polars_cast cannot give. No type is ST04, a list or a mapping is ST10 and Decimal is ST19."""
@@ -1464,6 +1480,9 @@ class _Check:
                 for message in formula_problems(text):
                     what, fix = split_fix(message)
                     self.add("ST06", f"{where}.{name}", what, fix)
+                for call in quantiles_without_interpolation(text):   # ST30 (advice, never blocks)
+                    self.add("ST30", f"{where}.{name}", f"the formula calls {call} without interpolation. {QUANTILE_DEFAULT}",
+                             "Suggestion: did you mean interpolation='linear'? Write it in the call. To keep the numbers as they are now, write interpolation='nearest'.", "A")
 
     def filter_value_problems(self, tiers: "_Tiers", tables: List[Tuple[str, Dict[str, Any]]], *, joins: bool) -> None:
         """ST12: a `modif_filter` value does not have the declared type of its column (ADR-104 point 7).

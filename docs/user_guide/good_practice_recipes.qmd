@@ -228,6 +228,29 @@ Say under a figure what its error bar is. Two things are easy to mix up:
 
 For the usual standard error, compute it in a step of the recipe (the standard deviation divided by the square root of the count) and draw it with `plotnine_geom_errorbar`, so that the number is in a table that can be read.
 
+## Quantiles and percentiles
+
+A quantile can be worked out in several ways. With few values the results differ. When a recipe does not say which way, Polars takes one of the values (`nearest`). numpy and pandas, by default, draw a straight line between the two values around the place (`linear`). For the values 1, 2, 3, 4, 5, 6:
+
+| Quantile 0.25 | Result |
+|---|---|
+| `interpolation: nearest` (the default of Polars) | 2.0 |
+| `interpolation: linear` (numpy, pandas) | 2.25 |
+
+For 1, 2, 3, 4 the middle quantile 0.5 is 3.0 with `nearest`, while the median is 2.5.
+
+Write the way in the recipe, so that a reader knows how the number was made:
+
+```yaml
+- action: polars_quantile
+  quantile: 0.25
+  interpolation: linear
+```
+
+In a formula it is written in the call, for example `pl.col('reads').quantile(0.25, interpolation='linear')`. The recipe check gives an advice (ST30) for a quantile step, a percentile table (`polars_describe`) or a formula that does not say it. It changes no number: write `nearest` to keep the numbers you have and say how they were made.
+
+This is about the numbers that the steps of a recipe make. A figure that works out its own quantiles, for example a box plot, has no such setting.
+
 ## Think about the limits of your recipe
 
 The app cannot block every problem that new data can bring. Thinking about them is part of building a recipe that others use.

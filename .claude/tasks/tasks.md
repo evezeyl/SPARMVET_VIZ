@@ -1069,7 +1069,7 @@ This queue is not "deferred": deferred means later, this queue means as soon as 
 
 - [ ] **MODIF-MEAN-SE-DESIGN-1** `[opus/high]` — design note only, for `modif_mean_se` (usual standard error, dividing by n minus 1) next to the exact plotnine `mean_se`. Open for Eve: missing values, a group of one value, the name, the help text, the test value 1.581 against R. No build before Eve's yes. (D-0279 point 2)
   - **Waits for (wave 2):** the design note's open points and a yes.
-- [ ] **QUANTILE-WARNING-DOCS-1** `[sonnet/medium]`: the description of the action says the interpolation. Left (D-0278, D-0279): the checker warning when a quantile or percentile has no `interpolation`, the docs and help.
+- [x] **QUANTILE-WARNING-DOCS-1** `[sonnet/medium]`: the description of the action says the interpolation. Left (D-0278, D-0279): the checker warning when a quantile or percentile has no `interpolation`, the docs and help. BUILT 2026-12-30 (branch task/quantile-warning, not merged): advice ST30 (severity A, words PROVISIONAL) for `polars_quantile`, `polars_describe` and quantile calls in formulas without `interpolation`; docs, spec, tests (`libs/utils/tests/test_recipe_check_quantile.py`). No shipped recipe gets it; no number changes.
 
 ### Deferred (condition stated)
 
