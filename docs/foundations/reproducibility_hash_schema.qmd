@@ -78,7 +78,7 @@ data_batch_hash = SHA256(combined)
 
 **Where it lives:** Computed at data analysis recipe load time, stored in `home_state["data_batch_hash"]`.
 
-**Purpose:** Data identity. Ensures that a T3 session (audit trail, filter choices) is not silently applied to a different batch of raw data — for example, when a Galaxy pipeline reruns and produces updated TSV files. If the raw data changes, the main data hash of the session register no longer matches and the system treats it as another session (another register).
+**Purpose:** Data identity. Ensures that a session (its audit steps) is not silently applied to a different batch of raw data — for example, when a Galaxy pipeline reruns and produces updated TSV files. If the raw data changes, the main data hash of the session register no longer matches and the system treats it as another session (another register).
 
 **Implementation:** `app/modules/session_manager.py` → `compute_data_batch_hash()`.
 
@@ -104,7 +104,7 @@ flowchart LR
   P2 --> T3R
   T3R --> PL["Figure of a plot<br/>(it reads one place and only draws)"]
   PS["Plot spec, plot_defaults,<br/>palette"] --> PL
-  AU["Your audited filters and drops<br/>(Audit mode, never stored)"] --> PL
+  AU["Your audited filters and drops<br/>(Audit mode, saved in the session)"] --> PL
 ```
 :::
 

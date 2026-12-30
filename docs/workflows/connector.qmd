@@ -68,11 +68,11 @@ The active level is logged at startup (INFO). If no deployment is found, startup
 ```yaml
 deployment_type: filesystem      # "filesystem" | "irida" | "galaxy"
 
-project_root: "/data/pipeline/amr/"    # absolute base; all locations resolve under this
+project_root: "/data/pipeline/amr/"    # absolute base; a relative location starts here
 
 locations:
   data_analysis_recipes:     "data_analysis_recipes/"    # Location 2 — YAML data analysis recipes and step lists; the app writes an uploaded recipe here, so it must be writable
-  user_data: "USER_DIRECTORY/"     # Location 4 — exports, session saves, T3 artifacts; user-writable
+  user_data: "USER_DIRECTORY/"     # Location 4 — exports, sessions, audit logs; user-writable
   gallery:       "gallery/"      # Location 5 — gallery assets; read-only
 ```
 
@@ -117,13 +117,12 @@ irida:
 | Feature flags (filter, export, T3…) | App features controls features, not deployment | App features file (`config/app_features/`) |
 | Wrangling logic / data analysis recipes | Data analysis recipe content belongs in `locations.data_analysis_recipes/` | Pipeline data analysis recipe YAML |
 | User preferences | Future: `user_data/user-preferences.yaml` | Deferred |
-| Absolute paths inside `locations` | A relative path starts at `project_root`; an absolute one is used as it is. The folders named under `locations` are the ones a listed data file may lie in (with the project folder and the folder of the pipeline data file) | Name the folder that holds your data here |
 
 ---
 
 # The Locations in Detail
 
-Every deployment defines the same three named locations (the location `raw_data` was removed: nothing read it). All are relative to `project_root`.
+Every deployment defines the same three named locations (the location `raw_data` was removed: nothing read it). A relative path starts at `project_root`; an absolute one is used as it is. A listed data file must lie in one of these folders, in the project folder or in the folder of the pipeline data file.
 
 | Key | Name | Written by | Read by | Notes |
 |---|---|---|---|---|
@@ -142,7 +141,7 @@ Every deployment defines the same three named locations (the location `raw_data`
 
 ## `deployment_type: filesystem`
 
-Standard mode. App reads all data from local filesystem paths under `project_root`. Used for: Galaxy (job directory mounted), general server, local PC.
+Standard mode. App reads all data from local files. Used for: Galaxy (job directory mounted), general server, local PC.
 
 No special startup behaviour. `fetch_data()` is a no-op.
 
@@ -155,7 +154,7 @@ As of 2026-05-02, the bootloader wires the full connector lifecycle at startup. 
 ```
 get_connector(deployment)
   └─► connector.fetch_data()        # no-op for filesystem; OAuth2 download for IRIDA
-        └─► connector.resolve_paths()   # returns the five authoritative location paths
+        └─► connector.resolve_paths()   # returns the three location paths
 ```
 
 `bootloader.get_location(key)` reads from the output of `resolve_paths()` — **not** from the raw deployment file dict. This means all path resolution goes through the connector, regardless of deployment type.
@@ -225,7 +224,7 @@ From the perspective of DataOrchestrator and VizFactory, IRIDA and filesystem de
 
 # Data Ingestion Feature — Deployment-Level Control
 
-The data ingestion feature (System Tools) can be **disabled at the deployment level**, independently of app features. This is for deployments where data is always pushed automatically by a pipeline — the ingestion UI would be misleading.
+The upload of data tables (**Data Import** panel) can be **disabled at the deployment level**, independently of app features. This is for deployments where data is always pushed automatically by a pipeline — the ingestion UI would be misleading.
 
 Add to the deployment:
 
@@ -237,7 +236,7 @@ app_features_override:
   data_ingestion_enabled: false
 ```
 
-When `false`: the Data Ingestion section in System Tools is suppressed entirely, regardless of the active app features. This allows deploying a `standalone` app features for a scientist who can do everything *except* upload new data (because the pipeline handles that).
+When `false`: no data table can be uploaded, whatever the app features file says. The metadata upload stays where the app features file has it. This allows deploying a `standalone` app features file for a scientist who can do everything *except* upload new data (because the pipeline handles that).
 
 ---
 

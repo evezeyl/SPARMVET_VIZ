@@ -31,7 +31,7 @@ store.delete(session.id)
 
 Refusals are `SessionRefused` (plain sentence, nothing written); an include outside the recipe's folder at import is
 `OutsideIncludes` (import again with `copy_outside=True`: the file is copied into `imported/` and the include reads the copy).
-The cost of one change on the demo recipe: `tests/debug_cost_per_change.py` (design of BLUEPRINT round 2, 6.1).
+The cost of one change on the demo recipe: `libs/blueprint_arch/tests/debug_cost_per_change.py` (design of BLUEPRINT round 2, 6.1).
 
 ## Design Constraints
 

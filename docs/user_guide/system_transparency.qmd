@@ -37,8 +37,8 @@ If a recipe file in the recipe folder is changed, you do not need to restart the
 
 While loading screens and dimming are normal, the following are *abnormal* and might require assistance:
 
-- **A data analysis recipe you expect to see is missing from the selector:** SPARMVET checks every data analysis recipe once at startup. A malformed one (e.g. a tab instead of a space in YAML, or a column that doesn't match its declared contract) is never offered — it is excluded from the selector entirely and listed underneath it with its specific problem and, if one is configured, a contact to reach. There is no re-upload loop to get stuck in: fix the underlying `.yaml` file (or the data it points at) and the recipe reappears in the selector the next time the app restarts. If no contact is shown and you can't fix the file yourself, that is when to ask a developer for help.
-- **Visuals completely vanish:** If you apply a filter in the Filters panel (Exploration) (e.g. filtering for `Meropenem`) and the plot completely vanishes without an error message, it is highly likely you made a typo (e.g. your data actually says `meropenem`). Check your spelling! (See Tidy Data guide).
+- **A data analysis recipe you expect to see is missing from the selector:** at start the app checks the structure of every recipe (for example a YAML error, such as a tab instead of a space, or a missing included file). A recipe that fails is not in the list: it is shown beneath the list with its problem and, if one is set, a contact. Fix the file and restart the app. The data is checked only when you choose the recipe: a missing file or a wrong file is named there, and the recipe stays in the list.
+- **The table is empty after a filter:** if you apply a filter in the Filters panel (Exploration), for example `Meropenem`, and the table shows no rows, the value is probably spelled differently in your data (for example `meropenem`). Check your spelling! (See Tidy Data guide).
 
 Understanding these mechanics ensures you spend less time panicking, and more time uncovering insights in your data.
 
@@ -54,7 +54,7 @@ Your data analysis recipe defines **Analysis Groups** (e.g., "Quality Control", 
 
 ### What you are looking at: the mode and the table to view
 
-Two small choices above the plot area say what you look at. The first (the mode, at the right of the recipe title) exists only when your setup switches the audit on.
+Two small choices say what you look at. The first (the mode, at the right of the recipe title) exists only when your setup switches the audit on.
 
 **Mode:**
 

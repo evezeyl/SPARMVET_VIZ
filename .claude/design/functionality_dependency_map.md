@@ -75,10 +75,10 @@ Validation error at startup if any co-flag is missing.**
 
 | Code flag | Required | Notes |
 |---|---|---|
-| `export_enabled` | ✅ | Single flag — covers bundle, group, and plot scope |
+| `export_enabled` | ✅ | Single flag; an export always holds all plots (D-0292) |
 | `hashes_export` | ✅ Always on | ADR-069 — no opt-out |
 
-**Scope** (all plots / group / plot) is determined by the active context and the scope toggle — NOT by separate flags. `EXP_BNDL`, `EXP_GROUP`, `EXP_GRF` are collapsed into `export_enabled`.
+There is no scope choice: an export always holds all plots of the recipe (D-0292). `EXP_BNDL`, `EXP_GROUP`, `EXP_GRF` are collapsed into `export_enabled`.
 
 **Cascade:** If T3 on and `export_enabled: false` → startup validation error.
 

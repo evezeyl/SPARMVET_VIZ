@@ -88,7 +88,7 @@ The data source and feature set are defined by the **deployment file** (`config/
 3. `/etc/sparmvet/deployment.yaml` — system-level, admin-placed on a server.
 4. `testing/deployments/local.yaml` — repo dev fallback.
 
-The deployment file names the default data analysis recipe and app features, plus the five `locations` paths (raw data, data analysis recipes, user data, etc.) that `libs/connector/` resolves for the rest of the app. Whether the UI shows an upload control, pre-selects data, or masks developer-only panels is a separate, independent choice driven by the **app features file** (`config/app_features/*.yaml`) the deployment names — see `rules_app_features_flags.md` for the full flag matrix and cascade rules.
+The deployment file names the default data analysis recipe and app features, plus the three `locations` paths (data analysis recipes, user data, gallery) that `libs/connector/` resolves for the rest of the app. Whether the UI shows an upload control, pre-selects data, or masks developer-only panels is a separate, independent choice driven by the **app features file** (`config/app_features/*.yaml`) the deployment names — see `rules_app_features_flags.md` for the full flag matrix and cascade rules.
 
 ### Displaying the Visualisation
 
