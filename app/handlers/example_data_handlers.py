@@ -119,7 +119,7 @@ def define_server(input, output, session, *, chosen_recipe, bootloader, orchestr
                 return
             if not taken.imported:
                 orchestrator.decline_example(recipe_id)      # nothing could be copied: the tables wait for their files, named (D-0764), the question is not asked again
-            words = edu.taken_words(taken, session_opens=not sc.opens_no_session(session_manager, orchestrator, recipe_id))
+            words = edu.taken_words(taken, session_opens=bool(taken.imported) and not sc.opens_no_session(session_manager, orchestrator, recipe_id))
             if words:
                 _notify(words, type="warning" if taken.not_imported or taken.problems else "message", duration=12)
             _refresh()

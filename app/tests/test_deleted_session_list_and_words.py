@@ -6,7 +6,8 @@ What the design expects:
 - "The example data was copied into this session" is said only when HOME's sync opens or makes a session for these files: not when several stored sessions hold them (D-1339), nor when
   the one that holds them cannot be opened. The files that could not be imported are still named.
 
-MUTATIONS: `forget_runs_of` leaves the choice -> the first test fails; the handler always says the copy sentence -> the "no session" tests fail.
+MUTATIONS: `forget_runs_of` leaves the choice -> the first test fails; the handler always says the copy sentence -> the "no session" tests fail;
+`forget_runs_of` keeps the wish for a new session -> the "lacks tables" test fails.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_deleted_session_list_and_words.py -q
 """
@@ -66,6 +67,14 @@ def test_the_deletion_of_another_session_leaves_the_choice_of_a_new_one(two):  #
     assert two.view.new_session_chosen(DEMO) and two.view.session_of(DEMO) == two.b
 
 
+def test_deleting_a_new_session_that_lacks_tables_ends_the_wish_for_a_new_one(two):  # noqa: F811
+    two.view.choose_new_session(DEMO)
+    two.view.use_session(DEMO, two.b)      # not every table has its file yet: the new session is not complete
+    assert two.view.wants_new_session(DEMO)
+    _delete(two, two.b)
+    assert not two.view.wants_new_session(DEMO) and not two.view.new_session_chosen(DEMO)
+
+
 # -- the sentence at "Continue" ---------------------------------------------------------------------------------------------------
 
 def _fresh_view(two):  # noqa: F811
@@ -75,7 +84,7 @@ def _fresh_view(two):  # noqa: F811
     return view
 
 
-def _continue(monkeypatch, two, view) -> list:  # noqa: F811
+def _continue(monkeypatch, two, view, takes: bool = True) -> list:  # noqa: F811
     """The handler's answer to "Continue"; returns the lines it says."""
     functions, said = {}, []
     monkeypatch.setattr(reactive, "Effect", lambda *a, **k: (lambda fn: functions.setdefault(fn.__name__, fn)) if not a else functions.setdefault(a[0].__name__, a[0]))
@@ -86,7 +95,7 @@ def _continue(monkeypatch, two, view) -> list:  # noqa: F811
                            safe_input=lambda i, key, default: {"recipe": DEMO, "answer": "continue", "at": 1} if key == handlers.ANSWER_ID else default,
                            data_refresh_trigger=trigger, recipe_run_version=trigger)
     functions["_answer"]()
-    assert view.session_files(DEMO), "the files were taken"
+    assert bool(view.session_files(DEMO)) == takes
     return said
 
 
@@ -111,6 +120,15 @@ def test_it_is_not_said_when_the_one_session_of_the_data_cannot_be_opened(two, m
     two.manager.delete_session(two.b)
     monkeypatch.setattr(two.manager, "version_refusal_of", lambda register: "made with another version")
     assert not any(SENTENCE in line for line in _continue(monkeypatch, two, _fresh_view(two)))
+
+
+def test_no_copy_into_a_session_is_said_when_nothing_could_be_imported(two, monkeypatch):  # noqa: F811
+    two.manager.delete_session(two.a)
+    two.manager.delete_session(two.b)
+    monkeypatch.setattr(edu, "take_example_data", lambda orchestrator, recipe_id: edu.ExampleTaken(problems=(), not_imported={"T": "it is not there"}))
+    said = _continue(monkeypatch, two, _fresh_view(two), takes=False)
+    assert said and "Nothing was imported for: T (it is not there)" in said[0]
+    assert not any(SENTENCE in line for line in said)
 
 
 def test_the_tables_with_no_file_are_named_also_when_no_session_is_opened():
