@@ -1126,6 +1126,12 @@
 - **consumed_by:** `app/src/server.py`, `scripts/validate_app_features_config.py`
 - **doc:** `.claude/design/app_features_scoping_guide.md sections 2 to 4`, `.claude/rules/rules_ui_dashboard.md §2`
 
+## `app/modules/stale_outputs.py`
+- **Role:** `ref`
+- **provides:** `function:send_no_stale_output`
+- **consumes:** `shiny (private parts of the session; pinned to 1.10.0)`
+- **consumed_by:** `app/src/server.py`, `app/tests/test_no_stale_output.py`
+
 ## `app/modules/step_bar.py`
 - **Role:** `ref`
 - **provides:** `function:try_state`, `function:drop_words`, `function:fold_summary`, `const:TRY_BUTTON`, `const:STEP_BAR_LABEL`
@@ -1385,7 +1391,7 @@
 ## `app/src/server.py`
 - **Role:** `ref`
 - **provides:** `server (Shiny server function)`
-- **consumes:** `shiny`, `polars`, `pathlib`, `app.src.bootloader`, `app.modules.orchestrator`, `app.modules.orchestrator_helpers`, `app.modules.session_manager`, `utils.config_loader`, `app.shared.engines (PlotEngines: the plot engine chosen per plot)`, `app.shared.notices (make_notifier)`, `app.modules.test_lab_studio (gated: test_lab_enabled)`, `app.modules.gallery_viewer`, `app.modules.app_features_validator`, `app.modules.sidebar_validator`, `app.modules.deployment_error`, `app.handlers.home_theater`, `app.handlers.audit_stack`, `app.handlers.open_recipe_handlers (the one writer of the shared value chosen_recipe)`, `app.handlers.log_wait_handlers`, `app.modules.log_wait (LogWait: a change waits for its line in the audit log)`, `app.modules.audit_sections (AuditFolds)`, `app.handlers.gallery_handlers`, `app.blueprint.helper_tab (HelperPanel: the Claude helper's tab of the new BLUEPRINT screen`, `BP-S20)`, `app.testlab.screen and app.testlab.settings (the new TEST_LAB screen`, `gated: test_lab_enabled; TL9a)`
+- **consumes:** `shiny`, `polars`, `pathlib`, `app.src.bootloader`, `app.modules.orchestrator`, `app.modules.orchestrator_helpers`, `app.modules.session_manager`, `utils.config_loader`, `app.shared.engines (PlotEngines: the plot engine chosen per plot)`, `app.shared.notices (make_notifier)`, `app.modules.test_lab_studio (gated: test_lab_enabled)`, `app.modules.gallery_viewer`, `app.modules.app_features_validator`, `app.modules.sidebar_validator`, `app.modules.deployment_error`, `app.handlers.home_theater`, `app.handlers.audit_stack`, `app.handlers.open_recipe_handlers (the one writer of the shared value chosen_recipe)`, `app.handlers.log_wait_handlers`, `app.modules.log_wait (LogWait: a change waits for its line in the audit log)`, `app.modules.stale_outputs (send_no_stale_output: no value is sent for an output that is out of date)`, `app.modules.audit_sections (AuditFolds)`, `app.handlers.gallery_handlers`, `app.blueprint.helper_tab (HelperPanel: the Claude helper's tab of the new BLUEPRINT screen`, `BP-S20)`, `app.testlab.screen and app.testlab.settings (the new TEST_LAB screen`, `gated: test_lab_enabled; TL9a)`
 - **consumed_by:** `app.src.main`
 - **doc:** `ADR-045`, `ADR-003`, `ADR-094 §6 closure (issue #38 — active_cfg() empty-state stand-in)`
 
@@ -2170,6 +2176,13 @@
 - **Role:** `info`
 - **consumes:** `libs/utils/src/utils/filter_values.py`, `app/modules/t3_audit_engine.py`, `libs/utils/src/utils/t3_translator.py`, `libs/transformer/src/transformer/actions/modified.py`
 
+## `app/tests/test_filter_form_signals.py`
+- **Role:** `info`
+- **provides:** `—`
+- **consumes:** `app/handlers/filter_and_audit_handlers.py`, `app/modules/t3_audit_engine.py`, `app/modules/session_manager.py`, `app/shared/build.py`, `app/tests/audit_nodes.py`
+- **consumed_by:** `—`
+- **doc:** `.claude/design/spaces/HOME.md`
+
 ## `app/tests/test_filter_missing_column.py`
 - **Role:** `info`
 - **consumes:** `app/handlers/filter_and_audit_handlers.py (_drop_filters_on_missing_column`, `_signal_dialog_table)`, `app/modules/t3_audit_engine.py (stale_filter_rows`, `stale_filters_notice`, `_apply_filter_rows)`, `app/tests/home_harness.py`, `app/tests/test_filters_cleared_on_view_change.py (Run)`
@@ -2392,6 +2405,10 @@
 ## `app/tests/test_no_row_sentence_browser.py`
 - **Role:** `info`
 - **consumes:** `app/handlers/home_theater.py (the output plot_facts_<plot>)`, `app/tests/test_audit_try_browser.py (the fixtures)`
+
+## `app/tests/test_no_stale_output.py`
+- **Role:** `info`
+- **consumes:** `app/modules/stale_outputs.py`, `app/src/server.py`
 
 ## `app/tests/test_no_test_skipped_by_app_features.py`
 - **Role:** `info`
