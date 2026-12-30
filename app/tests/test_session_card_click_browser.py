@@ -169,4 +169,8 @@ def test_a_double_click_makes_one_new_session_and_deletes_it_once(page: Page, de
     assert _sessions(dev_app) == one_more
     wait_notice_said(page, "Session deleted")
     assert len(notices_said(page, "Session deleted")) == 1, notices_said(page, "Session deleted")
+    # the deleted session was the new one: the earlier sessions of the template are listed again, and nothing is asked or said to be copied before the user chooses (D-1058)
+    expect(page.locator("#home_session_list")).to_be_visible(timeout=60_000)
+    expect(page.locator("#home_example_data_notice")).to_have_count(0)
+    assert not notices_said(page, "copied into this session")
     refuse_error_notices(page)

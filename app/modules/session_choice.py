@@ -1,8 +1,8 @@
 """The list of the sessions of the template the user chose (D-1058; D-1057, D-1059, D-1062). Pure: no Shiny, no I/O except what the objects handed in do.
 
 @deps
-provides: function:pending, function:rows_for, function:row_lines, constant:TITLE, constant:CONTINUE_WORDS, constant:NEW_WORDS, constant:NEW_WORDS_NO_UPLOAD, constant:OLDER_WORDS, constant:OLDER_EXAMPLE_WORDS, function:new_session_words, function:intro_words
-consumes: app/modules/session_register.py (copy_content_of), app/modules/session_manager.py (identical_sessions: the "Same as" line, D-1339), app/modules/recipe_copy.py (template_content_sha256), app/modules/example_data_use.py (made_on_earlier_example: the mark of earlier example data); a session manager (list_all_sessions, read_register) and an orchestrator (session_files, new_session_chosen, pipeline_data) are handed in
+provides: function:pending, function:rows_for, function:row_lines, constant:TITLE, constant:CONTINUE_WORDS, constant:NEW_WORDS, constant:NEW_WORDS_NO_UPLOAD, constant:OLDER_WORDS, constant:OLDER_EXAMPLE_WORDS, function:new_session_words, function:intro_words, function:several_hold_the_data, function:opens_no_session
+consumes: app/modules/session_register.py (copy_content_of), app/modules/session_manager.py (identical_sessions: the "Same as" line, D-1339; version_refusal_of), app/modules/recipe_copy.py (template_content_sha256), app/modules/example_data_use.py (made_on_earlier_example: the mark of earlier example data); a session manager (list_all_sessions, read_register) and an orchestrator (session_files, new_session_chosen, pipeline_data) are handed in
 consumed_by: app/handlers/session_list_handlers.py, app/handlers/example_data_handlers.py, app/tests/test_session_choice.py
 doc: .claude/knowledge/decision_ledger.md (D-1058, D-1057, D-1059, D-1062), .claude/design/session_register.md
 @end_deps
@@ -179,14 +179,30 @@ GONE_WORDS = "That session is no longer there (it was deleted, perhaps in anothe
 def several_hold_the_data(session_manager, orchestrator, recipe_id: str) -> bool:
     """True when the files the view holds are the main data of more than one session of the template as it is now and the view is on none of them: the app opens none by itself (D-1058,
     D-1339), so the list is where the user chooses one, or a new one (item 633). Reads registers only."""
-    from app.modules import recipe_copy as rc
-    from app.modules import session_register as sr
     run = orchestrator.held_run(recipe_id)
     if run is not None and run.session_id:
         return False
-    files = {t: {"sha256": f.sha256} for t, f in orchestrator.session_files(recipe_id).items()}
-    found = sr.find_registers(session_manager.root, recipe_id, sr.main_data_hash_of(files), content_sha256=rc.template_content_sha256(orchestrator, recipe_id))
+    found = _on_the_held_data(session_manager, orchestrator, recipe_id)
     return len(found) > 1 and orchestrator.session_of(recipe_id) not in {r["session_id"] for r in found}
+
+
+def _on_the_held_data(session_manager, orchestrator, recipe_id: str) -> list:
+    """The registers of the sessions of the template as it is now whose main data are the files the view holds."""
+    from app.modules import recipe_copy as rc
+    from app.modules import session_register as sr
+    files = {t: {"sha256": f.sha256} for t, f in orchestrator.session_files(recipe_id).items()}
+    return sr.find_registers(session_manager.root, recipe_id, sr.main_data_hash_of(files), content_sha256=rc.template_content_sha256(orchestrator, recipe_id))
+
+
+def opens_no_session(session_manager, orchestrator, recipe_id: str) -> bool:
+    """True when HOME will open and make NO session for the files the view has just taken: several stored sessions hold them and none is said (D-1058, D-1339), or the session that holds
+    them cannot be opened (another version). A line that says the data is in a session would be false then. Reads registers only."""
+    if session_manager is None or not getattr(session_manager, "writable", False) or orchestrator.wants_new_session(recipe_id):
+        return False
+    found = _on_the_held_data(session_manager, orchestrator, recipe_id)
+    if len(found) > 1:
+        return orchestrator.session_of(recipe_id) not in {r["session_id"] for r in found}
+    return bool(found) and session_manager.version_refusal_of(found[0]) is not None
 
 
 def pending(session_manager, orchestrator, recipe_id: str, enabled: bool = True) -> tuple[list[SessionRow], int]:

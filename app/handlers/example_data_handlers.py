@@ -2,7 +2,7 @@
 
 @deps
 provides: function:define_server, output:example_data_notice_ui, input:example_data_answer
-consumes: app/modules/example_data_use.py (take_example_data, example_session, follow_example_session, notice_lines, taken_words, QUESTION), app/modules/orchestrator.py (example_offer, example_data_of, decline_example, forget_declined); data_refresh_trigger (reactive value of server.py) is handed in
+consumes: app/modules/example_data_use.py (take_example_data, example_session, follow_example_session, notice_lines, taken_words, QUESTION), app/modules/orchestrator.py (example_offer, example_data_of, decline_example, forget_declined), app/modules/session_choice.py (pending, opens_no_session); data_refresh_trigger (reactive value of server.py) is handed in
 consumed_by: app/src/server.py
 doc: .claude/design/session_workspace.md (W4), .claude/design/session_register.md (9o), .claude/design/spaces/HOME.md section 16, .claude/design/session_register.md
 @end_deps
@@ -119,5 +119,7 @@ def define_server(input, output, session, *, chosen_recipe, bootloader, orchestr
                 return
             if not taken.imported:
                 orchestrator.decline_example(recipe_id)      # nothing could be copied: the tables wait for their files, named (D-0764), the question is not asked again
-            _notify(edu.taken_words(taken), type="warning" if taken.not_imported or taken.problems else "message", duration=12)
+            words = edu.taken_words(taken, session_opens=not sc.opens_no_session(session_manager, orchestrator, recipe_id))
+            if words:
+                _notify(words, type="warning" if taken.not_imported or taken.problems else "message", duration=12)
             _refresh()

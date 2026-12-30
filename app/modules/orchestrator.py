@@ -259,7 +259,11 @@ class DataOrchestrator:
 
     def forget_runs_of(self, session_ids: set) -> list[str]:
         """Forget the runs on the copies of these sessions (deleted): the next read of such a recipe imports the template again. Returns the recipes whose run was forgotten, and those that
-        waited for the choice of a session (the deleted ones may have been why)."""
+        waited for the choice of a session (the deleted ones may have been why). Where the view was on a deleted session, "Start a new session" is over too: its session is gone, so the
+        sessions of the template are listed again (D-1058)."""
+        left = {rid for rid, sid in self._on_session.items() if sid in session_ids} | {rid for rid, run in self._recipe_runs.items() if getattr(run, "session_id", "") in session_ids}
+        self._new_session_chosen -= left
+        self._wants_new -= left
         self._on_session = {rid: sid for rid, sid in self._on_session.items() if sid not in session_ids}
         gone = [rid for rid, run in self._recipe_runs.items() if getattr(run, "session_id", "") in session_ids]
         for rid in gone:
