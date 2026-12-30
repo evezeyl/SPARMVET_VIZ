@@ -414,6 +414,8 @@ When a step is stored in a file that other places read too, BLUEPRINT asks befor
 
 ---
 
+**Column names while you write a formula.** In a step form, type `pl.col('` and a list shows the columns of the table as it is before that step. Type a part of the name to shorten the list. Choose with the arrow keys and press Enter or Tab, or click; Escape closes the list. Nothing is written until you choose, and Ctrl+Z takes it back.
+
 ## Branching — when to split a dataset
 
 A branch is made at the END of a tier: a new join, a new plot, or a copy of a plot (**New join**, **New plot**, **Copy plot**). Choose the node on the map, then **Branch from here**. A split in the middle of a tier is written as copied steps.

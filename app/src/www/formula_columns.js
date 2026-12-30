@@ -8,6 +8,11 @@
 //
 // The box holds YAML, and the formula inside it is Python text, so a name is written for both: Python escapes first, then the quoting of the YAML scalar the
 // caret stands in. A name that an unquoted YAML value cannot hold (a comma inside brackets, ": ", " #") is shown but not taken, with the way out.
+//
+// @deps
+// provides: global:spvFormulaColumns
+// consumed_by: app/blueprint/screen.py, app/tests/test_blueprint_formula_columns_browser.py
+// @end_deps
 (function () {
   if (window.spvFormulaColumns) return;
 

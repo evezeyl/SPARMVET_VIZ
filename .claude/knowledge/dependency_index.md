@@ -276,7 +276,7 @@
 ## `app/blueprint/screen.py`
 - **Role:** `info`
 - **provides:** `function:blueprint_ui`, `function:blueprint_server (the input alert_pick: a click on a BLUEPRINT line of the Alerts panel picks its place`, `D-1407)`
-- **consumes:** `app/blueprint/words.py`, `app/blueprint/screen_model.py`, `app/blueprint/settings.py (BlueprintSettings.helper`, `ScreenHooks: the Claude helper's tab is given by the composition root and only mounted here`, `BP-S20)`, `app/blueprint/map_panel.py`, `app/blueprint/form_panels.py`, `app/blueprint/new_recipe_flow.py`, `app/blueprint/used_lists.py`, `app/blueprint/used_panel.py`, `app/blueprint/guide_tab.py`, `app/blueprint/scaffold.py`, `app/blueprint/field_mark.py`, `app/blueprint/help_view.py`, `app/shared/recipe_text_view.py`, `app/blueprint/drawn_for.py`, `app/blueprint/open_forms.py`, `libs/blueprint_arch/src/blueprint_arch/draft_session.py`
+- **consumes:** `app/blueprint/words.py`, `app/blueprint/screen_model.py`, `app/blueprint/settings.py (BlueprintSettings.helper`, `ScreenHooks: the Claude helper's tab is given by the composition root and only mounted here`, `BP-S20)`, `app/blueprint/map_panel.py`, `app/blueprint/form_panels.py`, `app/blueprint/new_recipe_flow.py`, `app/blueprint/used_lists.py`, `app/blueprint/used_panel.py`, `app/blueprint/guide_tab.py`, `app/blueprint/scaffold.py`, `app/blueprint/field_mark.py`, `app/blueprint/help_view.py`, `app/shared/recipe_text_view.py`, `app/blueprint/drawn_for.py`, `app/blueprint/open_forms.py`, `app/src/www/formula_columns.js (put into the page)`, `libs/blueprint_arch/src/blueprint_arch/draft_session.py`
 - **consumed_by:** `app/tests/test_blueprint_new_recipe_steps_browser.py`, `app/tests/test_blueprint_new_recipe_refused_then_right_browser.py`, `app/tests/test_blueprint_add_table_browser.py`, `app/tests/blueprint_screen_app.py`, `app/tests/blueprint_map_app.py`, `app/tests/test_blueprint_screen_browser.py`, `app/tests/test_blueprint_map_browser.py`, `app/tests/blueprint_helper_app.py`, `app/tests/test_blueprint_helper_tab.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (sections 8.1`, `8.2`, `14.2)`, `config/ui/theme.css (sections 37`, `41); the tree shows TreeNode.problems with "!" and TreeNode.infos with "i" (D-1405)`
 
@@ -1733,6 +1733,16 @@
 - **Role:** `info`
 - **consumes:** `app/blueprint/form_text.py`, `app/blueprint/screen_model.py`, `app/tests/test_every_recipe_follows_the_spec.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md`
+
+## `app/tests/test_blueprint_formula_columns.py`
+- **Role:** `info`
+- **consumes:** `app/blueprint/screen_model.py (formula_columns)`, `app/blueprint/screen.py (step_fields`, `offering_columns)`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md (section 2.6)`
+
+## `app/tests/test_blueprint_formula_columns_browser.py`
+- **Role:** `info`
+- **consumes:** `app/src/www/formula_columns.js`, `app/tests/blueprint_screen_app.py`, `app/blueprint/screen.py`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md (section 2.6)`
 
 ## `app/tests/test_blueprint_guide_tab.py`
 - **Role:** `info`
