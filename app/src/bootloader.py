@@ -1,5 +1,5 @@
 # @deps
-# provides: Bootloader (class), bootloader (global singleton instance), SidebarConfig (dataclass), method:get_palettes, method:get_contact, method:get_session_import_limits (D-0283), method:get_session_growth_limits, attr:available_data_analysis_recipes, attr:rejected_data_analysis_recipes (ADR-094 HOME load gate, structure check only since D1), method:data_status (the data check of one chosen recipe, D-0760/D-0768), method:named_recipe_failure (D-0767), property:recipe_named, method:recipe_selector_choices (D2), method:recheck_changed_data_analysis_recipes + attr:data_analysis_recipe_gate_version + attr:discovered_data_analysis_recipes (GATE-GAP-1), method:get_default_data_analysis_recipe (None = no recipe chosen, D2), attr:has_usable_data_analysis_recipe (issue #38 empty-state gate), attr:rejected_gallery_examples, attr:stale_gallery_pictures (D-0400), attr:gallery_index_status (gallery check at start, DEC48), method:take_stored_tables_notice (the one notice of the cache version sweep)
+# provides: constant:APP_FOLDER, function:app_file (a file that belongs to the app, found from the app's own folder), function:told_at_start, constant:PUT_BACK, method:get_base_css_path, Bootloader (class), bootloader (global singleton instance), SidebarConfig (dataclass), method:get_palettes, method:get_contact, method:get_session_import_limits (D-0283), method:get_session_growth_limits, attr:available_data_analysis_recipes, attr:rejected_data_analysis_recipes (ADR-094 HOME load gate, structure check only since D1), method:data_status (the data check of one chosen recipe, D-0760/D-0768), method:named_recipe_failure (D-0767), property:recipe_named, method:recipe_selector_choices (D2), method:recheck_changed_data_analysis_recipes + attr:data_analysis_recipe_gate_version + attr:discovered_data_analysis_recipes (GATE-GAP-1), method:get_default_data_analysis_recipe (None = no recipe chosen, D2), attr:has_usable_data_analysis_recipe (issue #38 empty-state gate), attr:rejected_gallery_examples, attr:stale_gallery_pictures (D-0400), attr:gallery_index_status (gallery check at start, DEC48), method:take_stored_tables_notice (the one notice of the cache version sweep)
 # consumes: libs/utils/src/utils/portable_names.py (nfc, collision_groups: the recipe id is the file name in NFC, two names that are one id are refused), app/modules/app_root.py (build_app_root, app_root, app_folder), yaml, os, pathlib, typing, dataclasses, connector (get_connector), utils.config_loader (project_root_of, inside_root), utils.recipe_loader (load_recipe: the list of the files the loader reads, for the watch list of recipes), utils.table_keys (CACHE_VERSION_META, ENGINE_CACHE_VERSION, stored_tables_rebuilt_notice: the sweep of stored tables of another cache version at start, D-0240), libs/transformer/src/transformer/anchor.py (remove_tables_of_other_version, deferred import), app.modules.steps_effect (clean_trials: the trial folders of tried audit steps are removed at start, deferred import), app.modules.deployment_error, app/modules/check_key.py (recipe_key, data_files_key), app/shared/reuse.py (kept_result), app.shared.gate (validate_data_analysis_recipe, checker_advices — HOME's gate, with name_check=name_problem of app.modules.name_budget), app.modules.home_data_check (check_data_analysis_recipe_data, data_paths_of), app.modules.data_analysis_recipe_validator (read_data_analysis_recipe_header, resolve_contact, DataStatus — ADR-094), app.modules.gallery_examples (check_gallery_at_start, deferred import), app.modules.renamed_keys, app.modules.session_manager (session_import_limits_from, deferred import), utils.path_expansion, utils.recipe_guide (max_kb_from, set_max_kb: the limit of a shown guide, D-1768), app/shared/build.py (STORED_SEPARATOR), app/shared/helper_deployment.py (helper_off_reason, D-1300)
 # consumed_by: app.src.server, app.src.ui, app.handlers.home_theater, app.handlers.gallery_handlers, app.modules.sidebar_registry
 # doc: ADR-031, ADR-026, ADR-048, ADR-073, ADR-076, ADR-078, ADR-087, ADR-094 (issue #38 closure note), project_conventions.md §"Deployment Resolution"
@@ -52,6 +52,37 @@ from app.modules.renamed_keys import (
     renamed_env_var_errors,
 )
 
+# The folder of the app itself (it holds app/, config/ and libs/). Every file that belongs to the app is found from here, never from the folder the app happens to be started from:
+# that folder may hold no such file, or another one (another style sheet, other colours of the same palette name).
+APP_FOLDER = Path(__file__).resolve().parents[2]
+
+
+def app_file(relative: str) -> Path:
+    """The full path of a file that belongs to the app, given from the app's own folder (`config/ui/theme.css`)."""
+    return APP_FOLDER / relative
+
+
+BASE_STYLESHEET = "config/ui/theme.css"
+PALETTES_FILE = "config/palettes.yaml"
+TESTLAB_RIGHT_FILE = "config/ui/sidebars/testlab_standard_right.yaml"
+# (file, the flag that makes the app read it, or None): without one of them the page cannot be made, so the app does not start
+NEEDED_APP_FILES = ((BASE_STYLESHEET, None), (TESTLAB_RIGHT_FILE, "test_lab_enabled"), ("app/src/www/formula_columns.js", "blueprint_enabled"))
+# (file, the flag, what is missing without it): the app starts and says it. Words PROVISIONAL.
+TOLD_APP_FILES = (
+    ("app/src/help/home.md", None, "the help button of HOME shows no text"),
+    ("app/src/help/gallery.md", "gallery_enabled", "the help button of GALLERY shows no text"),
+    ("app/src/help/blueprint.md", "blueprint_enabled", "the help button of BLUEPRINT shows no text"),
+    ("app/src/help/test_lab.md", "test_lab_enabled", "the help button of TEST_LAB shows no text"),
+    ("config/ui/agents/recipe_agent.md", "blueprint_agent_enabled", "the Claude helper of BLUEPRINT is off"),
+)
+PUT_BACK = "Put the file back from the release or the repository the app came from"
+
+
+def told_at_start(text: str) -> None:
+    """One plain line at the start for the person who runs the app. On the error stream: the release writes what the app prints into a log and leaves only errors in the window."""
+    print(f"[Bootloader] WARNING: {text}", file=sys.stderr, flush=True)
+
+
 def empty_recipes_folder_message(folder, listed, settings_path) -> str:
     """The plain stop when the recipes folder holds no recipe at all: what is wrong, where the app looked, and what to do (no developer words)."""
     return "\n".join([
@@ -68,7 +99,6 @@ def empty_recipes_folder_message(folder, listed, settings_path) -> str:
 
 
 # TEST_LAB brings its right panel (D-1888): the decisions of the open tool and Undo are in that panel, in the slot below.
-TESTLAB_RIGHT_FILE = Path(__file__).resolve().parents[2] / "config" / "ui" / "sidebars" / "testlab_standard_right.yaml"
 TESTLAB_DECISIONS_SLOT = "test_lab_decisions"
 
 
@@ -84,7 +114,7 @@ def _testlab_right_panel(written) -> "SidebarConfig":
     """TEST_LAB's right panel when the lab is on (D-1888): the standard one when none is written or it says `visible: false`; a written one is kept,
     and the decisions slot (with Undo) is added when it lacks it."""
     if not written or not written.get("visible", True):
-        written = yaml.safe_load(TESTLAB_RIGHT_FILE.read_text(encoding="utf-8"))
+        written = yaml.safe_load(app_file(TESTLAB_RIGHT_FILE).read_text(encoding="utf-8"))
     panels = list(written.get("panels") or [])
     if not any(isinstance(p, dict) and p.get("type") == TESTLAB_DECISIONS_SLOT for p in panels):
         panels.append({"type": TESTLAB_DECISIONS_SLOT})
@@ -157,6 +187,9 @@ class Bootloader:
         exit_if_errors(renamed_deployment_key_errors(self.deployment_config, str(self.deployment_path)))
         # D-1096, D-1101: the environment variables of the folders win over the settings file; the cached dict is shared, so the app works on a copy
         self.deployment_config, self.location_origins = self._apply_location_overrides(self.deployment_config)
+        if self.deployment_level == 4 and not self.deployment_config.get("project_root") and Path.cwd().resolve() != APP_FOLDER:
+            # The development file belongs to the app, so its folders are those of the app. Started in the app's folder they are the same folders, and keep their short names in every message.
+            self.deployment_config = {**self.deployment_config, "project_root": str(APP_FOLDER)}
         _switch = (self.deployment_config.get("branding") or {}).get("show_recipe_name", True)
         if not isinstance(_switch, bool):
             exit_if_errors([DeploymentError(
@@ -184,7 +217,7 @@ class Bootloader:
         # Connector lifecycle (ADR-048 §5, Option B):
         # fetch_data() runs once at startup — no-op for filesystem/Galaxy, downloads for IRIDA.
         # resolve_paths() is then the single authoritative source for all location paths.
-        _cache_key = _cache_key + "|" + repr(sorted((self.deployment_config.get("locations") or {}).items()))   # the variables are part of what was resolved
+        _cache_key = _cache_key + "|" + repr((self.deployment_config.get("project_root"), sorted((self.deployment_config.get("locations") or {}).items())))   # the variables are part of what was resolved
         if _cache_key not in self._resolved_locations_cache:
             try:
                 from connector import get_connector
@@ -214,7 +247,7 @@ class Bootloader:
         # D-1596: the folders a data file named by an example-data list or by the pipeline may lie in, built here ONCE from the resolved deployment (the project folder, the
         # existing `locations` keys, the folder of the pipeline data file); every reader of such a list is handed this.
         from utils.data_folders import folders_from
-        self.allowed_data_folders: tuple = folders_from(Path(__file__).resolve().parents[2], self.project_root, self._resolved_locations, self.pipeline_data)      # the folder of the app itself, not the folder it was started from
+        self.allowed_data_folders: tuple = folders_from(APP_FOLDER, self.project_root, self._resolved_locations, self.pipeline_data)      # the folder of the app itself, not the folder it was started from
 
         # Validate required location keys
         self._validate_deployment()
@@ -265,6 +298,10 @@ class Bootloader:
                 who="operator",
             )])
         self.set_app_features(self.app_features)
+
+        # 2b. The files of the app itself: a missing one is said here, before a user meets it.
+        self._check_app_files()
+        self.get_palettes()
 
         # 3. Data analysis recipes folder (agnostic discovery) + HOME structure gate (ADR-107, which supersedes ADR-094 on the gate).
         # Every discovered recipe gets its STRUCTURE check once at startup (a recipe with a bug never reaches
@@ -355,6 +392,35 @@ class Bootloader:
             if unnamed:
                 print(f"[Bootloader] Removed {len(unnamed)} stored table(s) of the older naming (the recipe id was not in the file name; they are rebuilt when a recipe "
                       f"is opened): {', '.join(folder_key + '/' + name for name in unnamed)}")
+
+    def _check_app_files(self) -> None:
+        """Say at the start which files of the app itself are missing (only those this start reads: a file of a user space that is off is not asked for). Without a style sheet, or a file the
+        page is made from, the app stops with one plain error for each; for the others it starts and says what is missing. The palettes have a line of their own (`get_palettes`),
+        a script of the page has its line in `app/src/ui.py`."""
+        def missing(name: str, flag: str | None) -> bool:
+            return (flag is None or self.is_enabled(flag)) and not app_file(name).is_file()
+
+        errors = [DeploymentError(
+            component="Bootloader",
+            problem=f"A file of the app is missing: {name}.",
+            location=str(app_file(name)),
+            fix=f"{PUT_BACK}, then start again.",
+            who="operator",
+        ) for name, flag in NEEDED_APP_FILES if missing(name, flag)]
+        own = self._own_stylesheet()
+        if own is not None and not own.is_file():
+            errors.append(DeploymentError(
+                component="Bootloader",
+                problem=f"The style sheet the deployment names is not there: {own}.",
+                location=f"branding.theme_css in {self.deployment_path}; looked for as {own.absolute()}",
+                fix="Write the full path of the style sheet (a relative path starts at the folder the app is started from), or remove theme_css to use the look of the app.",
+                who="operator",
+                reference=DEPLOYMENT_GUIDE,
+            ))
+        exit_if_errors(errors)
+        for name, flag, without in TOLD_APP_FILES:
+            if missing(name, flag):
+                told_at_start(f"a file of the app is missing: {app_file(name)}. Without it {without}. {PUT_BACK}.")
 
     def take_stored_tables_notice(self) -> str | None:
         """The one sentence that tells the user that the stored tables are rebuilt, the first time it is asked for after a start
@@ -462,7 +528,7 @@ class Bootloader:
             return system_deployment, 3
 
         # Level 4: dev repo fallback
-        dev_fallback = Path("testing/deployments/local.yaml")
+        dev_fallback = app_file("testing/deployments/local.yaml")
         if dev_fallback.exists():
             return dev_fallback, 4
 
@@ -573,7 +639,7 @@ class Bootloader:
         Accepts:
           - Absolute path: /path/to/my_app_features.yaml
           - Relative path: config/app_features/developer.yaml
-          - Short name: developer  →  config/app_features/developer.yaml
+          - Short name: developer  →  config/app_features/developer.yaml of the app's own folder, whatever folder the app is started from
         """
         self.app_features = app_features
         p = Path(app_features)
@@ -581,8 +647,7 @@ class Bootloader:
             self.app_features_path = p.resolve()
         else:
             # Short name: a file in config/app_features/
-            self.app_features_path = Path(
-                f"config/app_features/{app_features}.yaml").resolve()
+            self.app_features_path = app_file(f"config/app_features/{app_features}.yaml").resolve()
 
         cache_key = str(self.app_features_path)
         if cache_key not in self._app_features_cache:
@@ -1199,10 +1264,18 @@ class Bootloader:
         default = feature in self._FEATURES_DEFAULT_TRUE
         return self.flags.get(feature, default)
 
+    def get_base_css_path(self) -> Path:
+        """The style sheet of the app: always loaded, and found in the app's own folder."""
+        return app_file(BASE_STYLESHEET)
+
+    def _own_stylesheet(self) -> Path | None:
+        """The style sheet the deployment names (`branding.theme_css`), as it is written there, or None. A relative path starts at the folder the app is started from."""
+        written = (self.deployment_config.get("branding") or {}).get("theme_css")
+        return Path(str(written)) if written else None
+
     def get_theme_css_path(self) -> Path:
-        """Returns the CSS theme file for this app features (theme_css key, defaults to config/ui/theme.css)."""
-        css_rel = (self.deployment_config.get("branding") or {}).get("theme_css", "config/ui/theme.css")
-        return Path(css_rel)
+        """The style sheet loaded after the app's own: the one the deployment names, else the app's own (then nothing is added)."""
+        return self._own_stylesheet() or self.get_base_css_path()
 
     def get_ui_banner(self) -> dict | None:
         """Returns the banner dict {logo_url, ui_label, description} of the deployment's branding, or None."""
@@ -1273,7 +1346,7 @@ class Bootloader:
     }
 
     def get_palettes(self) -> dict:
-        """Load deployment palette registry from config/palettes.yaml (BP-COLOR-2).
+        """Load deployment palette registry from config/palettes.yaml of the app's own folder (BP-COLOR-2); read at the start.
 
         Returns {name: [hex, ...]} merged dict: built-in SPARMVET palettes plus any
         deployment-defined palettes from config/palettes.yaml. Deployment palettes override
@@ -1282,8 +1355,8 @@ class Bootloader:
         Never returns an empty dict — the built-in 'sparmvet_brand' palette is always
         present so callers always have at least one option.
 
-        Diagnostics: if config/palettes.yaml exists but cannot be loaded, a WARNING is
-        printed with the file path and the exact exception so the operator can fix it.
+        Diagnostics: a file that is missing or cannot be loaded is said at the start (a plot
+        that names one of its palettes is then drawn in other colours), with the file path.
         """
         if hasattr(self, "_palettes_cache"):
             return self._palettes_cache
@@ -1291,15 +1364,11 @@ class Bootloader:
         # Always start from built-ins — deployment palettes are merged on top
         result = dict(self._BUILTIN_PALETTES)
 
-        palette_path = Path("config/palettes.yaml")
+        palette_path = app_file(PALETTES_FILE)
         if not palette_path.exists():
-            # File is optional — INFO only, not a warning
-            print(
-                f"[Bootloader] INFO: no deployment palette file at "
-                f"'{palette_path}'. Using built-in palettes only "
-                f"({list(result.keys())}). To add deployment palettes, create "
-                f"config/palettes.yaml — see the file header for the required format."
-            )
+            told_at_start(f"the palette file of the app is missing: {palette_path}. A plot that names one of its palettes is drawn in the standard colours, not in the colours of that "
+                          f"palette. Only the built-in palettes are known ({', '.join(result)}). {PUT_BACK}; to have no palettes of your own on purpose, write a file that holds "
+                          f"only the line   palettes: {{}}")
         else:
             try:
                 with open(palette_path, encoding="utf-8") as f:
@@ -1336,12 +1405,8 @@ class Bootloader:
                     f"'{palette_path}': {[k for k in deployment_palettes if k in result]}"
                 )
             except Exception as exc:
-                print(
-                    f"[Bootloader] WARNING: could not load palette registry from "
-                    f"'{palette_path.resolve()}': {exc}. "
-                    f"Falling back to built-in palettes. Fix the file and restart to "
-                    f"activate deployment palettes."
-                )
+                told_at_start(f"the palette file of the app cannot be read: {palette_path}: {exc}. A plot that names one of its palettes is drawn in the standard colours, not in the "
+                              f"colours of that palette. Only the built-in palettes are known ({', '.join(result)}). Correct the file, then start again.")
                 # result already contains built-ins — no data loss
 
         self._palettes_cache = result

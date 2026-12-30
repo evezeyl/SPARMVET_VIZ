@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from app.modules.gallery_examples import check_gallery, check_gallery_at_start
+from viz_gallery.gallery_manager import GalleryManager
 
 ROOT = Path(__file__).resolve().parents[2]
 SHIPPED = ROOT / "assets" / "gallery_data"
@@ -49,6 +50,13 @@ def test_a_start_from_a_committed_style_index_leaves_it_untouched(work, form):
     _, status = check_gallery_at_start(folder)
     assert status == "unchanged"
     assert _state(work) == before
+
+
+def test_a_start_from_another_folder_leaves_the_shipped_index_as_it_is(tmp_path, monkeypatch):
+    """Without this the index of the app was rewritten with other paths by every start from another folder. Built and compared, never written: the file is tracked."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(GalleryManager, "write_index", lambda self, index: pytest.fail("the start rewrote the shipped index"))
+    assert check_gallery_at_start(SHIPPED)[1] == "unchanged"
 
 
 def test_no_value_of_a_built_index_depends_on_the_machine(work):

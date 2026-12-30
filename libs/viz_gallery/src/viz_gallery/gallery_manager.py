@@ -60,8 +60,10 @@ def _content(index: dict) -> dict:
 class GalleryManager:
     """GalleryManager (gallery_manager.py): the examples of one gallery folder."""
 
-    def __init__(self, gallery_dir: str = "assets/gallery_data"):
+    def __init__(self, gallery_dir: str = "assets/gallery_data", app_folder: Optional[Path] = None):
+        """`app_folder`: the folder of the app that ships the gallery, from the caller; the index then names the examples from there, whatever folder the program was started from."""
         self.gallery_dir = Path(gallery_dir)
+        self.app_folder = app_folder
         self.gallery_dir.mkdir(parents=True, exist_ok=True)
 
     def list_submissions(self) -> List[str]:
@@ -120,14 +122,14 @@ class GalleryManager:
         return reasons
 
     def _index_path(self, name: str) -> str:
-        """The recipe path an index entry holds: relative to the folder the program runs from (the project root), in
-        `/` form, for an absolute or a relative gallery folder alike, so the index never depends on where the gallery
-        sits on the machine. A gallery folder outside the working folder is named by its own folder name."""
+        """The recipe path an index entry holds: relative to the app's folder, else to the folder the program runs from,
+        in `/` form, for an absolute or a relative gallery folder alike, so the index never depends on where the gallery
+        sits on the machine. A gallery folder outside both is named by its own folder name."""
         recipe = (self.gallery_dir / name / RECIPE_FILE).resolve()
-        try:
-            return recipe.relative_to(Path.cwd().resolve()).as_posix()
-        except ValueError:
-            return (Path(self.gallery_dir.resolve().name) / name / RECIPE_FILE).as_posix()
+        for folder in (self.app_folder, Path.cwd()):
+            if folder is not None and recipe.is_relative_to(folder.resolve()):
+                return recipe.relative_to(folder.resolve()).as_posix()
+        return (Path(self.gallery_dir.resolve().name) / name / RECIPE_FILE).as_posix()
 
     def build_index(self, examples: Examples) -> dict:
         """The index of the accepted examples and the pivot of the six axes, built and not written.
