@@ -65,7 +65,9 @@ def test_describe_computes_percentiles_unless_the_list_is_empty():
     assert len(advices({"action": "polars_describe"})) == 1
     assert len(advices({"action": "polars_describe", "percentiles": [0.1]})) == 1
     assert advices({"action": "polars_describe", "percentiles": []}) == []
-    assert advices({"action": "polars_describe", "percentiles": None}) == []
+    # the action drops a parameter written empty (null), so Polars computes its own 25, 50 and 75 %
+    assert len(advices({"action": "polars_describe", "percentiles": None})) == 1
+    assert "50%" in pl.DataFrame({"x": [1.0]}).describe()["statistic"].to_list()
     assert "percentile" not in pl.DataFrame({"x": [1.0]}).describe(percentiles=[])["statistic"].to_list()
 
 

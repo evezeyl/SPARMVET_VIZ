@@ -230,7 +230,7 @@ For the usual standard error, compute it in a step of the recipe (the standard d
 
 ## Quantiles and percentiles
 
-A quantile can be worked out in several ways. With few values the results differ. When a recipe does not say which way, Polars takes one of the values (`nearest`). numpy and pandas, by default, draw a straight line between the two values around the place (`linear`). For the values 1, 2, 3, 4, 5, 6:
+A quantile can be worked out in several ways. With few values the results can differ. When a recipe does not say which way, Polars takes one of the values (`nearest`). numpy and pandas, by default, draw a straight line between the two values around the place (`linear`). For the values 1, 2, 3, 4, 5, 6:
 
 | Quantile 0.25 | Result |
 |---|---|
@@ -238,6 +238,8 @@ A quantile can be worked out in several ways. With few values the results differ
 | `interpolation: linear` (numpy, pandas) | 2.25 |
 
 For 1, 2, 3, 4 the middle quantile 0.5 is 3.0 with `nearest`, while the median is 2.5.
+
+With many values the difference is usually small. It is not where the values have a gap at that place: for 50 values of 1 and 50 values of 100, the median is 100 with `nearest` and 50.5 with `linear`.
 
 Write the way in the recipe, so that a reader knows how the number was made:
 
@@ -249,7 +251,7 @@ Write the way in the recipe, so that a reader knows how the number was made:
 
 In a formula it is written in the call, for example `pl.col('reads').quantile(0.25, interpolation='linear')`. The recipe check gives an advice (ST30) for a quantile step, a percentile table (`polars_describe`) or a formula that does not say it. It changes no number: write `nearest` to keep the numbers you have and say how they were made.
 
-This is about the numbers that the steps of a recipe make. A figure that works out its own quantiles, for example a box plot, has no such setting.
+This is about the numbers that the steps of a recipe make. A figure that works out its own quantiles has no such setting. A box plot and `fun_data: median_hilow` use `linear`, so quartiles in a table made with `nearest` can disagree with the box beside it. The lines in a violin (`draw_quantiles`) are read from the smoothed curve, not from the values.
 
 ## Think about the limits of your recipe
 

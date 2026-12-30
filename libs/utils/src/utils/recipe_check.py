@@ -1452,7 +1452,7 @@ class _Check:
         """ST30 (advice, never blocks, D-0278, D-0279): a quantile or percentile step that does not say its `interpolation`. A formula is judged in `formulas`."""
         if name == action_names.QUANTILE:
             what = "quantile is"
-        elif name == action_names.DESCRIBE and step.get("percentiles", True) not in (None, []):
+        elif name == action_names.DESCRIBE and step.get("percentiles") != []:
             what = "percentiles are"
         else:
             return
