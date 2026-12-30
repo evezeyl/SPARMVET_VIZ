@@ -14,18 +14,14 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_export_ready_notic
 import pytest
 from playwright.sync_api import Page
 
-from app.tests.test_export_ready_empty_key import _PAGE, _STUB, SCRIPT, _choose_preset, _echo, _grey, _session, _switch_to_p
+from app.tests.test_export_ready_empty_key import _PAGE, _choose_preset, _echo, _grey, _session, _switch_to_p, load_script, page  # noqa: F401
 
 _WAIT_MS = 300
 _TEXTS = 'data-text-lost="lost" data-text-unchecked="unchecked" data-text-replaced="not kept: {fields}" data-field-names=\'{"export_preset":"Preset"}\''
 
 
 def _open(page: Page, *, wait_ms: int = _WAIT_MS, texts: str = _TEXTS) -> Page:
-    page.set_content(_PAGE.replace('data-timeout-ms="600000"', f'data-timeout-ms="{wait_ms}"').replace('data-text-lost="lost"', texts))
-    page.evaluate(_STUB)
-    page.add_script_tag(path=str(SCRIPT))
-    page.wait_for_function("() => window.__handlers.export_session !== undefined")
-    return page
+    return load_script(page, _PAGE.replace('data-timeout-ms="600000"', f'data-timeout-ms="{wait_ms}"').replace('data-text-lost="lost"', texts))
 
 
 def _said(page: Page) -> list:
