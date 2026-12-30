@@ -141,7 +141,7 @@ from app.modules.reader_fault import TOLD_BY_THE_TABLE, make_reader_fault_teller
 from app.modules import tables_list
 from app.modules.sidebar_registry import is_panel_active
 from app.modules.sidebar_open_panels import open_panels_after_redraw
-from app.modules.orchestrator_helpers import accordion_open
+from app.modules.orchestrator_helpers import accordion_open, accordion_values
 from app.handlers.recipe_guide_handlers import define_recipe_guide_server
 from app.handlers.session_handlers import define_session_server
 from app.handlers.export_handlers import define_export_server
@@ -2101,7 +2101,7 @@ def define_server(input, output, session, *,
                     ui.span("Plot", class_="visually-hidden"),
                     content, value=_panel_val),
                 id=_acc_id,
-                open=_panel_val if _is_open else None,
+                open=_panel_val if _is_open else False,     # False opens nothing; None would open the first panel
                 multiple=False,
                 class_="spv-plot-accordion",
             )
@@ -2109,12 +2109,12 @@ def define_server(input, output, session, *,
         # Track per-plot accordion collapse → home_state (Rule R2: state writes in Effect)
         @reactive.Effect
         def _track_plot_collapse():
-            val = safe_input(input, _acc_id, None)
-            if home_state is None:
+            val = accordion_values(input, _acc_id)
+            if home_state is None or val is None:      # None: the page has not told the app yet. A folded panel is an answer ([])
                 return
             _hs = home_state.get()
             _state = dict(_hs.get("plot_collapse_state", {}))
-            _now_open = val is not None
+            _now_open = bool(val)
             if _state.get(p_id) != _now_open:  # idempotent guard (Rule R3)
                 _state[p_id] = _now_open
                 home_state.set({**_hs, "plot_collapse_state": _state})

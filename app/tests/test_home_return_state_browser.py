@@ -38,7 +38,8 @@ _SNAPSHOT_JS = r"""() => {
   const lines = (cls) => [...document.querySelectorAll('#lineage_root .spv-lin-line.' + cls)].map(e => e.getAttribute('data-id')).sort();
   const sel = q('#preview_col_selector');
   const src = q('#source_table');
-  const plotAcc = q('.spv-plot-accordion .accordion-collapse');
+  const shownPlot = [...document.querySelectorAll('.spv-plot-accordion')].find(a => a.offsetParent);          // every plot has its own panel: the one on the screen
+  const plotAcc = shownPlot ? shownPlot.querySelector('.accordion-collapse') : null;
   return {
     recipe: (q('#data_analysis_recipe_id') || {}).value || null,
     mode: checked('#home_mode'),
@@ -153,6 +154,25 @@ def test_exploration_source_table_and_a_folded_data_panel_come_back(home: Page):
     before = snapshot(page)
     assert before["view"] == "SRC" and before["source_table"] == options[1] and before["data_panel_open"] is False, before
     _assert_back(page, "Gallery", before)
+
+
+def test_a_plot_the_user_folded_stays_folded(home: Page):
+    """The plot panel is folded with the arrow of its header (it has no visible title). It stays folded through a visit to another user space, and a plot the user opened again
+    stays open: what HOME noted before the page had told it anything must not decide."""
+    page = home
+    header = page.locator(".spv-plot-accordion .accordion-button:visible")
+    for wanted in (False, True):
+        header.click()          # the user folds the plot, then opens it again
+        page.wait_for_timeout(700)
+        wait_shiny(page)
+        before = snapshot(page)
+        assert before["plot_panel_open"] is wanted, before
+        _assert_back(page, "Gallery", before)
+        if not wanted:          # folding one plot folds no other
+            open_plot(page, "predicted_mdr_by_country")
+            assert snapshot(page)["plot_panel_open"] is True
+            open_plot(page, PLOT)
+            assert snapshot(page)["plot_panel_open"] is False
 
 
 def test_the_columns_the_user_chose_stay_chosen(home: Page):
