@@ -58,7 +58,7 @@ orjson==3.11.8
 packaging==26.2
 pandas==3.0.2
 patsy==1.0.2
-pillow==12.2.0
+pillow==13.0.0
 plotnine==0.15.4
 polars==1.40.1
 prompt_toolkit==3.0.52
