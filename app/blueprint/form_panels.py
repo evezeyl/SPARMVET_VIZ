@@ -373,8 +373,12 @@ class FormPanels:
         @reactive.effect
         @reactive.event(input.field_open)
         def _field_open():
-            m, sel = chosen()
+            m = self.current()
             if m is None:
+                return
+            sel = self.sel_of(m)
+            if sel is None:          # the table was removed by a change of the file and the draft was read again
+                self.refuse()
                 return
             name = str(input.field_open())
             self.field.set((sel.key, None if self.open_field(sel) == name else name))
