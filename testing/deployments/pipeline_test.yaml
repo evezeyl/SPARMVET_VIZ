@@ -17,7 +17,7 @@
 
 deployment_type: filesystem
 
-# The pipeline's data file (PROVISIONAL name of the key). Its paths are relative to the project root.
+# The pipeline's data file (PROVISIONAL name of the key). This deployment has no project_root: start the app from the repository folder.
 pipeline_data: "testing/data/by_dataset_id/pipeline_data.yaml"
 
 # pipeline-static hides the data analysis recipe selector, so the deployment names the data analysis recipe that opens

@@ -14,7 +14,7 @@
 # app/src/ui.py
 from pathlib import Path
 from shiny import ui
-from app.src.bootloader import bootloader
+from app.src.bootloader import PUT_BACK, bootloader, told_at_start
 from app.handlers.recipe_guide_handlers import guide_window_ui
 from app.modules.panel_of_space import only_in_space
 from app.modules import frame_widths, home_return
@@ -25,7 +25,7 @@ print("--- LOADING UI VERSION V5.1 (Aggressive Centering) ---")
 # Base theme is always injected first.  If the app features points to a different
 # CSS file it is injected as a second <style> block so it only needs overrides
 # — no @import required (which wouldn't resolve when injected as a string).
-_BASE_THEME = Path("config/ui/theme.css")
+_BASE_THEME = bootloader.get_base_css_path()
 _base_css = _BASE_THEME.read_text(encoding="utf-8")
 _app_features_theme_path = bootloader.get_theme_css_path()
 _app_features_extra_css = (
@@ -46,13 +46,14 @@ def _versioned(served_path: str) -> str:
     file from disk every request, but the browser can still treat the URL itself as
     cacheable. Appending the file's own mtime makes the URL change whenever the file
     does, forcing a real fetch — no cache-busting needed when nothing changed either.
-    Falls back to the bare path if the file can't be stat'd (e.g. missing at import
-    time) rather than raising — a missing script is a 404 either way.
+    A file that is not there is said at the start (the page would otherwise lose what the
+    script does and nobody would know why); the page then asks for the bare path.
     """
     local_path = _WWW_DIR / served_path.lstrip("/")
     try:
         mtime = int(local_path.stat().st_mtime)
     except OSError:
+        told_at_start(f"a file of the app's page is missing: {local_path}. Some buttons or panels of the page will not work. {PUT_BACK}.")
         return served_path
     sep = "&" if "?" in served_path else "?"
     return f"{served_path}{sep}v={mtime}"

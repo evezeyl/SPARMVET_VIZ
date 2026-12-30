@@ -20,7 +20,7 @@ TESTED_ELSEWHERE = {"202612_demo_deployment.yaml"}
 SHIPPED = sorted(p for p in [*(REPO / "config" / "deployment").glob("*/*.yaml"), *(REPO / "testing" / "deployments").glob("*.yaml")]
                  if not p.name.endswith("_template.yaml") and p.name not in TESTED_ELSEWHERE)
 CUSTOMIZED = {"deployments/demo-vetinst.yaml", "deployments/demo-vetinst-figshare.yaml", "deployments/web-demo.yaml"}
-DEFAULT_CSS = "config/ui/theme.css"
+DEFAULT_CSS = REPO / "config/ui/theme.css"      # the file of the app, whatever folder it is started from
 
 
 def _rel(p):
@@ -56,7 +56,7 @@ def test_branding_the_bootloader_gives_equals_what_the_file_sets(path, monkeypat
     assert banner_title(b.get_ui_banner()) == banner_title(banner)
     assert banner_line(b.get_ui_banner()) == banner_line(banner)
     assert banner_logo(b.get_ui_banner()) == banner_logo(banner)
-    assert str(b.get_theme_css_path()) == branding.get("theme_css", DEFAULT_CSS)
+    assert str(b.get_theme_css_path()) == branding.get("theme_css", str(DEFAULT_CSS))
     assert b.get_contact() == (branding.get("contact") or None)
     assert not hasattr(b, "deployment_name")
     assert b.show_recipe_name() is (branding.get("show_recipe_name", True) is not False)
@@ -71,7 +71,7 @@ def test_the_other_deployments_have_the_defaults(path, monkeypatch, tmp_path):
     b = _boot(path, monkeypatch, tmp_path)
     # no banner, the base stylesheet
     assert b.get_ui_banner() is None
-    assert str(b.get_theme_css_path()) == DEFAULT_CSS
+    assert b.get_theme_css_path() == DEFAULT_CSS
 
 
 def test_demo_vetinst_values_as_they_are_today(monkeypatch, tmp_path):

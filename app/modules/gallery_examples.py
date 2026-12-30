@@ -40,13 +40,15 @@ from app.shared.plot_rows_line import has_no_row, no_row_line, plot_lines
 from viz_gallery.gallery_manager import RECIPE_FILE, Examples, GalleryManager
 from viz_gallery.taxonomy import the_plot
 
+APP_FOLDER = Path(__file__).resolve().parents[2]      # the shipped gallery is named from here in its index: a start from another folder must not rewrite that file
+
 # The one standard size of a preview picture (finding G5): 8 x 5 inches at 120 dots per inch, 960 x 600 pixels.
 PREVIEW_SIZE = {"width": 8, "height": 5, "dpi": 120}
 
 
 def check_gallery(gallery_dir: Union[str, Path]) -> Examples:
     """Check every example of a gallery folder with the registries; returns the accepted and the rejected with reasons."""
-    return GalleryManager(str(gallery_dir)).check_examples(checker_catalogs())
+    return GalleryManager(str(gallery_dir), APP_FOLDER).check_examples(checker_catalogs())
 
 
 def check_gallery_at_start(gallery_dir: Union[str, Path]) -> Tuple[Examples, str]:
@@ -55,12 +57,12 @@ def check_gallery_at_start(gallery_dir: Union[str, Path]) -> Tuple[Examples, str
     The same check and the same build of the index as the rebuild (`GalleryManager.sync_index` builds the index with `build_index` and writes it with `write_index` only when it differs from the file). It never raises for an
     example: one that fails is left out of the index and its reasons are in `metadata.rejected`.
     """
-    return GalleryManager(str(gallery_dir)).sync_index(checker_catalogs())
+    return GalleryManager(str(gallery_dir), APP_FOLDER).sync_index(checker_catalogs())
 
 
 def rebuild_gallery_index(gallery_dir: Union[str, Path]) -> dict:
     """Rebuild `gallery_index.json` from the examples that pass the full check; returns the index."""
-    return GalleryManager(str(gallery_dir)).rebuild_index(checker_catalogs())
+    return GalleryManager(str(gallery_dir), APP_FOLDER).rebuild_index(checker_catalogs())
 
 
 class InputsChangedDuringBuild(RuntimeError):

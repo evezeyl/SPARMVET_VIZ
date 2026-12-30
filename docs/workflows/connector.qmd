@@ -181,7 +181,7 @@ A pipeline (for example a Galaxy run) hands its results to the app by writing ON
 recipe_id: 1_test_data_ST22_dummy      # the data analysis template this data is for
 tables:
   Summary:
-    path: ./results/Summary.tsv        # relative to the project root (PROVISIONAL; unlike a template's example-data file, which starts at the recipe's folder)
+    path: ./results/Summary.tsv        # relative to the deployment's project_root (without one: the folder the app is started from); a template's example-data file starts at the recipe's folder
     comment: optional, where the file came from
   metadata_schema:
     path: ./results/metadata.tsv
@@ -255,7 +255,7 @@ When `false`: no data table can be uploaded, whatever the app features file says
 
 ## Dev fallback (`local.yaml`)
 
-The dev fallback is at `testing/deployments/local.yaml`. It uses the full schema with `deployment_type: filesystem` and no `project_root` (paths resolve relative to CWD — the repository root when running locally).
+The dev fallback is at `testing/deployments/local.yaml`. It uses the full schema with `deployment_type: filesystem` and no `project_root`: the app finds this file and its folders from its own folder (the repository root), whatever folder it is started from.
 
 <!-- example: not a recipe -->
 ```yaml

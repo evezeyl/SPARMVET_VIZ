@@ -140,8 +140,8 @@ class DataOrchestrator:
         self._on_session: dict[str, str] = {}
         self._wants_new: set[str] = set()
         # D-1148, D-1225: the paths of a template's example-data file start at the recipe's own folder, may go up with `..`, may be absolute or start with `~`, and are not checked
-        # against any folder. `example_base` is ONLY the folder the paths of a pipeline's data file (W6; D-1148 does not name it) start at: the project root (default: the folder the
-        # app runs from).
+        # against any folder. `example_base` is ONLY the folder the paths of a pipeline's data file (W6; D-1148 does not name it) start at: the deployment's `project_root` (D-1048; None, a
+        # deployment without one: the folder the app is started from).
         self.example_base = Path(example_base) if example_base is not None else Path(".")
         # W5 (D-0967, D-1022): where there are no sessions, the files a recipe is read from are those its example-data file lists, read again when the file changes
         # ({recipe id: (the stat of the file, {table: ExampleEntry})}). In memory only.

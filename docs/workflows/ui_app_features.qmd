@@ -312,9 +312,9 @@ workspaces:
 
 ## `theme_css` — stylesheet of a deployment (optional)
 
-`theme_css` is an optional key of the `branding:` block of the deployment file (`config/deployment/`), not of the app features file. It is the path of a CSS file; the default is `config/ui/theme.css`. The base stylesheet `config/ui/theme.css` always loads, and a different file is loaded after it, so it holds only the differences. An app features file that declares `theme_css` is refused at startup, and the message names `branding.theme_css` in the deployment file.
+`theme_css` is an optional key of the `branding:` block of the deployment file (`config/deployment/`), not of the app features file. It is the path of a CSS file; the default is `config/ui/theme.css`. The base stylesheet `config/ui/theme.css` always loads, from the folder of the app, and a different file is loaded after it, so it holds only the differences. An app features file that declares `theme_css` is refused at startup, and the message names `branding.theme_css` in the deployment file.
 
-The file is loaded at startup by `Bootloader.get_theme_css_path()`, which reads `branding.theme_css` of the deployment file, and injected into the page head via `ui.tags.style()`. To customise styling for a deployment, create a new CSS file with only the differences and point `branding.theme_css` at it — no Python changes are needed.
+The file is loaded at startup by `Bootloader.get_theme_css_path()`, which reads `branding.theme_css` of the deployment file, and injected into the page head via `ui.tags.style()`. To customise styling for a deployment, create a new CSS file with only the differences and point `branding.theme_css` at it — no Python changes are needed. A relative path starts at the folder the app is started from; a file that is not found stops the start.
 
 <!-- example: not a recipe -->
 ```yaml

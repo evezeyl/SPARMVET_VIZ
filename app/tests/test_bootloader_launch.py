@@ -277,7 +277,7 @@ def test_default_branding_is_the_base_stylesheet_and_no_banner(tmp_path, monkeyp
     dep, _ = _deployment(tmp_path, **{"default_app_features": "qa"})
     monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(dep))
     b = Bootloader()
-    assert str(b.get_theme_css_path()) == "config/ui/theme.css" and b.get_ui_banner() is None
+    assert b.get_theme_css_path() == REPO / "config/ui/theme.css" and b.get_ui_banner() is None
 
 
 # --- old names stop the app with a message that names the new one (ADR-091) ---
