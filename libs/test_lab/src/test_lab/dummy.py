@@ -61,7 +61,8 @@ import yaml
 
 from test_lab import reading
 from utils.portable_names import fold_key
-from utils.read_note import SeparatorMisread, require_columns
+from utils.read_note import (NAME_THE_SEPARATOR_IN_TEST_LAB, NAME_THE_SEPARATOR_ON_THE_COMMAND_LINE, SeparatorMisread,
+                             other_separators_sentence, require_columns)
 
 RECORD_FIRST_LINE = "# NOT a data analysis recipe. Record of one run of the TEST_LAB dummy data tool; read by TEST_LAB only."
 RECORD_FORMAT = 1
@@ -784,26 +785,33 @@ def zip_bytes(files: dict) -> bytes:
 
 
 _SEPARATORS = {"tab": "\t", "comma": ",", "semicolon": ";"}
+# said after a run, by the command and by the screen (PROVISIONAL words)
+REAL_IDS_ELSEWHERE = ("Only the id column you name is replaced: a real id that also stands in another column (unless you set it to invented), in a text or in "
+                      "a column name stays, so look at the files before you share them.")
 
 
 def read_table(path, *, encoding: str = "utf-8", separator: Optional[str] = None, name: Optional[str] = None, id_column: Optional[str] = None,
-               invented: Sequence[str] = (), groups: Sequence[Sequence[str]] = (), lines: Optional[int] = None) -> TableIn:
+               invented: Sequence[str] = (), groups: Sequence[Sequence[str]] = (), lines: Optional[int] = None,
+               way_out: str = NAME_THE_SEPARATOR_IN_TEST_LAB) -> TableIn:
     """Read a file as text cells with `test_lab.reading.read_text` (the one reader of TEST_LAB; the named encoding is strict). The separator is the one named, else
     a comma for `.csv` and a tab for any other name. Blank lines are not cells and are dropped; a line of another width than the header is refused,
-    and so is a read that gave one column while the first line holds another separator (TL-READ-DELIM-1)."""
+    and so is a file of which the app cannot be sure how it is separated (`utils.read_note.require_columns`, TL-READ-DELIM-1). `name` is the user's file name, said in
+    messages; `way_out` is what the caller tells the user to do when the separator is in doubt."""
     path = Path(path)
     sep = separator or ("," if path.suffix.lower() == ".csv" else "\t")
+    shown = name or path.name
     try:
-        read = reading.read_text(path, encoding, sep, name=name)
+        read = reading.read_text(path, encoding, sep, name=name, file=shown)
     except reading.ReadRefused as exc:
         raise DummyRefused(exc.message) from exc
-    if read.width_problems:
-        line, width = read.width_problems[0]
-        raise DummyRefused(f"{path.name}: line {line} has {width} cells but the header has {len(read.headers)}. Correct the file at its source.")
-    try:
-        require_columns(path, len(read.headers), file_name=name or path.name, separator=sep)
+    try:        # before the widths: a wrong separator also gives rows of another width, and the separator is the cause
+        require_columns(path, len(read.headers), file_name=shown, separator=sep, way_out=way_out, encoding=encoding)
     except SeparatorMisread as exc:
         raise DummyRefused(str(exc)) from exc
+    if read.width_problems:
+        line, width = read.width_problems[0]
+        raise DummyRefused(f"{shown}: line {line} has {width} cells but the header has {len(read.headers)}. Correct the file at its source."
+                           + other_separators_sentence(path, sep, way_out=way_out))
     rows = tuple(r for r in read.rows if r)
     return TableIn(name or path.name, tuple(read.headers), rows, id_column, tuple(invented), tuple(tuple(g) for g in groups), sep,
                    hashlib.sha256(path.read_bytes()).hexdigest(), lines)
@@ -899,7 +907,7 @@ def tables_from_args(args) -> list:
         nlines[f] = int(n)
     sep = _SEPARATORS[args.separator] if args.separator else None
     return [read_table(p, encoding=args.encoding, separator=sep, id_column=ids.get(p.name), invented=inv.get(p.name, ()), groups=grp.get(p.name, ()),
-                       lines=nlines.get(p.name)) for p in paths]
+                       lines=nlines.get(p.name), way_out=NAME_THE_SEPARATOR_ON_THE_COMMAND_LINE) for p in paths]
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -930,6 +938,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     print("Written in " + str(out_dir) + ": " + ", ".join(files))
     if not args.keep_id_map and any(t.id_column for t in tables):
         print("The id map was not written. To make another file with the same fake ids later, run again with --keep-id-map and give it with --ids-from.")
+    print(REAL_IDS_ELSEWHERE)
     return 0
 
 

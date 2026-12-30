@@ -660,6 +660,7 @@ class TestTwoFolders:
         assert [p.name for p in out.iterdir() if p.is_file()] == ["readme.md"]
         text = (out / "readme.md").read_text(encoding="utf-8")
         assert "Do not send the mapping file. Keep it safely." in text and "to_share" in text and "keep_private" in text
+        assert anonymiser_mod.REAL_IDS_ELSEWHERE in text and "a real id that also stands in another column" in text
 
     def test_no_real_id_is_left_in_the_folder_to_share(self, metadata_tsv, tmp_path):
         out = tmp_path / "out"
