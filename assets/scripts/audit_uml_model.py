@@ -535,6 +535,9 @@ def main() -> int:
     project_root = Path(args.project_root) if args.project_root else find_project_root(Path(__file__).resolve().parent)
 
     violations, counts = run_checks(project_root)
+    if not violations and not counts.get("elements_with_tags"):
+        print(f"COULD NOT CHECK: no tagged element in {project_root / MODEL_FILE}", file=sys.stderr)
+        return 2
     report, exit_code = render_report(violations, counts, project_root)
     print(report)
 

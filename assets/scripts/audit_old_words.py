@@ -238,7 +238,20 @@ def main() -> int:
     args = ap.parse_args()
 
     chosen = {w: re.compile(WORDS[w], re.IGNORECASE) for w in (args.word or WORDS)}
-    files = git_files(args.include_untracked, args.include_ignored)
+    # `git ls-files` lists only what lies under the current folder: from anywhere but the root it would pass unseen files.
+    try:
+        top = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True,
+                             encoding="utf-8", check=True).stdout.strip()
+        if Path(top).resolve() != Path.cwd().resolve():
+            print(f"COULD NOT CHECK: run it from the root of the repository ({top})", file=sys.stderr)
+            return 2
+        files = git_files(args.include_untracked, args.include_ignored)
+    except (OSError, subprocess.CalledProcessError) as exc:
+        print(f"COULD NOT CHECK: git did not list the files: {exc}", file=sys.stderr)
+        return 2
+    if not [f for f in files if args.show_excluded or not is_excluded(f)]:
+        print("COULD NOT CHECK: no file to scan", file=sys.stderr)
+        return 2
     counts, hits, skipped = scan(files, chosen, args.show_excluded)
 
     by_word: dict[str, Counter] = defaultdict(Counter)

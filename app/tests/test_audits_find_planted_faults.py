@@ -7,6 +7,7 @@ import importlib.util
 import os
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -160,3 +161,62 @@ def test_package_deps_reports_the_conflict_and_the_major_update_uv_names(tmp_pat
 def test_package_deps_without_an_answer_is_not_a_pass(uv, tmp_path):
     done, report = _packages(tmp_path, uv)
     assert done.returncode == 2 and "COULD NOT CHECK" in done.stderr and not report.exists()
+
+
+def test_a_machine_path_is_found_in_a_script_that_may_name_container_paths(tmp_path):
+    for other in ("app/ok.py", "libs/a/ok.py"):
+        _write(tmp_path, other, "")
+    _write(tmp_path, "assets/scripts/sandbox_linux.py",
+           'A = "/home/tester/Documents/x"\n'
+           'B = ["/home/tester/x", "/home/somebody/data"]\n'
+           'C = "/home/testerson/data"\n')
+    _write(tmp_path, "assets/scripts/smoke_release_image.py", 'A = "/data/user"\nB = "/data/mine"\n')
+    _write(tmp_path, "assets/scripts/other.py", 'A = "/home/tester/Documents/x"\n')
+    found = _audit("audit_hardcoded_config").scan(tmp_path)
+    assert sorted((v["file"].split("/")[-1], v["line"]) for v in found) == [
+        ("other.py", 1), ("sandbox_linux.py", 2), ("sandbox_linux.py", 3), ("smoke_release_image.py", 2)]
+
+
+def _walk():
+    spec = importlib.util.spec_from_file_location("sandbox_walk", ROOT / "assets" / "scripts" / "sandbox_walk.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module      # its dataclasses look their module up
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_the_walk_finds_the_home_folder_of_whoever_runs_it_in_a_bundle(tmp_path, monkeypatch):
+    walk = _walk()
+    monkeypatch.setenv("HOME", "/home/ola")
+    with zipfile.ZipFile(tmp_path / "b.zip", "w") as made:
+        made.writestr("report.qmd", "data: /home/ola/data.tsv")
+        made.writestr("README.txt", "nothing of the machine")
+        made.writestr("x.yaml", "at: repo/SPARMVET_VIZ/.claude/w")
+    with zipfile.ZipFile(tmp_path / "b.zip") as archive:
+        assert walk.machine_folder_faults(archive, walk.home_folder()) == [
+            "report.qmd names the home folder of the user running the walk", "x.yaml names the checkout of the app"]
+    monkeypatch.setenv("HOME", "/")
+    assert walk.home_folder() is None
+
+
+def test_uml_audit_of_a_model_without_tags_is_not_a_pass(tmp_path):
+    _write(tmp_path, "docs/UML/app.mdj", '{"_type": "Project", "_id": "p", "name": "P"}')
+    done = subprocess.run([sys.executable, str(ROOT / "assets" / "scripts" / "audit_uml_model.py"),
+                           "--project-root", str(tmp_path)], capture_output=True, text=True)
+    assert done.returncode == 2 and "COULD NOT CHECK" in done.stderr, done.stdout + done.stderr
+
+
+@pytest.mark.parametrize("case", ["no repository", "nothing tracked", "a subfolder"])
+def test_old_words_audit_that_could_not_look_is_not_a_pass(case, tmp_path):
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env["GIT_CEILING_DIRECTORIES"] = str(tmp_path.parent)
+    cwd = tmp_path
+    if case != "no repository":
+        subprocess.run(["git", "init", "-q", str(tmp_path)], check=True, env=env)
+    if case == "a subfolder":
+        _write(tmp_path, "sub/clean.txt", "clean\n")
+        subprocess.run(["git", "-C", str(tmp_path), "add", "."], check=True, env=env)
+        cwd = tmp_path / "sub"
+    done = subprocess.run([sys.executable, str(ROOT / "assets" / "scripts" / "audit_old_words.py"), "--check"],
+                          capture_output=True, text=True, cwd=cwd, env=env)
+    assert done.returncode == 2 and "COULD NOT CHECK" in done.stderr, done.stdout + done.stderr
