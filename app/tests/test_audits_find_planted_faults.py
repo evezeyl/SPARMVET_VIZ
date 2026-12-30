@@ -334,3 +334,10 @@ def test_the_uml_audit_names_a_code_file_it_cannot_read(tmp_path):
     audit = _audit_of("assets/scripts/audit_uml_model.py")
     assert audit.check_code_ref(tmp_path, "app/x.py:f") is not None
     assert str(tmp_path / "app/x.py") in audit.UNREAD.entries
+
+
+def test_a_missing_palette_file_is_a_warning_with_what_it_changes(tmp_path):
+    (tmp_path / "config").mkdir()
+    done = _run("audit_palette_registry", tmp_path)
+    assert done.returncode == 0 and "PASS with warnings" in done.stdout, done.stdout + done.stderr
+    assert "standard colours" in done.stdout and "this is normal" not in done.stdout
