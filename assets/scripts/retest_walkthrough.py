@@ -111,9 +111,8 @@ def mtime(name: str) -> int:
 
 
 def wait_idle(page, timeout=20000):
-    page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=timeout)
-    time.sleep(1.2)
-    page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=timeout)
+    import smoke_portable_release as smoke      # beside this script, when it is run
+    smoke.wait_quiet(page, timeout)
 
 
 def open_data_analysis_recipe(page, url, data_analysis_recipe):

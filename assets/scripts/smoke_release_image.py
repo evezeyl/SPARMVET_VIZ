@@ -35,7 +35,7 @@ import time
 from pathlib import Path
 from typing import Iterable, List, Optional
 
-from smoke_portable_release import (GROUP, RECIPE, SmokeError, check_nothing_external, check_vendor_files, export_and_check_report, get, isolation_problems,
+from smoke_portable_release import (GROUP, RECIPE, SmokeError, wait_quiet, check_nothing_external, check_vendor_files, export_and_check_report, get, isolation_problems,
                                      local_only_page, locked_versions, make_decoy_quarto, make_decoys, read_isolation_report)      # the same recipe and page checks as the zip's smoke test (this script's folder is on the import path when it runs)
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -156,7 +156,7 @@ def tail(text: str, lines: int = 25) -> str:
 
 
 def idle(page, timeout: int = 120_000) -> None:
-    page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=timeout)
+    wait_quiet(page, timeout)
 
 
 def choose_recipe(page, url: str) -> None:
