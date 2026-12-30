@@ -190,5 +190,14 @@ def test_an_empty_file_gives_one_line_and_no_file(tmp_path, monkeypatch):
     made = _server({"tl_anon_file": now, "tl_anon_run": 1, "tl_dummy_files": now, "tl_dummy_generate": 1}, monkeypatch)
     with reactive.isolate():
         anon, dummy = made["_anon_result"](), made["_dummy_result"]()
-    assert anon["error"] == words.ANON_COLUMNS_UNREAD and "zip_bytes" not in anon
+    assert anon["error"] == "Nothing was anonymised: b.csv has no header line: it is empty." and "zip_bytes" not in anon
     assert dummy["error"] and dummy["error"] != words.CHOICES_NOT_SHOWN_DUMMY and "zip" not in dummy
+
+
+def test_anonymise_names_a_wrong_separator_and_makes_nothing(tmp_path, monkeypatch):
+    now = _upload(tmp_path, "semi", "id;name\ns1;a\n")
+    made = _server({"tl_anon_file": now, "tl_anon_run": 1}, monkeypatch)
+    with reactive.isolate():
+        anon = made["_anon_result"]()
+    assert "zip_bytes" not in anon and anon["error"].startswith("Nothing was anonymised: 'b.csv' was read with a comma as the separator")
+    assert "semicolon" in _said(made, "tl_anon_columns_ui")

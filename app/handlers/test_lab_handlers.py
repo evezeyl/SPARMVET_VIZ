@@ -1,7 +1,7 @@
 # engine: python-polars (reads uploaded files with Polars for the TEST_LAB tools)
 # @deps
 # provides: function:define_server (test_lab_handlers)
-# consumes: libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2), shiny, libs/test_lab/src/test_lab/dummy.py, libs/test_lab/src/test_lab/anonymiser.py
+# consumes: libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2), shiny, libs/test_lab/src/test_lab/dummy.py, libs/test_lab/src/test_lab/anonymiser.py, libs/utils/src/utils/read_note.py (SeparatorMisread)
 # consumed_by: app/src/server.py
 # doc: .claude/rules/rules_test_lab.md §6, .claude/design/spaces/TEST_LAB.md
 # @end_deps
@@ -21,6 +21,7 @@ import logging
 import shutil
 import tempfile
 from pathlib import Path
+from typing import Optional
 
 import polars as pl
 from shiny import render, reactive, ui
@@ -30,6 +31,7 @@ from shiny.types import SilentException
 from app.shared.file_check import size_refusal
 from app.testlab import choices, first_lines, outdated, words
 from utils.error_notice import notice
+from utils.read_note import SeparatorMisread
 
 _log = logging.getLogger(__name__)
 
@@ -101,6 +103,22 @@ def define_server(
             return words.NOT_UTF8.format(file=info["name"])
         except OSError:
             return None      # the reader itself says why
+        return None
+
+    def _anon_why(info) -> Optional[str]:
+        """Why the columns of the Anonymise file cannot be taken, in the reader's words (a wrong separator, an empty file), else None."""
+        from test_lab.anonymiser import column_names
+        from test_lab.reading import ReadRefused
+        if (other := _not_utf8(info)) is not None:
+            return other
+        try:
+            column_names(info["datapath"], info["name"])
+        except ReadRefused as exc:
+            return exc.message
+        except SeparatorMisread as exc:
+            return str(exc)
+        except Exception:
+            return None
         return None
 
     @reactive.Calc
@@ -396,7 +414,7 @@ def define_server(
             return ui.p("Upload a file to configure columns.", class_="text-muted small")
         cols = _anon_columns()
         if not cols:
-            return ui.p(_not_utf8(info) or "Could not read columns.", class_="text-muted small")
+            return ui.p(_anon_why(info) or "Could not read columns.", class_="text-muted small")
         from test_lab.anonymiser import separator_of
         u = choices.upload_token(input.tl_anon_file())      # the two controls are named for this upload
         return ui.div(
@@ -436,7 +454,8 @@ def define_server(
         if info is None:
             return None
         if not _anon_columns():
-            return {"error": _not_utf8(info) or words.ANON_COLUMNS_UNREAD}
+            why = _anon_why(info)
+            return {"error": f"Nothing was anonymised: {why}" if why and why != _not_utf8(info) else why or words.ANON_COLUMNS_UNREAD}
         u = choices.upload_token(input.tl_anon_file())
         id_col = _control_value(f"tl_anon_id_column_{u}")
         ticked = _control_value(f"tl_anon_personal_cols_{u}", absent)

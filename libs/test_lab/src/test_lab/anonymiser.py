@@ -49,10 +49,11 @@ from test_lab import reading
 from test_lab.change_tables import CHANGE_COLUMNS, ID_CHANGE_COLUMNS, change_row, id_change_row, tsv_bytes, tsv_line
 from utils import text_encoding
 from utils.portable_names import fold_key
+from utils.read_note import NAME_THE_SEPARATOR_IN_TEST_LAB, other_separators_sentence, require_columns
 
 # @deps
 # provides: function:column_names, function:separate_outputs, Anonymiser class (anonymise, anonymise_batch, restore_ids, mapping_file_text), read_mapping_file, MissingId, CodeCollision, PersonalValueConflict, FormatRefused, MappingRefused, PSEUDONYMISATION_WORDS, MAPPING_FILE_WORDS
-# consumes: test_lab.change_tables (the change tables), test_lab.reading (the strict read with the line of every row), polars, hmac, hashlib, secrets, yaml (stdlib/third-party)
+# consumes: test_lab.change_tables (the change tables), test_lab.reading (the strict read with the line of every row), utils.read_note (a read that gave one column), polars, hmac, hashlib, secrets, yaml (stdlib/third-party)
 # consumed_by: libs/test_lab/tests/test_anonymiser.py
 #              app/handlers/test_lab_handlers.py (old screen; app/testlab in TL9)
 # doc: .claude/design/studies/testlab_2026-12/round4/design.md#9, D-1175, D-1187, D-1194, D-1147
@@ -117,9 +118,17 @@ def separator_of(name: str) -> str:
 def column_names(path: str | Path, name: str) -> list[str]:
     """The column names of a file, for the choice of the id column. `name` is the user's file name, it decides the separator as in `anonymise`. No type is read from the values, so a column
     that holds text after many numbers does not stop the reading."""
+    headers = list(reading.first_lines(path, "utf-8", separator_of(name), 0)[0])      # the reader of the run; says an empty file in its own words
+    _refuse_misread(path, name, len(headers), separator_of(name))
     if text_encoding.only_cr_line_ends(path):      # D-1882: Polars would read the whole file as one line; the run itself reads it with `reading`, so the list does too
-        return list(reading.first_lines(path, "utf-8", separator_of(name), 0)[0])
+        return headers
     return pl.read_csv(path, separator=separator_of(name), n_rows=0, infer_schema_length=0).columns
+
+
+def _refuse_misread(path: str | Path, name: str, columns: int, sep: str) -> None:
+    """Raise `utils.read_note.SeparatorMisread` when the read gave one column and the first line holds another separator: the whole line would be taken as the id
+    and every other column would be gone from the copy (D-0050)."""
+    require_columns(path, columns, file_name=name, separator=sep, way_out=NAME_THE_SEPARATOR_IN_TEST_LAB)
 
 
 def _make_sequential_id(i: int, prefix: str) -> str:
@@ -473,13 +482,15 @@ class Anonymiser:
         """Read a prepared copy strictly (UTF-8) through `test_lab.reading` with the line of every row; refuse a missing id with its file and line."""
         sep = separator_of(filepath.name)
         read = reading.read_text(filepath, "utf-8", sep)
+        _refuse_misread(filepath, filepath.name, len(read.headers), sep)
         if id_column not in read.headers:
             if restoring:
                 raise MappingRefused(f"{filepath.name} has no column '{id_column}', so it was not made with this mapping file.")
             raise ValueError(f"ID column not found in source: {id_column!r}")
         if read.width_problems:
             line, width = read.width_problems[0]
-            raise ValueError(f"{filepath.name}, line {line}: the line has {width} cells, the header has {len(read.headers)}. Nothing was written.")
+            raise ValueError(f"{filepath.name}, line {line}: the line has {width} cells, the header has {len(read.headers)}. Nothing was written."
+                             + other_separators_sentence(filepath, sep))
         if restoring:
             # the restore writes a change table: the ONE reader (TL4) trims every cell and removes empty rows, each with its change
             auto = reading.automatic(read)

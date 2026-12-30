@@ -61,7 +61,7 @@ import yaml
 
 from test_lab import reading
 from utils.portable_names import fold_key
-from utils.read_note import SeparatorMisread, require_columns
+from utils.read_note import NAME_THE_SEPARATOR_IN_TEST_LAB, SeparatorMisread, other_separators_sentence, require_columns
 
 RECORD_FIRST_LINE = "# NOT a data analysis recipe. Record of one run of the TEST_LAB dummy data tool; read by TEST_LAB only."
 RECORD_FORMAT = 1
@@ -797,13 +797,14 @@ def read_table(path, *, encoding: str = "utf-8", separator: Optional[str] = None
         read = reading.read_text(path, encoding, sep, name=name)
     except reading.ReadRefused as exc:
         raise DummyRefused(exc.message) from exc
-    if read.width_problems:
-        line, width = read.width_problems[0]
-        raise DummyRefused(f"{path.name}: line {line} has {width} cells but the header has {len(read.headers)}. Correct the file at its source.")
-    try:
-        require_columns(path, len(read.headers), file_name=name or path.name, separator=sep)
+    try:        # before the widths: a wrong separator also gives rows of another width, and the separator is the cause
+        require_columns(path, len(read.headers), file_name=name or path.name, separator=sep, way_out=NAME_THE_SEPARATOR_IN_TEST_LAB)
     except SeparatorMisread as exc:
         raise DummyRefused(str(exc)) from exc
+    if read.width_problems:
+        line, width = read.width_problems[0]
+        raise DummyRefused(f"{path.name}: line {line} has {width} cells but the header has {len(read.headers)}. Correct the file at its source."
+                           + other_separators_sentence(path, sep))
     rows = tuple(r for r in read.rows if r)
     return TableIn(name or path.name, tuple(read.headers), rows, id_column, tuple(invented), tuple(tuple(g) for g in groups), sep,
                    hashlib.sha256(path.read_bytes()).hexdigest(), lines)
