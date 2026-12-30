@@ -76,18 +76,23 @@ NOTE_LABELS = {"comment": "Comment", "ui_label": "Heading of this group of steps
                "column_descriptions": "What columns mean, as {column: sentence}"}
 
 
+FORMULA_COLUMNS_JS = Path(__file__).resolve().parents[1] / "src" / "www" / "formula_columns.js"
+
+
 def step_fields(m: ScreenModel, sel: Selection, action: str, index: Optional[int], box: Any) -> List[Any]:
     """What the form of a step shows above its buttons: the problems of the step as a whole, then each parameter with its box (`box`), its help and its problems."""
     form, _, controls = m.step_controls(sel, action, index)
     out: List[Any] = [problem_box(line) for line in m.whole_step_problems(sel, action, index)]
     at = len(m.steps(sel)) if index is None else index      # a new step is written at the end of the list
+    formulas = m.formula_columns(sel, action, index)
     for f in form.fields:
         control = controls.get(f.key)
         if control is None:
             continue
         note = f.key in NOTE_KEYS
         label = NOTE_LABELS[f.key] if note else f.label + (" (required)" if f.required else "")
-        out.append(tagged(box(f"sp_{f.key}", label, control, rows=2, group="comment" if note else "step"), sel.key, (*sel.steps_path, at, f.key)))      # the notes stay while the action is chosen again
+        element = tagged(box(f"sp_{f.key}", label, control, rows=2, group="comment" if note else "step"), sel.key, (*sel.steps_path, at, f.key))      # the notes stay while the action is chosen again
+        out.append(offering_columns(element, formulas[f.key]) if f.key in formulas else element)
         if f.help:
             out.append(ui.div(f.help, class_="spv-bp-nodenote"))
         if control.read == "list":
@@ -96,6 +101,15 @@ def step_fields(m: ScreenModel, sel: Selection, action: str, index: Optional[int
         if f.slot:
             out.append(ui.output_ui(f.slot))
     return out
+
+
+def offering_columns(element: Any, known: Known) -> Any:
+    """The box of a formula with the columns the page offers while `pl.col('` is typed in it (`app/src/www/formula_columns.js`); no names, no list."""
+    if known.names:
+        element.attrs["data-formula-columns"] = json.dumps(list(known.names))
+        if not known.complete:
+            element.attrs["data-formula-more"] = "1"
+    return element
 
 
 def control_input_of(ns_id: str, label: str, control: Control, *, rows: int):
@@ -191,6 +205,7 @@ def blueprint_ui(helper=None):
 
     return ui.div(
         resend_after_redraw("spv-bp-right"),                    # the boxes of the right panel (see typed_values.py)
+        ui.tags.script(ui.HTML(FORMULA_COLUMNS_JS.read_text(encoding="utf-8"))),      # column names while pl.col(' is typed in a formula box (D-1790)
         field_mark.script(resolve_id("field_at")),              # the box that gets the focus: its lines are marked in the tab "Recipe text"
         drawn_script(*(resolve_id(name) for name in ("text_typed", "drawn_from", "typed_from", "file_from", "typed_boxes", "lost_boxes"))),     # what a box or a form was drawn for (drawn_for.py)
         ui.output_ui("top_bar"),
