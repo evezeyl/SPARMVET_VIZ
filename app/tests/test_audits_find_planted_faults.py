@@ -22,6 +22,13 @@ def _audit(name: str):
     return module
 
 
+def _audit_of(rel: str):
+    spec = importlib.util.spec_from_file_location(Path(rel).stem, ROOT / rel)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def _write(root: Path, rel: str, text: str) -> None:
     (root / rel).parent.mkdir(parents=True, exist_ok=True)
     (root / rel).write_text(text, encoding="utf-8")
@@ -102,7 +109,7 @@ def test_a_file_that_cannot_be_read_as_python_is_not_passed_over(script, rel, tm
     assert done.returncode == 2 and "COULD NOT CHECK" in done.stderr, done.stdout + done.stderr
 
 
-def test_css_allows_the_shown_green_and_the_svg_sizes_and_finds_the_rest(tmp_path):
+def test_css_allows_the_shown_green_and_the_10px_svg_size_and_finds_the_rest(tmp_path):
     _write(tmp_path, "config/ui/theme.css",
            ".a { fill: none; stroke: #1e7e34; }\n.b { font-size: 10px; fill: #6c757d; }\n"
            ".c {\n  font-size: 12px;\n  fill: #0b6358;\n}\n"
@@ -110,7 +117,7 @@ def test_css_allows_the_shown_green_and_the_svg_sizes_and_finds_the_rest(tmp_pat
            ".f { font-size: 11px; fill: #123456; }\n.g { font-size: 10px; }\n")
     found, _ = _audit("audit_css_style").scan(tmp_path)
     assert sorted((v["line"], v["value"]) for v in found) == [
-        (7, "12px"), (8, "10px"), (9, "#123456"), (9, "11px"), (10, "10px")]
+        (4, "12px"), (7, "12px"), (8, "10px"), (9, "#123456"), (9, "11px"), (10, "10px")]
 
 
 def test_task_drift_reads_each_span_and_the_testing_and_release_folders(tmp_path):
@@ -129,6 +136,7 @@ def test_task_drift_reads_each_span_and_the_testing_and_release_folders(tmp_path
 
 FAKE_UV = """#!/bin/sh
 case "$2 $3" in
+  "compile --no-cache") echo 'pip==1.0' ;;
   "list --editable") echo '[]' ;;
   "list --outdated") echo '[{"name": "planted", "version": "1.0.0", "latest_version": "2.0.0"}]' ;;
   *) echo 'planted requires other, which is not installed' >&2; exit %d ;;
@@ -220,3 +228,109 @@ def test_old_words_audit_that_could_not_look_is_not_a_pass(case, tmp_path):
     done = subprocess.run([sys.executable, str(ROOT / "assets" / "scripts" / "audit_old_words.py"), "--check"],
                           capture_output=True, text=True, cwd=cwd, env=env)
     assert done.returncode == 2 and "COULD NOT CHECK" in done.stderr, done.stdout + done.stderr
+
+
+def _fake_uv(index: str, outdated: str = "[]") -> str:
+    return (f"""#!/bin/sh
+case "$2 $3" in
+  "compile --no-cache") {index} ;;
+  "list --outdated") echo '{outdated}' ;;
+  "list --editable") echo '[]' ;;
+  *) exit 0 ;;
+esac
+""")
+
+
+@pytest.mark.parametrize("index", ["echo 'polars was not found in the package registry' >&2; exit 1",
+                                   "echo 'the network was disabled' >&2; exit 2", "exit 0"],
+                         ids=["index has no package", "no network", "empty answer"])
+def test_package_deps_with_an_index_that_gives_nothing_is_not_nothing_outdated(index, tmp_path):
+    done, report = _packages(tmp_path, _fake_uv(index))
+    assert done.returncode == 2 and not report.exists(), done.stdout + done.stderr
+    assert "could not be asked for" in done.stderr and "Outdated packages" not in done.stdout
+
+
+def test_package_deps_says_nothing_outdated_only_after_the_index_answered(tmp_path):
+    done, report = _packages(tmp_path, _fake_uv("echo 'pip==1.0'"))
+    assert done.returncode == 0, done.stderr
+    assert "asked, and it answered" in report.read_text() and "Nothing outdated" in report.read_text()
+
+
+UNREADABLE = ["not UTF-8", "no permission"]
+
+
+def _spoil(path: Path, how: str) -> None:
+    if how == "not UTF-8":
+        path.write_bytes(path.read_bytes() + b"\n# \xff\xfe\n")
+    else:
+        if os.geteuid() == 0:
+            pytest.skip("root reads every file")
+        path.chmod(0)
+
+
+@pytest.mark.parametrize("how", UNREADABLE)
+def test_deps_verify_names_a_file_it_cannot_read_and_still_reports_the_others(how, tmp_path):
+    _write(tmp_path, "libs/a/bad.py", '@register_action("x")\n')
+    _write(tmp_path, "libs/a/other.py", '@register_action("y")\n')
+    _write(tmp_path, "app/ok.py", "")
+    _spoil(tmp_path / "libs/a/bad.py", how)
+    report = tmp_path / "report.md"
+    done = _run("audit_deps_verify", tmp_path, "--output", str(report))
+    assert done.returncode == 2 and "bad.py" in done.stderr, done.stdout + done.stderr
+    text = report.read_text()
+    assert "NOT CHECKED" in text and "bad.py" in text and "### libs/a/other.py" in text and "PASS" not in text
+
+
+def test_deps_verify_without_the_app_folder_is_not_a_pass(tmp_path):
+    _write(tmp_path, "libs/a/x.py", '# @deps\n# @end_deps\n@register_action("x")\n')
+    done = _run("audit_deps_verify", tmp_path)
+    assert done.returncode == 2 and "app/" in done.stderr and "PASS" not in done.stdout, done.stdout + done.stderr
+
+
+def _doc_project(root: Path) -> None:
+    for rel in ("libs/a/README.md", ".claude/knowledge/k.md", ".claude/rules/r.md"):
+        _write(root, rel, "text\n")
+    _write(root, "docs/a.qmd", "`libs/a/gone.py`\n")
+
+
+@pytest.mark.parametrize("bad", ["docs/b.qmd", ".claude/rules/r.md", ".claude/knowledge/architecture_decisions.md"])
+def test_docs_sync_names_a_document_it_cannot_read_and_still_reports_the_others(bad, tmp_path):
+    _doc_project(tmp_path)
+    _write(tmp_path, bad, "`libs/a/gone_too.py`\n")
+    _spoil(tmp_path / bad, "not UTF-8")
+    done = _run("audit_docs_sync", tmp_path)
+    assert done.returncode == 2 and Path(bad).name in done.stderr, done.stdout + done.stderr
+    assert "libs/a/gone.py" in done.stdout and "NOT CHECKED" in done.stdout
+
+
+def test_docs_sync_does_not_call_a_path_missing_that_git_ignores(tmp_path):
+    _doc_project(tmp_path)
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True, env=env)
+    _write(tmp_path, ".gitignore", "tmpAI/\n.claude/logs/\n")
+    _write(tmp_path, ".claude/rules/r.md", "# documents: tmpAI/note.md\n")
+    _write(tmp_path, "docs/a.qmd", "`.claude/logs/x.md`\n")
+    done = _run("audit_docs_sync", tmp_path, env=env)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "Not checked: not in git" in done.stdout and "tmpAI/note.md" in done.stdout and ".claude/logs/x.md" in done.stdout
+    assert "Total violations: 0" in done.stdout
+    _write(tmp_path, "docs/a.qmd", "`libs/a/gone.py`\n")
+    assert _run("audit_docs_sync", tmp_path, env=env).returncode == 1
+
+
+def test_old_words_names_a_text_file_it_cannot_read(tmp_path):
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    (tmp_path / "latin.md").write_bytes(b"caf\xe9\n")
+    (tmp_path / "picture.png").write_bytes(b"\x89PNG\x00\xff")
+    subprocess.run(["git", "-C", str(tmp_path), "add", "-A"], check=True)
+    done = subprocess.run([sys.executable, str(ROOT / "assets/scripts/audit_old_words.py")], cwd=tmp_path,
+                          capture_output=True, text=True)
+    assert done.returncode == 2 and "latin.md" in done.stderr and "picture.png" not in done.stderr, done.stderr
+
+
+def test_the_uml_audit_names_a_code_file_it_cannot_read(tmp_path):
+    _write(tmp_path, "app/x.py", "def f(): pass\n")
+    _spoil(tmp_path / "app/x.py", "not UTF-8")
+    audit = _audit_of("assets/scripts/audit_uml_model.py")
+    assert audit.check_code_ref(tmp_path, "app/x.py:f") is not None
+    assert str(tmp_path / "app/x.py") in audit.UNREAD.entries

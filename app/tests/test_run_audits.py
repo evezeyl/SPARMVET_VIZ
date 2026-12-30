@@ -131,6 +131,14 @@ def test_a_check_that_could_not_run_is_not_read_as_done(repo, body):
     assert "COULD NOT RUN" in report.read_text() and "PROCESSED" not in report.read_text()
 
 
+def test_a_check_that_could_not_look_at_everything_keeps_what_it_found(repo):
+    (repo / _interpreter_of((repo / "scripts" / "run_audits.sh").read_text())).write_text(
+        '#!/bin/sh\necho "found in the other files" > "$3"\nexit 2\n')
+    done = _run(repo, "friday")
+    text = (repo / ".claude/logs/audits/audit_task_drift.md").read_text()
+    assert done.returncode == 4 and "COULD NOT RUN IN FULL" in text and "found in the other files" in text
+
+
 def test_findings_do_not_change_the_exit_of_the_run(repo):
     (repo / _interpreter_of((repo / "scripts" / "run_audits.sh").read_text())).write_text(
         '#!/bin/sh\necho found > "$3"\nexit 1\n')

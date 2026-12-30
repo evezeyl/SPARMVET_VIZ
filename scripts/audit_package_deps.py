@@ -86,8 +86,8 @@ def collect_declared_deps(project_root: Path) -> dict[str, list[str]]:
         component = toml_path.parent.name
         try:
             text = toml_path.read_text(encoding="utf-8")
-        except OSError:
-            continue
+        except (OSError, UnicodeDecodeError) as exc:
+            raise CouldNotCheck(f"{toml_path}: {exc}") from exc
         in_deps = False
         for line in text.splitlines():
             stripped = line.strip()
@@ -114,12 +114,12 @@ class CouldNotCheck(Exception):
     """The check did not look at the packages: its result would be "nothing found" without being true."""
 
 
-def _uv_pip(*args: str, ok: tuple[int, ...] = (0,)) -> subprocess.CompletedProcess:
+def _uv_pip(*args: str, ok: tuple[int, ...] = (0,), stdin: str | None = None) -> subprocess.CompletedProcess:
     uv = shutil.which("uv")
     if uv is None:
         raise CouldNotCheck("uv is not on the PATH")
     command = [uv, "pip", *args, "--python", sys.executable]
-    result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8")
+    result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", input=stdin)
     if result.returncode not in ok:
         raise CouldNotCheck(f"`uv pip {' '.join(args)}` ended with {result.returncode}: {result.stderr.strip()}")
     return result
@@ -131,6 +131,25 @@ def _uv_list(*args: str) -> list[dict]:
         return json.loads(result.stdout)
     except json.JSONDecodeError as exc:
         raise CouldNotCheck(f"`uv pip list {' '.join(args)}` did not answer with a list: {exc}") from exc
+
+
+# A package every index of Python packages holds: an index that does not give it was not really asked.
+KNOWN_PACKAGE = "pip"
+
+
+def check_index_answers() -> None:
+    """`uv pip list --outdated` ends well and names nothing with no network, or with an index that has no package."""
+    try:
+        answer = _uv_pip("compile", "--no-cache", "--no-deps", "--no-header", "--no-annotate", "-",
+                         stdin=f"{KNOWN_PACKAGE}\n").stdout
+    except CouldNotCheck as exc:
+        answer, why = "", str(exc)
+    else:
+        why = f"it answered {answer.strip()!r}"
+    if f"{KNOWN_PACKAGE}==" not in answer:
+        raise CouldNotCheck(
+            f"newer versions could not be asked for: the package index did not give the known package "
+            f"`{KNOWN_PACKAGE}` (no network, or the wrong index). This is not \"nothing outdated\". {why}")
 
 
 # ── Detect local editable installs ────────────────────────────────────────────
@@ -206,6 +225,7 @@ def render_report(
         f"Project root: {project_root}",
         "Rule: ADR-035 (Polars Parity), ADR-036 (Artist Parity), ADR-071 (No CDN — vendored assets)",
         "",
+        "- Package index: asked, and it answered",
         f"- Outdated packages (real): {len(real_outdated)}",
         f"  - MAJOR updates: {len(major)}",
         f"  - MINOR updates: {len(minor)}",
@@ -232,6 +252,9 @@ def render_report(
         ]
     else:
         lines += ["## ✅ No Dependency Conflicts", "", "`uv pip check` reports no incompatibilities.", ""]
+
+    if not real_outdated:
+        lines += ["## ✅ Nothing outdated", "", "The package index was asked and has no newer version.", ""]
 
     # Parity mandate alerts
     if parity_hits:
@@ -359,13 +382,20 @@ def main() -> int:
         else find_project_root(Path(__file__).resolve().parent)
     )
     print("Collecting declared dependencies ...", file=sys.stderr)
-    declared = collect_declared_deps(project_root)
+    try:
+        declared = collect_declared_deps(project_root)
+    except CouldNotCheck as exc:
+        print(f"COULD NOT CHECK: {exc}", file=sys.stderr)
+        return 2
 
     if not declared:
         print(f"COULD NOT CHECK: no dependency declared under {project_root}", file=sys.stderr)
         return 2
 
     try:
+        print("Asking the package index ...", file=sys.stderr)
+        check_index_answers()
+
         print("Detecting editable (local) packages ...", file=sys.stderr)
         editable = get_editable_packages()
 

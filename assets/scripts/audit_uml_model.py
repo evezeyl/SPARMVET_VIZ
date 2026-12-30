@@ -42,6 +42,8 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+from utils.audit_read import NotChecked
+
 try:
     import yaml
     _YAML_AVAILABLE = True
@@ -59,6 +61,10 @@ NAME_MAX_LENGTH = 45
 NAME_EXCEPTION_TAG = "longname"
 # code/test paths that are not Python files: existence is the only check
 _NON_PY_OK = (".yaml", ".toml", ".md", ".qmd", "Dockerfile")
+
+
+# Files a run could not read; emptied at the start of `main`.
+UNREAD = NotChecked()
 
 
 def find_project_root(start: Path) -> Path:
@@ -99,10 +105,13 @@ def walk_tagged_elements(node, out, seen=None):
 def _py_symbol_exists(path: Path, symbol: str) -> bool:
     """True if `symbol` is a module-level class, function, assigned name, or a string literal
     in the file (the last case covers a Shiny widget id, e.g. ui.input_select("my_id", ...))."""
+    text = UNREAD.read(path)
+    if text is None:
+        return False
     try:
-        text = path.read_text(encoding="utf-8")
         tree = ast.parse(text)
-    except (SyntaxError, UnicodeDecodeError, OSError):
+    except SyntaxError as exc:
+        UNREAD.add(path, exc)
         return False
     for n in ast.walk(tree):
         if isinstance(n, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == symbol:
@@ -179,9 +188,13 @@ def _load_app_features_flags(project_root: Path) -> tuple[set[str], set[str]]:
 
     _Loader.add_constructor("!include", lambda loader, node: None)
     for f in af_dir.glob("*.yaml"):
+        text = UNREAD.read(f)
+        if text is None:
+            continue
         try:
-            data = yaml.load(f.read_text(encoding="utf-8"), _Loader) or {}
-        except yaml.YAMLError:
+            data = yaml.load(text, _Loader) or {}
+        except yaml.YAMLError as exc:
+            UNREAD.add(f, exc)
             continue
         flags |= set((data.get("flags") or {}).keys())
         fields |= set(data.keys())
@@ -262,9 +275,8 @@ def check_pkg_tiers(project_root: Path) -> tuple[list[dict], dict]:
         if scan_dir is None or not scan_dir.exists():
             continue
         for py_file in scan_dir.rglob("*.py"):
-            try:
-                text = py_file.read_text(encoding="utf-8")
-            except (UnicodeDecodeError, OSError):
+            text = UNREAD.read(py_file)
+            if text is None:
                 continue
             for m in name_pattern.finditer(text):
                 target = m.group(1)
@@ -534,11 +546,16 @@ def main() -> int:
 
     project_root = Path(args.project_root) if args.project_root else find_project_root(Path(__file__).resolve().parent)
 
+    UNREAD.entries.clear()
     violations, counts = run_checks(project_root)
+    UNREAD.tell()
     if not violations and not counts.get("elements_with_tags"):
         print(f"COULD NOT CHECK: no tagged element in {project_root / MODEL_FILE}", file=sys.stderr)
         return 2
     report, exit_code = render_report(violations, counts, project_root)
+    if UNREAD:
+        report = report.replace("## Result: ✅ PASS", "## Result: NOT CHECKED IN FULL")
+        report, exit_code = "\n".join([report, "", *UNREAD.report_lines()]), 2
     print(report)
 
     if args.output:

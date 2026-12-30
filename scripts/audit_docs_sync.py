@@ -25,9 +25,12 @@ Usage:
 """
 import argparse
 import re
+import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
+
+from utils.audit_read import NotChecked
 
 LIBS_DIR = "libs"
 DOCS_DIR = "docs"
@@ -59,6 +62,16 @@ def find_project_root(start: Path) -> Path:
     return start
 
 
+def is_not_in_git(project_root: Path, entry: str) -> bool:
+    """A path git ignores (scratch, a virtual environment) is absent from a worktree: its absence says nothing."""
+    try:
+        done = subprocess.run(["git", "-C", str(project_root), "check-ignore", "-q", "--", entry],
+                              capture_output=True)
+    except OSError:
+        return False
+    return done.returncode == 0
+
+
 # ── Check 1: README coverage ──────────────────────────────────────────────────
 
 def check_readme_coverage(project_root: Path) -> list[dict]:
@@ -79,7 +92,7 @@ def check_readme_coverage(project_root: Path) -> list[dict]:
 
 # ── Check 2: @deps documents: links ──────────────────────────────────────────
 
-def check_deps_documents(project_root: Path) -> list[dict]:
+def check_deps_documents(project_root: Path, not_checked: NotChecked) -> list[dict]:
     violations = []
     scan_dirs = [
         project_root / RULES_DIR,
@@ -89,7 +102,9 @@ def check_deps_documents(project_root: Path) -> list[dict]:
         if not scan_dir.exists():
             continue
         for md_file in sorted(scan_dir.rglob("*.md")):
-            text = md_file.read_text(encoding="utf-8")
+            text = not_checked.read(md_file)
+            if text is None:
+                continue
             for m in DEPS_DOC_RE.finditer(text):
                 raw = m.group(1) or m.group(2) or ""
                 # Split on commas for list form
@@ -106,6 +121,7 @@ def check_deps_documents(project_root: Path) -> list[dict]:
                             "path": str(md_file.relative_to(project_root)),
                             "detail": f"@deps `documents:` references missing file: `{entry}`",
                             "missing_file": entry,
+                            "not_in_git": is_not_in_git(project_root, entry),
                         })
     return violations
 
@@ -121,7 +137,7 @@ def _is_ignorable(path_str: str) -> bool:
     return any(pat in path_str for pat in IGNORE_PATH_PATTERNS)
 
 
-def check_doc_backtick_paths(project_root: Path) -> list[dict]:
+def check_doc_backtick_paths(project_root: Path, not_checked: NotChecked) -> list[dict]:
     violations = []
     docs_dir = project_root / DOCS_DIR
 
@@ -133,9 +149,8 @@ def check_doc_backtick_paths(project_root: Path) -> list[dict]:
 
     seen = set()
     for doc_file in sorted(scan_files):
-        try:
-            text = doc_file.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
+        text = not_checked.read(doc_file)
+        if text is None:
             continue
         for m in BACKTICK_PATH_RE.finditer(text):
             raw = m.group(1)
@@ -158,6 +173,7 @@ def check_doc_backtick_paths(project_root: Path) -> list[dict]:
                     "path": str(doc_file.relative_to(project_root)),
                     "detail": f"Backtick path not found on disk: `{raw}`",
                     "missing_file": raw,
+                    "not_in_git": is_not_in_git(project_root, raw),
                 })
     return violations
 
@@ -167,7 +183,7 @@ def check_doc_backtick_paths(project_root: Path) -> list[dict]:
 _EXAMPLE_NAMES = {"ClassName", "ComponentName"}
 _EXAMPLE_FILES = {"filename.py", "file_name.py"}
 
-def check_violet_law(project_root: Path) -> list[dict]:
+def check_violet_law(project_root: Path, not_checked: NotChecked) -> list[dict]:
     violations = []
     docs_dir = project_root / DOCS_DIR
     if not docs_dir.exists():
@@ -185,9 +201,8 @@ def check_violet_law(project_root: Path) -> list[dict]:
 
     seen = set()
     for qmd_file in sorted(docs_dir.rglob("*.qmd")):
-        try:
-            text = qmd_file.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
+        text = not_checked.read(qmd_file)
+        if text is None:
             continue
         for m in VIOLET_RE.finditer(text):
             class_name, filename = m.group(1), m.group(2)
@@ -215,7 +230,7 @@ def check_violet_law(project_root: Path) -> list[dict]:
 ADR_HEADING_RE = re.compile(r"^## (ADR-\d+)\b", re.MULTILINE)
 
 
-def check_adr_numbers(project_root: Path) -> list[dict]:
+def check_adr_numbers(project_root: Path, not_checked: NotChecked) -> list[dict]:
     """Each ADR number may head exactly one section of the ADR log.
 
     Duplicate headings make `ADR-NNN` references ambiguous and let the UML audit's adr tag
@@ -224,7 +239,9 @@ def check_adr_numbers(project_root: Path) -> list[dict]:
     log = project_root / KNOWLEDGE_DIR / "architecture_decisions.md"
     if not log.exists():
         return []
-    text = log.read_text(encoding="utf-8")
+    text = not_checked.read(log)
+    if text is None:
+        return []
     seen: dict[str, list[int]] = {}
     for m in ADR_HEADING_RE.finditer(text):
         seen.setdefault(m.group(1), []).append(text.count("\n", 0, m.start()) + 1)
@@ -247,10 +264,16 @@ def render_report(
     adr_violations: list[dict],
     project_root: Path,
     skip_violet: bool,
+    not_checked: NotChecked,
 ) -> str:
     now = datetime.now().isoformat(timespec="seconds")
     all_violations = readme_violations + deps_violations + path_violations + violet_violations + adr_violations
     total = len(all_violations)
+    # A path that git ignores is listed apart: it is neither found nor missing.
+    not_in_git = [v for v in all_violations if v.get("not_in_git")]
+    total -= len(not_in_git)
+    deps_violations = [v for v in deps_violations if not v.get("not_in_git")]
+    path_violations = [v for v in path_violations if not v.get("not_in_git")]
 
     lines = [
         "# Audit Report: Documentation and README Sync",
@@ -266,9 +289,15 @@ def render_report(
         f"- Duplicate ADR numbers: {len(adr_violations)}",
         f"- **Total violations: {total}**",
         "",
+        *not_checked.report_lines(),
     ]
+    if not_in_git:
+        lines += ["## Not checked: not in git", "",
+                  *[f"- `{v['path']}`: `{v['missing_file']}`" for v in not_in_git], ""]
 
-    if total == 0:
+    if total == 0 and not_checked:
+        lines += ["## Result: NOT CHECKED IN FULL", ""]
+    elif total == 0:
         lines += ["## Result: ✅ PASS", "", "All documentation checks pass.", ""]
     else:
         lines += ["## Result: ❌ FAIL", ""]
@@ -350,13 +379,15 @@ def main() -> int:
         return 2
 
     readme_v = check_readme_coverage(project_root)
-    deps_v = check_deps_documents(project_root)
-    path_v = check_doc_backtick_paths(project_root)
-    violet_v = [] if args.skip_violet else check_violet_law(project_root)
+    not_checked = NotChecked()
+    deps_v = check_deps_documents(project_root, not_checked)
+    path_v = check_doc_backtick_paths(project_root, not_checked)
+    violet_v = [] if args.skip_violet else check_violet_law(project_root, not_checked)
 
-    adr_v = check_adr_numbers(project_root)
+    adr_v = check_adr_numbers(project_root, not_checked)
+    not_checked.tell()
 
-    report = render_report(readme_v, deps_v, path_v, violet_v, adr_v, project_root, args.skip_violet)
+    report = render_report(readme_v, deps_v, path_v, violet_v, adr_v, project_root, args.skip_violet, not_checked)
     print(report)
 
     if args.output:
@@ -365,8 +396,8 @@ def main() -> int:
         output_path.write_text(report, encoding="utf-8")
         print(f"\nReport written to: {output_path}", file=sys.stderr)
 
-    total = len(readme_v) + len(deps_v) + len(path_v) + len(violet_v) + len(adr_v)
-    return 1 if total else 0
+    found = [v for v in readme_v + deps_v + path_v + violet_v + adr_v if not v.get("not_in_git")]
+    return 2 if not_checked else 1 if found else 0
 
 
 if __name__ == "__main__":

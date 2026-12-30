@@ -19,6 +19,8 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+from utils.audit_read import NotChecked
+
 CORE_MODULES = {
     "data_assembler.py",
     "data_wrangler.py",
@@ -45,48 +47,38 @@ def find_project_root(start: Path) -> Path:
     return start
 
 
-def is_load_bearing(filepath: Path) -> bool:
-    if filepath.name in CORE_MODULES:
-        return True
-    try:
-        text = filepath.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
-        return False
-    return any(marker in text for marker in REGISTRATION_MARKERS)
+def is_load_bearing(name: str, text: str) -> bool:
+    return name in CORE_MODULES or any(marker in text for marker in REGISTRATION_MARKERS)
 
 
-def has_deps_block(filepath: Path) -> bool:
-    try:
-        text = filepath.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
-        return False
+def has_deps_block(text: str) -> bool:
     return "@deps" in text and "@end_deps" in text
 
 
-def scan(project_root: Path) -> tuple[list[dict], list[dict]]:
+def scan(project_root: Path, not_checked: NotChecked | None = None) -> tuple[list[dict], list[dict]]:
+    """The load-bearing files without and with a block. What could not be looked at goes into `not_checked`."""
+    not_checked = NotChecked() if not_checked is None else not_checked
     missing = []
     present = []
 
     for root_name in SEARCH_ROOTS:
         root = project_root / root_name
-        if not root.exists():
+        if not root.is_dir():
+            not_checked.add(f"{root_name}/", "no such folder")
             continue
         for py_file in sorted(root.rglob("*.py")):
             if any(part in EXCLUDE_DIRS for part in py_file.relative_to(project_root).parts):
                 continue
-            if not is_load_bearing(py_file):
+            text = not_checked.read(py_file)
+            if text is None or not is_load_bearing(py_file.name, text):
                 continue
-            rel = py_file.relative_to(project_root)
-            entry = {"file": str(rel)}
-            if has_deps_block(py_file):
-                present.append(entry)
-            else:
-                missing.append(entry)
+            entry = {"file": str(py_file.relative_to(project_root))}
+            (present if has_deps_block(text) else missing).append(entry)
 
     return missing, present
 
 
-def render_report(missing: list[dict], present: list[dict], project_root: Path) -> str:
+def render_report(missing: list[dict], present: list[dict], project_root: Path, not_checked: NotChecked) -> str:
     now = datetime.now().isoformat(timespec="seconds")
     total = len(missing) + len(present)
 
@@ -96,9 +88,10 @@ def render_report(missing: list[dict], present: list[dict], project_root: Path) 
         f"Project root: {project_root}",
         f"Rule: workspace_standard.md §5 — @deps Session Law (Mandatory Maintenance Protocol)",
         "",
+        *not_checked.report_lines(),
     ]
 
-    if not missing:
+    if not missing and not not_checked:
         lines += [
             "## Result: ✅ PASS",
             "",
@@ -107,7 +100,7 @@ def render_report(missing: list[dict], present: list[dict], project_root: Path) 
         ]
     else:
         lines += [
-            "## Result: ❌ FAIL",
+            "## Result: ❌ FAIL" if missing else "## Result: NOT CHECKED IN FULL",
             "",
             f"- Load-bearing files scanned: {total}",
             f"- Files WITH @deps block: {len(present)}",
@@ -160,11 +153,13 @@ def main() -> int:
         Path(args.project_root) if args.project_root
         else find_project_root(Path(__file__).resolve().parent)
     )
-    missing, present = scan(project_root)
+    not_checked = NotChecked()
+    missing, present = scan(project_root, not_checked)
+    not_checked.tell()
     if not missing and not present:
         print(f"COULD NOT CHECK: no load-bearing file in {', '.join(SEARCH_ROOTS)} of {project_root}", file=sys.stderr)
         return 2
-    report = render_report(missing, present, project_root)
+    report = render_report(missing, present, project_root, not_checked)
 
     print(report)
 
@@ -174,7 +169,7 @@ def main() -> int:
         output_path.write_text(report, encoding="utf-8")
         print(f"\nReport written to: {output_path}", file=sys.stderr)
 
-    return 1 if missing else 0
+    return 2 if not_checked else 1 if missing else 0
 
 
 if __name__ == "__main__":

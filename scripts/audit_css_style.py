@@ -109,9 +109,9 @@ ALLOWED_FONT_SIZES = {
     "0.85em",  ".85em",      # gallery-md-pane h1 font-size: 0.85em
     "1.5",                    # line-height
 }
-# Sizes of the drawing, allowed only on SVG text (a rule that sets `fill`): the headings, numbers and marks of
-# HOME's lineage map (.claude/design/screen_looks.md sections 9g and 14; AUDIT-FINDINGS-CSS-1).
-ALLOWED_SVG_FONT_SIZES = {"10px", "12px"}
+# A size of the drawing, allowed only on SVG text (a rule that sets `fill`): the headings, numbers and marks of
+# HOME's lineage map (.claude/design/screen_looks.md sections 9g and 14). No page allows another one.
+ALLOWED_SVG_FONT_SIZES = {"10px"}
 FORBIDDEN_FONT_SIZES = {
     "0.9rem", ".9rem",        # Outside scale — introduced in BP-AGENT-CSS-1
 }

@@ -75,7 +75,14 @@ run_audit() {
   rm -f "${report}"     # an earlier report must not be read as the result of this run
   "${PYTHON}" "${dir}/${script}" --output "${report}" || status=$?
   # 0: nothing found; 1 with a report: findings. A crash also ends with 1, but writes no report.
-  if (( status > 1 )) || [[ ! -s "${report}" ]]; then
+  if (( status == 2 )) && [[ -s "${report}" ]]; then
+    # Some files could not be looked at: the report names them and keeps what the others gave.
+    { printf '# Audit Report: %s COULD NOT RUN IN FULL\n\nExit status 2. What follows does not cover everything.\n\n' \
+        "${script}"; cat "${report}"; } > "${report}.part"
+    mv "${report}.part" "${report}"
+    NOT_RUN+=("${script}")
+    echo "    COULD NOT RUN IN FULL (exit ${status})" >&2
+  elif (( status > 1 )) || [[ ! -s "${report}" ]]; then
     printf '# Audit Report: %s COULD NOT RUN\n\nExit status %s. Nothing was checked: run %s by hand to see why.\n' \
       "${script}" "${status}" "${dir}/${script}" > "${report}"
     NOT_RUN+=("${script}")
