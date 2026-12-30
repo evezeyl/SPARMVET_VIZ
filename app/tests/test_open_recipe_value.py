@@ -11,6 +11,7 @@ its tabs twice and undid a click made in between. These tests run the real effec
 """
 import asyncio
 import re
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -103,3 +104,14 @@ def test_only_the_server_asks_for_the_deployments_recipe_and_only_the_writer_fol
     assert asks == {"server.py"}
     reads = {p.name for p in handlers if re.search(r"\brecipe_choice\(", p.read_text())}
     assert reads == {"open_recipe_handlers.py"}
+
+
+def test_no_new_place_reads_the_recipe_selector():
+    """The open recipe is the value `chosen_recipe`. These places read the selector itself on purpose (the writer, the recipe gate which judges the page's choice, the export which compares with the
+    page, the tie key of the chooser); one more direct read, in any file of the app, must be looked at."""
+    read = re.compile(r"""(?:safe_input\(\s*input,\s*|\binput\.|\binput\[\s*)["']?(?:data_analysis_recipe_id\b|EXPORT_RECIPE_SELECTOR\b)""")
+    found = Counter()
+    for path in (ROOT / "app").rglob("*.py"):
+        if "tests" not in path.parts:
+            found[path.name] += len(read.findall(path.read_text()))
+    assert +found == {"open_recipe_handlers.py": 1, "recipe_gate_handlers.py": 4, "export_handlers.py": 1, "home_theater.py": 1}
