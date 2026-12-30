@@ -6,14 +6,13 @@ delete), which the server announces at its start with the message "export_sessio
 The first part runs the real `export_ready.js` against a stub of Shiny and jQuery, so that the test fixes the order of the messages. The second part runs the app.
 
 # @deps
-# consumes: app/src/www/export_ready.js, app/handlers/export_handlers.py (EXPORT_FIELD_NAMES, EXPORT_READY_TEXTS); the list of the inputs: test_export_session_change_list.py
+# consumes: app/src/www/export_ready.js (loaded by load_script of test_export_ready_empty_key.py, which also gives the `page` of a test), app/handlers/export_handlers.py (EXPORT_FIELD_NAMES, EXPORT_READY_TEXTS); the list of the inputs: test_export_session_change_list.py
 # @end_deps
 
 Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_export_ready_session_change.py -v
 """
 import json
 import re
-from pathlib import Path
 
 import pytest
 from playwright.sync_api import Page, expect
@@ -23,12 +22,10 @@ from app.handlers.export_handlers import EXPORT_FIELD_NAMES, EXPORT_READY_TEXTS
 from app.tests.browser_view import open_export_panel, open_left_panel
 from app.tests.conftest import shiny_app  # noqa: F401
 from app.tests.example_data_page import auto_continue
-from app.tests.test_export_ready_empty_key import _STUB
+from app.tests.test_export_ready_empty_key import _STUB, load_script, page  # noqa: F401
 from app.tests.test_shiny_export_fields_per_session import _LATE_SESSION, B, BTN
 from app.tests.test_shiny_smoke import _choose_recipe, _open_app
 
-APP = Path(__file__).resolve().parents[1]
-SCRIPT = APP / "src" / "www" / "export_ready.js"
 FIELDS = ["export_user_name", "export_preset", "export_plot_width"]
 
 _PAGE = f"""
@@ -82,15 +79,12 @@ def _notices(page: Page) -> list:
 
 @pytest.fixture()
 def on_q(page: Page) -> Page:
-    page.set_content(_PAGE)
-    page.evaluate(_STUB.replace("x.tagName === 'SELECT'", "x.tagName !== 'A'").replace(
+    load_script(page, _PAGE, _STUB.replace("x.tagName === 'SELECT'", "x.tagName !== 'A'").replace(
         # an empty number box has no value, as Shiny's own binding says it
         "getValue: (el) => el.value", "getValue: (el) => el.id === 'export_plot_width' && el.value === '' ? null : el.value").replace(
         "addCustomMessageHandler: (name, fn) => { window.__handlers[name] = fn; }",
         # as Shiny itself does: a handler that does not take one argument is refused
         "addCustomMessageHandler: (name, fn) => { if (fn.length !== 1) throw new Error('handler must take one argument'); window.__handlers[name] = fn; }"))
-    page.add_script_tag(path=str(SCRIPT))
-    page.wait_for_function("() => window.__handlers.export_session !== undefined")
     _session(page, "kQ", export_user_name="", export_preset="web", export_plot_width="8")
     _echo(page, "kQ")
     assert _locked(page) == []

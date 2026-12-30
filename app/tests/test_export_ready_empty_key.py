@@ -70,12 +70,27 @@ def _echo(page: Page, key: str, preset: str, recipe: str | None = None) -> None:
 
 
 @pytest.fixture()
-def ready_page(page: Page) -> Page:
-    page.set_content(_PAGE)
-    page.evaluate(_STUB)
+def page(browser):
+    """A window of its own for each test, instead of the one page per module of `conftest.py`. `set_content` keeps the window, so the timers of the script an earlier
+    test loaded ran on and wrote into the next test's page (a screen reader line "open again" before the next test had locked anything)."""
+    own = browser.new_page()
+    yield own
+    own.close()
+
+
+def load_script(page: Page, html: str, stub: str = _STUB) -> Page:
+    """The panel, the stub and the real script, in a window where no script of an earlier load is still running."""
+    assert page.evaluate("() => window.__handlers === undefined"), "this window has run the script before: use the `page` fixture of this file"
+    page.set_content(html)
+    page.evaluate(stub)
     page.add_script_tag(path=str(SCRIPT))
     page.wait_for_function("() => window.__handlers.export_session !== undefined")
     return page
+
+
+@pytest.fixture()
+def ready_page(page: Page) -> Page:
+    return load_script(page, _PAGE)
 
 
 def _on_session_q(page: Page) -> None:
@@ -125,11 +140,8 @@ _PAGE_NO_SELECTOR = _PAGE.replace('data-ready-fields=\'["export_preset","data_an
 
 def test_with_no_recipe_selector_and_no_session_the_echo_opens_the_button_so_that_a_press_reaches_the_server(page: Page):
     """A hidden selector with no usable recipe (the gate-gap case): no switch ever happens and no session is ever announced."""
-    page.set_content(_PAGE_NO_SELECTOR)
+    load_script(page, _PAGE_NO_SELECTOR)
     assert page.locator("#data_analysis_recipe_id").count() == 0
-    page.evaluate(_STUB)
-    page.add_script_tag(path=str(SCRIPT))
-    page.wait_for_function("() => window.__handlers.export_session !== undefined")
     page.evaluate("() => window.__handlers.export_session({key: ''})")
     assert _grey(page), "the page waits for the server's word from the moment it is told a session"
     _echo(page, "", "web")
@@ -151,10 +163,7 @@ def test_an_empty_choice_of_the_selector_is_not_a_switch_so_the_empty_key_opens_
 
 def test_a_switch_to_a_recipe_that_never_gets_a_session_opens_the_button_by_the_fallback_so_that_a_press_reaches_the_server(page: Page):
     """The recipe has no data yet or cannot be used: no key ever comes. The fallback (not busy for the wait) opens the button with its notice."""
-    page.set_content(_PAGE.replace('data-timeout-ms="600000"', 'data-timeout-ms="300"'))
-    page.evaluate(_STUB)
-    page.add_script_tag(path=str(SCRIPT))
-    page.wait_for_function("() => window.__handlers.export_session !== undefined")
+    load_script(page, _PAGE.replace('data-timeout-ms="600000"', 'data-timeout-ms="300"'))
     _on_session_q(page)
     _switch_to_p(page)
     page.evaluate("() => window.__handlers.export_session({key: ''})")
