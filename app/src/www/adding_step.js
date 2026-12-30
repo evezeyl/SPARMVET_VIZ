@@ -54,6 +54,7 @@
     root().add(on);
     clicked = button;
     moved = false;
+    fillBoxes();      // a box drawn after the answer and not yet filled: the press must read what the page shows the person typed
     typed = {};
     inBox = null;
     wantNote = false;
@@ -91,6 +92,17 @@
     else delete typed[key];      // typed after the answer: it is the newer text
   }, true);
 
+  // what was typed while the app worked goes into the boxes that are on the page now and are not the ones typed in. `bound` still runs for a new box afterwards
+  // and sends the text once more, so an initial value that Shiny sends late does not stay the app's value
+  function fillBoxes() {
+    each("[data-spv-carry] input", function (box) {
+      var key = carryKey(box);
+      if (!typed[key] || typed[key].box === box || box.value === typed[key].value) return;
+      box.value = typed[key].value;
+      window.jQuery(box).trigger("change");
+    });
+  }
+
   // a box that is drawn again gets what was typed into the one before it, and the focus the person had there. The answer can draw it more than once, so
   // the text stays remembered and follows the newest box until the person types there or presses the button again
   // one timer turn after Shiny has bound the box: Shiny reads a new box's first value before it says it is bound and sends it after, so a text put in at
@@ -99,10 +111,8 @@
     if (!box.isConnected) return;
     var key = carryKey(box);
     if (key && typed[key] && typed[key].box !== box) {
-      if (box.value !== typed[key].value) {
-        box.value = typed[key].value;
-        window.jQuery(box).trigger("change");
-      }
+      box.value = typed[key].value;
+      window.jQuery(box).trigger("change");      // also when the page filled it already: see `fillBoxes`
       typed[key].box = box;
     }
     if (key && inBox && inBox.key === key && inBox.box !== box) {
@@ -136,6 +146,7 @@
   }
 
   function release(_message) {      // Shiny refuses a handler that does not take one argument
+    fillBoxes();      // before the buttons work again: a press reads the boxes
     root().remove(on);
     each(".spv-step-adding", function (line) { line.textContent = ""; });
     each("[data-spv-held]", function (b) {

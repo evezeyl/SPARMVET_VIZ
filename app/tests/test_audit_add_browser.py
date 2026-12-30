@@ -32,6 +32,7 @@ from shiny.run import ShinyAppProc
 
 from app.tests.browser_view import ADDING_CLASS, confirm_and_add, preview_rows, show_place, set_mode, wait_preview_rows, wait_shiny
 from app.tests.conftest import shiny_app  # noqa: F401
+from app.modules.audit_log import EVENT_ADDED
 from app.modules.audit_tiers import tier_value
 from app.tests.test_audit_try_browser import (AREA, app_dir, HEATMAP_PLACE, LAUNCH, NEEDS_AUDIT, PANEL, PLOT, RECIPE, back_to_a_clean_page, build_condition, build_list_condition, close_notices, enter_audit,  # noqa: F401
                                               listing, notices, press_try, ready, tables, trial_files, user_data, world)
@@ -335,6 +336,19 @@ _LATE_BOXES = """() => {
   window.setTimeout = function (f, t, ...a) { return window.__spvTimeout.call(window, f, !t && a[0] instanceof HTMLInputElement ? 3000 : t, ...a); };
 }"""
 _BOXES_ON_TIME = "() => { window.setTimeout = window.__spvTimeout; }"
+# presses the one button left the moment the page holds it no longer, and keeps what the initials box showed at that press
+_PRESS_AS_SOON_AS_IT_WORKS = """() => {
+  let held = false;
+  const seen = new MutationObserver(() => {
+    if (document.documentElement.classList.contains('spv-step-adding-on')) { held = true; return; }
+    const buttons = document.querySelectorAll("button[id^='place_add_']");
+    if (!held || buttons.length !== 1 || buttons[0].disabled) return;
+    seen.disconnect();
+    window.__spvShownAtPress = document.querySelector("input[id^='trial_initials_']").value;
+    buttons[0].click();
+  });
+  seen.observe(document.documentElement, {attributes: true, subtree: true, childList: true});
+}"""
 
 
 @NEEDS_AUDIT
@@ -384,6 +398,52 @@ def test_the_initials_typed_last_are_shown_and_recorded_when_the_new_box_is_fill
         for name in ("AB", "JD"):
             (expect(page.locator(CARDS)).to_contain_text if name == who else expect(page.locator(CARDS)).not_to_contain_text)(f"{name})")
         remove_every_step(page)
+
+
+@NEEDS_AUDIT
+@NEEDS_GHOST
+def test_initials_typed_while_the_add_runs_are_the_ones_in_the_session_file_and_the_audit_log(ready: Page, tables):
+    """The record says who added a step, and a wrong name there is not seen on the screen. The second press is made by the page the moment the button works again, with the new boxes filled late
+    (`_LATE_BOXES`): the box must show the newer initials at that press."""
+    page = ready
+    enter_audit(page)
+    victim = tables["resfinder"]["sample_id"].drop_nulls().unique().sort()[0]
+    show_place(page, "T1:ResFinder", keep_chosen=True)
+    _line(page, "T1:Quality_metrics").click()
+    wait_shiny(page)
+    build_list_condition(page, "sample_id", "not_in", victim)
+    press_try(page)
+    expect(page.locator(ADD)).to_have_count(2, timeout=60_000)
+    reason_box(page).fill(REASON)
+    reason_box(page).press("Tab")
+    expect(page.locator(ADD).first).to_be_enabled(timeout=15_000)
+    initials = page.locator("input[id^='trial_initials_']")
+    initials.fill("AB")
+    initials.press("Tab")
+    wait_shiny(page)
+    page.evaluate(_LATE_BOXES)
+    try:
+        page.evaluate(_PRESS_AS_SOON_AS_IT_WORKS)
+        page.locator(ADD).first.focus()
+        page.keyboard.press("Enter")
+        page.wait_for_function("() => document.querySelector(\"input[id^='trial_reason_']\").readOnly", timeout=5_000)
+        initials.fill("JD")
+        assert _adding(page), "typed while the app worked; if not, the add was too fast for this test"
+        page.wait_for_function("() => window.__spvShownAtPress !== undefined", timeout=90_000)
+        assert page.evaluate("window.__spvShownAtPress") == "JD"
+        expect(page.locator(PANEL)).to_have_count(0, timeout=90_000)
+        wait_shiny(page, 60_000)
+    finally:
+        page.evaluate(_BOXES_ON_TIME)
+    expected = [("T1:ResFinder", "AB"), ("T1:Quality_metrics", "JD")]
+    assert [(step["place"], step["verified_by"]) for step in newest_session_steps()] == expected
+    log = max(app_dir("logs").rglob("*.audit_log.jsonl"), key=lambda path: path.stat().st_mtime_ns)
+    added = [record["who"] for record in map(json.loads, log.read_text().splitlines()) if record["event"] == EVENT_ADDED]
+    assert added[-2:] == [who for _place, who in expected]
+    show_place(page, "T1:ResFinder", keep_chosen=False)
+    remove_every_step(page)
+    show_place(page, "T1:Quality_metrics", keep_chosen=False)
+    remove_every_step(page)
 
 
 @NEEDS_AUDIT
