@@ -14,12 +14,12 @@ code:not(.sourceCode) {
 
 # Overview
 
-SPARMVET_VIZ is packaged as a single Docker image that can run in any of four deployment contexts:
+SPARMVET_VIZ is packaged as a single Docker image that is made for four deployment contexts. The IRIDA one is not built yet:
 
 | Context | Typical use case |
 |---|---|
 | **Galaxy** | Attached to a bioinformatics pipeline; app auto-loads pipeline results |
-| **IRIDA** | Integrated with an IRIDA project; app fetches samples and metadata via API |
+| **IRIDA** | **Not built yet:** the app does not start with it (section 3.2). Intended: the app fetches samples and metadata from an IRIDA project via API |
 | **Institutional server** | Shared server for a research group or institute; multiple pipelines available |
 | **Local machine** | Developer or admin running the app directly from the repository |
 
@@ -111,7 +111,7 @@ The app looks for a deployment in this order — the first match wins:
 4. Developer fallback:     testing/deployments/local.yaml  (repo only)
 ```
 
-An admin configuring a server only needs to place the file at `/etc/sparmvet/deployment.yaml` — no environment variable is required. Galaxy and IRIDA set `SPARMVET_DEPLOYMENT` automatically via their wrapper mechanisms. A developer working in the repository uses the fallback without any setup.
+An admin configuring a server only needs to place the file at `/etc/sparmvet/deployment.yaml` — no environment variable is required. A Galaxy wrapper sets `SPARMVET_DEPLOYMENT` automatically. IRIDA is not built yet (section 3.2). A developer working in the repository uses the fallback without any setup.
 
 The app logs which level was resolved at startup. If no deployment is found at any level, startup fails with a clear error message.
 
@@ -317,7 +317,7 @@ For any deployment context, an admin must:
 1. **Write the deployment file** — copy the template, fill in paths, set `deployment_type`, `default_data_analysis_recipe`, and `default_app_features`.
 2. **Ensure data directories exist** — create the three location paths under `project_root` and set appropriate permissions.
 3. **Place the initial data analysis recipe** — put the pipeline YAML data analysis recipe(s) in `locations.data_analysis_recipes`.
-4. **For IRIDA**: ensure `SPARMVET_IRIDA_TOKEN` is injected at container launch by IRIDA; do not put tokens in the deployment file.
+4. **For IRIDA** (not built yet, section 3.2): when it is, ensure `SPARMVET_IRIDA_TOKEN` is injected at container launch by IRIDA; do not put tokens in the deployment file.
 5. **For Galaxy**: bundle the deployment file inside the Docker image (or mount it), and reference it in the tool XML wrapper.
 
 The app will validate the deployment at startup and log errors if required fields are missing or paths do not exist.
@@ -353,7 +353,7 @@ Do not run `rsconnect deploy shiny .` in the checkout: `rsconnect` uploads every
 - **Never put API tokens or passwords in the deployment file.** Tokens (IRIDA OAuth2, future Galaxy API keys) are always passed via environment variables.
 - The deployment file may be version-controlled (it contains no secrets when correctly configured).
 - `user_data` (Location 4) contains user-generated artifacts. Ensure this directory is writable by the app process and accessible only to authorized users if running in a multi-user environment.
-- For IRIDA, the `local_cache` directory holds downloaded patient/sample data. Apply the same access controls as your IRIDA project.
+- For IRIDA (not built yet), the `local_cache` directory is to hold downloaded patient data. Apply the same access controls as your IRIDA project.
 - For what the app protects itself and what the operator must protect (who may add recipes, the folders, the options), read [Security: the two layers](security.qmd).
 
 ---

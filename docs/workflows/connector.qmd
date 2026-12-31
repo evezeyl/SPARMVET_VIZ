@@ -43,7 +43,7 @@ The Bootloader finds the active deployment through four levels (first match wins
 
 ```
 1.  SPARMVET_DEPLOYMENT env var   → /path/to/deployment.yaml
-    Used by: Galaxy (XML wrapper), IRIDA (container launch),
+    Used by: Galaxy (XML wrapper), IRIDA (not built yet),
              Docker Compose, systemd unit.
 
 2.  ~/.sparmvet/deployment.yaml
@@ -129,7 +129,7 @@ Every deployment defines the same three named locations (the location `raw_data`
 | Key | Name | Written by | Read by | Notes |
 |---|---|---|---|---|
 | `data_analysis_recipes` | Location 2 | Admin / developer | DataOrchestrator | Contains master YAML and all `!include` fragments |
-| `user_data` | Location 4 | App (exports, saves) + user | Session restore, bundle download | Must be writable by app process; user has access to this location in Galaxy/IRIDA |
+| `user_data` | Location 4 | App (exports, saves) + user | Session restore, bundle download | Must be writable by app process; user has access to this location in Galaxy |
 | `gallery` | Location 5 | Admin / `refresh_gallery.py` | GalleryViewer | Read-only from app; indexed by `gallery_index.json` |
 
 **Permission model:**
@@ -222,7 +222,7 @@ IRIDA provides data via REST API only — no mounted volumes. The design is, at 
 3. Downloads project samples, metadata, and analysis results to `irida.local_cache`.
 4. The rest of the app reads from `local_cache` — identical to filesystem mode.
 
-From the perspective of DataOrchestrator and VizFactory, IRIDA and filesystem deployments are indistinguishable after the fetch step.
+From the perspective of DataOrchestrator and VizFactory, IRIDA and filesystem deployments are to be indistinguishable after the fetch step.
 
 ---
 

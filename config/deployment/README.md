@@ -85,7 +85,7 @@ The short paths above are those of the test deployments, which are started from 
 |---|---|---|
 | `filesystem` (default) | `FilesystemConnector` | Local PC, server, Galaxy-mounted dirs |
 | `galaxy` | `GalaxyConnector` | Falls back to `_GALAXY_JOB_HOME_DIR` env var if `project_root` absent |
-| `irida` | `IridaConnector` | Token via `SPARMVET_IRIDA_TOKEN` env var; fetch implementation Phase 23-D |
+| `irida` | `IridaConnector` | **Not built yet:** the app does not start with it. Intended token: `SPARMVET_IRIDA_TOKEN` env var |
 
 ## Posit Connect Deployment (DEPLOY-CONNECT-1)
 

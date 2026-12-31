@@ -19,7 +19,7 @@ All are read by `app/src/bootloader.py` at startup. The app prints which deploym
 
 | Variable | Required? | Default | Set by | What it does |
 |---|---|---|---|---|
-| `SPARMVET_DEPLOYMENT` | No | Falls through 4-level chain | Galaxy XML, IRIDA container, Docker Compose, systemd | **Absolute path** to a deployment file. When set, skips all other resolution levels. Raises `FileNotFoundError` immediately if the path does not exist. |
+| `SPARMVET_DEPLOYMENT` | No | Falls through 4-level chain | Galaxy XML, Docker Compose, systemd | **Absolute path** to a deployment file. When set, skips all other resolution levels. Raises `FileNotFoundError` immediately if the path does not exist. |
 | `SPARMVET_APP_FEATURES` | Conditionally | `default_app_features` in deployment | Developer, Galaxy XML, Docker Compose | **Path to an app features config YAML file**, or legacy shortname. Controls which UI features are visible and enabled. See [App features path resolution](#app features coupling) below. |
 | `SPARMVET_DATA_ANALYSIS_RECIPE` | No | `default_data_analysis_recipe` in the deployment | Developer, tester, a launcher | The data analysis recipe that opens at startup, by **file name without `.yaml`** in the data analysis recipes location. Overrides the deployment default for one run. The app stops if the name is not found, and also if the app features hide the data analysis recipe selector and no data analysis recipe is named anywhere. When the selector is visible and no recipe is named (neither here nor in the deployment), HOME opens with no recipe chosen: the selector shows an empty choice "Choose a data analysis template" and nothing is built until the user chooses. A named recipe that has a bug (its structure check fails) is not opened: with the selector visible HOME opens on the empty choice and shows the error of the named recipe; with the selector hidden the app stops and says why and whom to contact. |
 | `SPARMVET_PIPELINE_DATA` | No | `pipeline_data` in the deployment | A pipeline launcher (Galaxy wrapper), a tester | The file a pipeline writes to hand its data to the app (PROVISIONAL name): `recipe_id` and, per table, the file. **Overrides the deployment setting `pipeline_data` for one run**; an empty value counts as not set. When set, HOME copies every listed file into the session with no question, all or none (a missing file is named and nothing is imported), and reads nothing else (a recipe names no data file). See [`pipeline_data`](#pipeline_data). |
@@ -32,7 +32,7 @@ All are read by `app/src/bootloader.py` at startup. The app prints which deploym
 | `SHINY_WEBSOCKET_ALLOWED_ORIGINS` | Only behind a proxy that hides the public address | none | Galaxy wrapper, server, proxy setup | Read by Shiny (1.10 and later). The app accepts a page's connection only when the page's address is the address the request was sent to (`Host`, or `X-Forwarded-Host`), so that another web site cannot connect to a running app. When the app loads and then turns grey at once behind a proxy, have the proxy forward the original host, or list the public address here (comma-separated, for example `https://lab.example.org`). The start text names the refused address. Posit Connect needs nothing. |
 | `SHINY_WEBSOCKET_CHECK_ORIGIN` | No | refuse | the same | Read by Shiny: `warn` accepts and logs a foreign page, `off` accepts it silently. Both remove the protection above; use them only to find a proxy fault. |
 | `SPARMVET_CONNECTOR` | removed | none | none | **Removed**: the old configuration names are not accepted. The app stops at startup if it is set. The development fallback is `testing/deployments/local.yaml`; use `SPARMVET_DEPLOYMENT` for another deployment file. <!-- audit:allow-old-word --> |
-| `SPARMVET_IRIDA_TOKEN` | Only for IRIDA deployments | none — raises `AuthenticationError` if unset | IRIDA platform at container launch | OAuth2 bearer token for `IridaConnector`. **Never store in any file** — IRIDA injects this at runtime only. |
+| `SPARMVET_IRIDA_TOKEN` | Only for IRIDA deployments (not built yet) | none — raises `AuthenticationError` if unset | Intended: the IRIDA platform at container launch | OAuth2 bearer token for `IridaConnector`. **Never store in any file** — It is meant to be given at runtime only. |
 
 ---
 
@@ -41,7 +41,7 @@ All are read by `app/src/bootloader.py` at startup. The app prints which deploym
 `SPARMVET_DEPLOYMENT` participates in a 4-level priority chain. The first match wins:
 
 ```
-1. SPARMVET_DEPLOYMENT env var        → /path/to/deployment.yaml   (Galaxy, IRIDA, Docker, systemd)
+1. SPARMVET_DEPLOYMENT env var        → /path/to/deployment.yaml   (Galaxy, Docker, systemd)
 2. ~/.sparmvet/deployment.yaml         → user-level, local PC
 3. /etc/sparmvet/deployment.yaml       → system-level, institutional server
 4. testing/deployments/local.yaml  → developer repo fallback
@@ -52,7 +52,7 @@ In practice:
 - **Local developer**: level 4 (repo fallback) — no setup needed.
 - **Scientist on their own machine**: place `~/.sparmvet/deployment.yaml` once — level 2, no env var needed.
 - **Galaxy tool**: Galaxy XML wrapper sets `SPARMVET_DEPLOYMENT` in `<environment_variables>` — level 1.
-- **IRIDA**: IRIDA plugin sets `SPARMVET_DEPLOYMENT` + `SPARMVET_IRIDA_TOKEN` — level 1.
+- **IRIDA**: not built yet; the app does not start with `deployment_type: irida`. Intended: an IRIDA plugin sets `SPARMVET_DEPLOYMENT` and `SPARMVET_IRIDA_TOKEN` (level 1).
 - **Docker Compose / server**: `SPARMVET_DEPLOYMENT` set in the service definition — level 1.
 
 ---
@@ -64,12 +64,12 @@ In practice:
 ```
 1. app features= kwarg to Bootloader()      → programmatic (used in tests only)
 2. SPARMVET_APP_FEATURES env var            → developer launch / CI
-3. default_app_features in deployment → production deployments (Galaxy, IRIDA)
+3. default_app_features in deployment → production deployments (Galaxy)
 ```
 
 If none of the three is set, the app raises `ValueError` at startup and refuses to start.
 
-**Production deployments** (Galaxy, IRIDA) should set `default_app_features` in the deployment rather than using the env var — that way the app features is bundled with the deployment and no additional configuration is needed at launch.
+**Production deployments** (Galaxy) should set `default_app_features` in the deployment rather than using the env var — that way the app features is bundled with the deployment and no additional configuration is needed at launch.
 
 **CI / Playwright tests** must set `SPARMVET_APP_FEATURES=qa` — the `qa` app features has all flags `true` and `ghost_save: false` for determinism.
 
@@ -99,7 +99,7 @@ SPARMVET_APP_FEATURES=/my/configs/amr_pipeline_app_features.yaml \
   ./.venv/bin/python -m shiny run app/src/main.py --port 8001
 ```
 
-**For Galaxy / Docker / IRIDA:** set `SPARMVET_APP_FEATURES` to the absolute path of the app features file in the container image. Each pipeline wrapper can point to a different file:
+**For Galaxy / Docker:** set `SPARMVET_APP_FEATURES` to the absolute path of the app features file in the container image. Each pipeline wrapper can point to a different file:
 
 ```xml
 <!-- Galaxy XML wrapper — AMR pipeline -->
