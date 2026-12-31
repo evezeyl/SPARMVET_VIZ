@@ -1,0 +1,13 @@
+ui_label: "Every sample and every gene"
+from: genes_by_region
+steps:
+  - action: polars_with_columns
+    named_exprs:
+      finding: "pl.when(pl.col('gene').is_not_null()).then(pl.lit('found'))"
+  - action: step_complete
+    columns: [sample_id, gene]
+  - action: polars_drop_nulls
+    subset: [gene]
+  - action: polars_with_columns
+    named_exprs:
+      finding: "pl.col('finding').fill_null('not found')"

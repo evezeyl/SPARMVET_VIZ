@@ -1,0 +1,19 @@
+steps:
+  # The table starts from the list of samples. A sample stays when its genes are removed.
+  - action: polars_join
+    right_ingredient: metadata_schema
+    'on': [sample_id]
+    how: left
+    maintain_order: left_right
+  - action: polars_join
+    right_ingredient: Genes
+    'on': [sample_id]
+    how: left
+    maintain_order: left_right
+  # One line for each sample, with its genes in one cell. Here a user can remove samples, not genes.
+  - action: polars_group_by
+    by: [sample_id, region]
+    maintain_order: true
+    named_aggs:
+      genes: "pl.col('gene').drop_nulls().unique(maintain_order=True).str.join(', ')"
+      classes: "pl.col('gene_class').drop_nulls().n_unique()"

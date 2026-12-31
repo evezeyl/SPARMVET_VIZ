@@ -1,0 +1,93 @@
+# An example for recipe makers, read by the page docs/user_guide/figures_after_a_removal.qmd and tested by app/tests/test_docs_removal_examples.py.
+# The data are invented. The same five figures, written so that they stay true after the same removals.
+id: removal_corrected
+spec_version: 1
+data_engine: python-polars
+plot_engine: python-plotnine
+info:
+  ui_label: "Removal example: corrected"
+  description: "The same five figures, written so that they stay true after a removal in the audit."
+  contact: "the issue tracker of the project"
+  version: '1.0'
+
+entity: {noun: sample, plural: samples, population: metadata_schema}
+
+data_schemas:
+  Sample_list:
+    ui_label: "List of samples"
+    description: "One line for each sample. Every figure takes its samples from this list."
+    source: {type: local_tsv}
+    null_values: [""]
+    strip: true
+    completion:
+      marker: Sample_list_not_in_original_data
+      meaning: "The sample is in a result file and is not in the list."
+    input_fields: !include shared/list_fields.yaml
+    tier1: {steps: []}
+  Genes:
+    ui_label: "Genes"
+    description: "One line for each gene reported in a sample."
+    source: {type: local_tsv}
+    null_values: [""]
+    strip: true
+    completion:
+      marker: Genes_not_in_original_data
+      meaning: "The tool ran on this sample and reported no gene."
+    input_fields: !include shared/genes_fields.yaml
+    tier1: {steps: []}
+  Tests:
+    ui_label: "Tests"
+    description: "One line for each laboratory test of a sample."
+    source: {type: local_tsv}
+    null_values: [""]
+    strip: true
+    completion:
+      marker: Tests_not_in_original_data
+      meaning: "The sample was not tested."
+    input_fields: !include shared/tests_fields.yaml
+    tier1: {steps: []}
+
+metadata_schema:
+  ui_label: "Samples"
+  description: "One line for each sample, with its region."
+  source: {type: local_tsv}
+  null_values: [""]
+  strip: true
+  completion:
+    marker: metadata_schema_not_in_original_data
+    meaning: "The sample is in a result file and is not described."
+  input_fields: !include shared/samples_fields.yaml
+  tier1: {steps: []}
+
+joins:
+  samples_with_genes:
+    ui_label: "Samples with their genes"
+    description: "One line for each sample, with its region, its reported genes and the number of their classes."
+    from: [Sample_list, metadata_schema, Genes]
+    tier1: !include corrected/samples_with_genes_steps.yaml
+    tier2:
+      gene_grid: !include corrected/gene_grid.yaml
+      gene_share: !include corrected/gene_share.yaml
+      many_classes: !include corrected/many_classes.yaml
+      gene_counts: !include corrected/gene_counts.yaml
+  samples_with_tests:
+    ui_label: "Samples with their tests"
+    description: "One line for each test of a sample. A sample with no test keeps one line."
+    from: [Sample_list, Tests]
+    tier1: !include corrected/samples_with_tests_steps.yaml
+    tier2:
+      test_results: !include corrected/test_results.yaml
+
+plot_defaults:
+  theme: modif_theme_bw
+
+analysis_groups:
+  examples:
+    ui_label: "Five figures"
+    description: "What does each figure say after a removal?"
+    plots:
+      gene_grid: !include corrected/plot_gene_grid.yaml
+      gene_share: !include shared/plot_gene_share.yaml
+      many_classes: !include shared/plot_many_classes.yaml
+      gene_counts: !include corrected/plot_gene_counts.yaml
+      test_results: !include shared/plot_test_results.yaml

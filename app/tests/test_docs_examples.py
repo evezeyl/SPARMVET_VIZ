@@ -8,8 +8,8 @@ that agents write recipes from, `.claude/rules/*.md`; a `{{< include file >}}` l
 and sorts every block into one of three kinds:
 
 1. A complete recipe (it has every required top-level key): `check_recipe` must give no error.
-2. A part of a recipe whose place is clear (a list of steps, a list of layers, a plot entry, a join, a table, a tier, the
-   groups, `plot_defaults`): the test puts it into a small recipe it makes itself (one table `A`, one plot), and the check must
+2. A part of a recipe whose place is clear (a list of steps, a list of layers, a plot entry, a join, a table, a tier,
+   a named tier 2 or tier 3, the groups, `plot_defaults`): the test puts it into a small recipe it makes itself (one table `A`, one plot), and the check must
    give no error. Every layer, alone or in a plot entry, is also DRAWN once with small invented data (the check does not
    see wrong layer parameters).
 3. Shown on purpose as not a recipe (a deployment file, the app features, a tutorial on YAML) or as refused (an old form).
@@ -66,6 +66,7 @@ RECIPE_KEYS = {"id", "spec_version", "data_engine", "plot_engine", "info", "data
 SCHEMA_KEYS = {"null_values", "strip", "input_fields", "source", "completion", "ui_label"}
 # The kinds of block that carry layers: only these are drawn (a list of steps or a table does not change the plot of the small recipe).
 DRAWN_KINDS = {"layers", "plot", "plot part", "part", "recipe"}
+PLACE_KEYS = {"ui_label", "from", "steps", "description", "why", "data_engine"}      # a named tier 2 or tier 3 in its own file
 PLOT_PART_KEYS = {"layers", "mapping", "theme", "palette", "facet_by", "labels", "guides", "filters", "taxonomy"}
 
 
@@ -329,6 +330,10 @@ def put_into_recipe(part):
         schema["input_fields"].update(part.get("input_fields") or {})
         _with_an_entity(schema)
         return recipe, "schema"
+    if {"ui_label", "from", "steps"} <= keys <= PLACE_KEYS:
+        _stub_table(recipe, part["from"])
+        (recipe["data_schemas"].get(part["from"]) or recipe["data_schemas"]["A"])["tier2"] = {"place": part}
+        return recipe, "place"
     if {"ui_label", "from"} <= keys:
         recipe["analysis_groups"]["main"]["plots"]["p"] = {**minimal_plot("A", {"x": "a"}), **part}
         _stub_table(recipe, part["from"])
@@ -497,6 +502,14 @@ def test_a_wrong_key_is_found_with_the_page_and_the_line():
 def test_a_correct_step_list_has_no_error():
     codes, kind, _, _ = judge(_block("- action: polars_sort\n  by: [a]\n  maintain_order: true\n"))
     assert kind == "steps" and codes == []
+
+
+def test_a_named_place_is_checked_as_a_place_and_a_plot_with_steps_as_a_plot():
+    place = "ui_label: Counts\nfrom: Genes\nsteps:\n  - action: polars_group_by\n    by: [a]\n    maintain_order: true\n    %s: {n: pl.len()}\n"
+    assert judge(_block(place % "named_aggs"))[:2] == ([], "place")
+    assert judge(_block(place % "agg"))[0], "a wrong key in a step of the place is refused"
+    codes, kind, _recipe, _text = judge(_block(place % "named_aggs" + "mapping: {x: a}\n"))
+    assert kind == "plot" and "F06" in codes
 
 
 def test_a_wrong_layer_parameter_does_not_draw_although_the_check_passes():

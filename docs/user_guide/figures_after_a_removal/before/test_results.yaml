@@ -1,0 +1,15 @@
+ui_label: "Share of each test result"
+from: tests_and_genes
+steps:
+  - action: polars_with_columns
+    named_exprs:
+      n: "pl.len()"
+  - action: polars_group_by
+    by: [antibiotic, result, n]
+    maintain_order: true
+    named_aggs:
+      count: "pl.len()"
+  - action: polars_with_columns
+    named_exprs:
+      percent: "pl.col('count') * 100 / pl.col('n')"
+      label: "pl.format('{} of {}', pl.col('count'), pl.col('n'))"
