@@ -106,10 +106,10 @@
  },
  {
   "Category": "analytical",
-  "Description": "Summary statistics of every column as a table (Polars DataFrame.describe; the table is collected first). An empty `percentiles` gives the statistics without percentiles.",
+  "Description": "Summary statistics of every column as a table (Polars DataFrame.describe; the table is collected first). The percentiles (25%, 50% and 75% when none are written) take `interpolation` `nearest` in Polars, not linear, so the 50% line can differ from the median: write `interpolation` in the step. An empty `percentiles` gives the statistics without percentiles.",
   "Name": "`polars_describe`",
   "Type": "action",
-  "YAML Example": "- action: polars_describe"
+  "YAML Example": "- action: polars_describe\n  interpolation: linear"
  },
  {
   "Category": "typing",
