@@ -358,7 +358,7 @@ The content of the plot is written in the plot entry itself: there is no `spec:`
 | `mapping.fill` | Column for bar/area fill color |
 | `mapping.facet_by` | Column to split into faceted panels |
 | `layers[0].name` | Primary plot type — e.g. `plotnine_geom_bar`, `plotnine_geom_boxplot`, `plotnine_geom_point` |
-| `theme` | Visual theme — e.g. `modif_theme_light`, `modif_theme_bw`, `modif_theme_minimal`. With no theme written the plot is drawn with plotnine's own default (`theme_gray`) |
+| `theme` | Visual theme — e.g. `modif_theme_light`, `modif_theme_bw`, `modif_theme_minimal`. With no theme written the plot is drawn with plotnine's own default (`theme_gray`). For a look of your own, see [How to add a theme](../reference/add_a_theme.qmd) |
 
 ### Common plot types
 
