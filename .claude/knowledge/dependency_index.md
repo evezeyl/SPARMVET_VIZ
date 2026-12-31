@@ -2059,6 +2059,10 @@
 - **consumes:** `testing/deployments/202612_demo_deployment.yaml (app_features_override)`, `app/src/server.py (gated registration)`, `app/modules/app_features_validator.py`
 - **doc:** `.claude/rules/rules_app_features_flags.md`
 
+## `app/tests/test_docs_removal_examples.py`
+- **Role:** `info`
+- **consumes:** `docs/user_guide/figures_after_a_removal.qmd`, `docs/user_guide/figures_after_a_removal/removal_before.yaml`, `docs/user_guide/figures_after_a_removal/removal_corrected.yaml`
+
 ## `app/tests/test_drop_is_judged_as_it_runs.py`
 - **Role:** `info`
 - **provides:** `—`
@@ -2435,6 +2439,11 @@
 - **Role:** `info`
 - **consumes:** `app/handlers/test_lab_handlers.py`, `app/testlab/outdated.py`, `app/tests/test_new_upload_browser.py (helpers)`
 
+## `app/tests/test_page_coverage_recorder.py`
+- **Role:** `info`
+- **consumes:** `assets/scripts/selection_hook/page_coverage.py`, `assets/scripts/build_browser_map.py`, `assets/scripts/select_browser_tests.py`
+- **doc:** `.claude/rules/rules_verification_testing.md#8`
+
 ## `app/tests/test_panel_widths_browser.py`
 - **Role:** `info`
 - **consumes:** `app/modules/frame_widths.py`, `app/src/www/panel_widths.js`, `app/src/ui.py`, `app/handlers/home_theater.py (_drive_right_panel`, `right_sidebar_content_ui)`, `app/tests/browser_view.py`, `app/tests/test_shiny_smoke.py (helpers)`
@@ -2669,7 +2678,7 @@
 
 ## `app/tests/test_select_browser_tests.py`
 - **Role:** `info`
-- **consumes:** `assets/scripts/select_browser_tests.py`, `assets/scripts/build_browser_map.py`, `assets/scripts/selection_hook/sitecustomize.py`, `assets/scripts/list_browser_tests.py`
+- **consumes:** `assets/scripts/select_browser_tests.py`, `assets/scripts/build_browser_map.py`, `assets/scripts/selection_hook/sitecustomize.py`, `assets/scripts/selection_hook/page_coverage.py`, `assets/scripts/selection_page.py`, `assets/scripts/list_browser_tests.py`
 - **doc:** `.claude/rules/rules_verification_testing.md#8`
 
 ## `app/tests/test_session_and_help_buttons_browser.py`
@@ -3075,7 +3084,7 @@
 ## `assets/scripts/build_browser_map.py`
 - **Role:** `info`
 - **provides:** `script:build_browser_map`
-- **consumes:** `assets/scripts/list_browser_tests.py`, `assets/scripts/selection_hook/sitecustomize.py`, `the `coverage` package`
+- **consumes:** `assets/scripts/list_browser_tests.py`, `assets/scripts/selection_hook/sitecustomize.py`, `assets/scripts/selection_hook/page_coverage.py`, `assets/scripts/selection_page.py`, `the `coverage` package`
 - **consumed_by:** `assets/scripts/select_browser_tests.py (reads the map this script writes)`, `.claude/rules/rules_verification_testing.md (section 8)`, `.claude/rules/rules_toolchain.md`
 - **doc:** `.claude/rules/rules_verification_testing.md#8`
 
@@ -3192,8 +3201,14 @@
 ## `assets/scripts/select_browser_tests.py`
 - **Role:** `info`
 - **provides:** `script:select_browser_tests`
-- **consumes:** `assets/scripts/list_browser_tests.py (the list of browser files)`, `the map written by assets/scripts/build_browser_map.py`, `git`
+- **consumes:** `assets/scripts/selection_page.py`, `assets/scripts/list_browser_tests.py (the list of browser files)`, `the map written by assets/scripts/build_browser_map.py`, `git`
 - **consumed_by:** `.claude/rules/rules_verification_testing.md (section 8)`, `.claude/rules/rules_toolchain.md`, `.claude/workflows/agent_dispatch_howto.md`, `app/tests/test_select_browser_tests.py`
+- **doc:** `.claude/rules/rules_verification_testing.md#8`
+
+## `assets/scripts/selection_page.py`
+- **Role:** `info`
+- **provides:** `module:selection_page`
+- **consumed_by:** `assets/scripts/select_browser_tests.py`, `assets/scripts/build_browser_map.py`, `app/tests/test_select_browser_tests.py`
 - **doc:** `.claude/rules/rules_verification_testing.md#8`
 
 ## `assets/scripts/viz_rename_table.py`
@@ -3294,7 +3309,7 @@
 - **Role:** `info`
 - **provides:** `class:AffixProposal`, `function:find`, `function:strip`
 - **consumes:** `-`
-- **consumed_by:** `libs/test_lab/src/test_lab/assistant.py`, `app/testlab/model.py`, `libs/test_lab/tests/test_affixes.py`
+- **consumed_by:** `libs/test_lab/src/test_lab/assistant.py`, `app/testlab/model.py`, `libs/test_lab/tests/test_affixes.py`, `libs/test_lab/tests/test_undo_reuse.py`
 - **doc:** `.claude/design/spaces/TEST_LAB.md#165`
 
 ## `libs/test_lab/src/test_lab/anonymiser.py`
@@ -3380,6 +3395,11 @@
 ## `libs/test_lab/tests/test_special_characters.py`
 - **Role:** `info`
 - **consumes:** `libs/test_lab/src/test_lab/assistant.py`, `reading.py`, `dummy.py`, `anonymiser.py`
+
+## `libs/test_lab/tests/test_undo_reuse.py`
+- **Role:** `info`
+- **consumes:** `libs/test_lab/src/test_lab/assistant.py`, `libs/test_lab/src/test_lab/cleaning.py`, `libs/test_lab/src/test_lab/affixes.py`, `libs/utils/src/utils/value_variants.py`
+- **doc:** `.claude/design/spaces/TEST_LAB.md (16.3)`
 
 ## `libs/transformer/src/transformer/actions/base.py`
 - **Role:** `wrangle`
