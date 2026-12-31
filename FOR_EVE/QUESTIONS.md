@@ -1796,3 +1796,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **716 (2026-12-31) Label positions in the exported picture (coordinator question 171, part 3).** Her answer: A, the labels are placed the same way at every resolution. With it: the intended use of a recipe, the size of the data included, must be clear for this version of the app too (follows 715). She also asks whether the app should show a preview of a figure as it will be exported; asked separately.
 
 **717 (2026-12-31) A preview of a figure as it will be exported (her own question, follows 716).** Her answer: B, study it first (what it costs, where the button goes, whether BLUEPRINT needs it too), then decide. READING, flagged: nothing is built before that decision.
+
+**718 (2026-12-31) The version of the label package in the export (coordinator question 171, part 4).** Her answer: A, its version is written in the export, as for the other plot packages.
