@@ -1,7 +1,7 @@
 """The fold of a plot panel belongs to its recipe, its plot and its mode (two recipes may use the same plot id, D-0771; Exploration and Audit mode each keep their own).
 
 # @deps
-# consumes: app/handlers/home_theater.py (the plot cell, _track_plot_collapse), app/tests/home_harness.py
+# consumes: app/handlers/home_theater.py (the plot cell, its lines, _track_plot_collapse), app/handlers/trial_handlers.py (_follow_made_place), app/tests/home_harness.py
 # @end_deps
 """
 import asyncio
