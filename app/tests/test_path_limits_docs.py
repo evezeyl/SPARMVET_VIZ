@@ -1,6 +1,6 @@
 """D-1126: the numbers of the path limits are written in ONE place, `.claude/design/current_limits.md` (section "Length of names and folders"), as lines `LIMIT <name> = <number>`;
-this test holds each number to the constant in the code, so a change of a constant that forgets the page fails here. The pages that explain the limits to a reader link to that section and must not
-carry the numbers (a number copied into several files drifts).
+this test holds each number to the constant in the code, so a change of a constant that forgets the page fails here. The deployment pages link to that section; they and the user guide
+must not carry the numbers (a number copied into several files drifts). The user guide does not link to it: the page is written for agents.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_path_limits_docs.py -q
 """
@@ -55,9 +55,12 @@ def test_the_check_can_fail_a_changed_constant_is_seen(monkeypatch):
 
 
 def test_the_pages_that_explain_the_limits_link_to_the_section_and_do_not_copy_the_numbers():
-    pages = [ROOT / "docs" / "deployment" / "release_howto.qmd", ROOT / "docs" / "deployment" / "_tester_guide.md", ROOT / "docs" / "user_guide" / "good_practice_recipes.qmd"]
+    deployment = [ROOT / "docs" / "deployment" / "release_howto.qmd", ROOT / "docs" / "deployment" / "_tester_guide.md"]
+    user = ROOT / "docs" / "user_guide" / "good_practice_recipes.qmd"
     numbers = {f"{n} characters" for n in (path_length.USER_DATA_RELATIVE_BUDGET, path_length.APP_FOLDER_RELATIVE_BUDGET, path_length.USER_DATA_RELATIVE_BUDGET)}
-    for page in pages:
+    for page in deployment:
         text = page.read_text(encoding="utf-8")
         assert "current_limits.md" in text and "Length of names and folders" in text, page
-        assert not [n for n in numbers if n in text], (page, "a number of the budget is copied here: link to the section instead")
+    for page in [*deployment, user]:
+        assert not [n for n in numbers if n in page.read_text(encoding="utf-8")], (page, "a number of the budget is copied here: link to the section instead")
+    assert "current_limits" not in user.read_text(encoding="utf-8"), "a user page sends the reader to a page written for agents"

@@ -91,4 +91,4 @@ The program is started with your own stored sign-in only. It reads the app's ins
 | `data_analysis_recipe_edit_enabled` | The Recipe text tab can be edited (needs `blueprint_enabled`) |
 | `blueprint_agent_enabled` | The Claude tab (needs `blueprint_enabled`) |
 
-The known limits of the screen are listed in `.claude/design/current_limits.md`, section "BLUEPRINT".
+What BLUEPRINT does not check for you is described in [Building a Pipeline with BLUEPRINT](../user_guide/blueprint_data_analysis_recipe_authoring.qmd).

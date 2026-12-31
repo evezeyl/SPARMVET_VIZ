@@ -48,7 +48,20 @@ When you use a `polars_join` action to merge two datasets (e.g., adding MetaData
 
 If you join on a column where values repeat (like `City`), the engine will match every row from dataset A to *every* matching row in dataset B, exponentially inflating your data ("exploding" it) and likely causing a memory crash.
 
-The join step can check this for you: set **validate** to `m:1` (each row of your data matches at most one row of the metadata). The step then stops if a key repeats in the metadata.
+**What you see.** BLUEPRINT shows the numbers at each join, under the preview of the joined table, for example "Step 1 (polars_join): 42 lines became 126 at this join." Look at them. HOME shows nothing: a key that repeats in a joined table, or a table of constants joined on a constant key, can double rows there without a word. (A metadata file that holds one id twice is refused.)
+
+**What you can do.** Set `validate: m:1` in the join step (each row of your data matches at most one row of the other table). The app then refuses the join when a key repeats in the other table:
+
+```yaml
+- action: polars_join
+  right_ingredient: metadata_schema
+  'on': [sample_id]
+  how: left
+  maintain_order: left_right
+  validate: m:1
+```
+
+It does not stop an empty table from emptying an `inner` join.
 
 ### 3. Special Characters
 Avoid using spaces, slashes (`/`, `\`), or parentheses in your **Column Names**. 

@@ -38,6 +38,13 @@ When you upload a file in the Data Import panel of HOME, the app checks it befor
 
 6. **Where a data table names no id column, the metadata is compared on the column that links the two** (the wording may change). The values the data holds where the recipe joins the metadata are compared with the values of your file, spelled exactly (capitals, spaces and leading zeros count, as the recipe reads them). If no value matches, the file is refused and a few values of the data and of your file are shown. If only some match, the app says how many, names the first missing ones and asks whether to take the file; if you cancel, nothing changes. If all match, nothing is asked. If the comparison cannot be made (no data file yet, a step of the recipe fails), the file is taken and one line says why.
 
+The check cannot see everything. Look at these yourself before and after an upload:
+
+- A file cut in the middle of the last value, with all its fields still there, is accepted and the cut value is used. Compare the file size or a checksum with the sender's, or look at the last line.
+- A non-breaking space (or another unusual space) inside a value is not removed, so two values that look the same do not match. HOME warns about ids like this, not about other columns.
+- Values damaged by Excel are read as they are (`1.23457E+11` for a long number, `44806` for a date, `1.024` for a thousand). Only dates written as day and month, in an id column, get a warning.
+- When you upload new data files and metadata together, they are not compared with each other. Read the log of the ids after the upload; to correct, start a new session with all the files.
+
 When you choose a recipe in HOME, a similar check of that recipe's data runs: a file that is missing or does not meet the recipe is named, and the recipe stays in the list.
 
 ## Summary table of functions

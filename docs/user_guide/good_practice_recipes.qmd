@@ -36,6 +36,8 @@ The recipe checker already refuses one case. A column that both tables of a join
 
 Mark the column that identifies the entity with `is_entity_id: true` in the `input_fields` of its table. The app uses this declaration to decide which column is the key. A column that a join equates with the declared key is taken as the same key. The `metadata_schema` must mark its id column: a recipe whose metadata does not is refused, because an uploaded metadata file could not be checked.
 
+One id column is read for each table (the first one that declares `is_entity_id`). A table with two id columns (pairs of entities) is not handled: a false added line can appear, a mistyped id in the second column is not reported, and "remove from all" removes only half of the pair lines. Declare no id on such a table. An id column that first appears in tier 2 (after a reshape) is not checked or completed, and nothing says so.
+
 The user may not be the author. Without a declaration, the app has no way to tell the user which column is the key.
 
 The recipe checker refuses a key declared as any other type than `String` or `Categorical`: a number, a date, a time, a Boolean or an `Enum` (check E03). Declare it as `String` (or `Categorical`). A number as an id loses leading zeros and turns `001`, `1` and `1.0` into one entity. It also gives join and type problems. The checker advises the same when a join key is a floating-point number (J13).
@@ -89,9 +91,9 @@ Keep the identity columns (the entity id, the gene, the accession) through the s
 
 ### Keep recipe, table and plot ids short
 
-The app stores a table as `<recipe id>@<table id>.parquet` and a named place as `<recipe id>@<table id>__T2_<id>.parquet` or `__T3_<id>.parquet`. Windows stops a path at 260 characters, so the app keeps every path it writes to a budget, and a recipe is refused (with the name that is too long and by how many characters) when its longest stored name does not fit. Keep the recipe id (the file name), the table ids and the plot ids short. Which characters an id may hold, and how to type a name on a command line, is on the page [Names and the Command Line](names_and_the_command_line.qmd). The limit, the reason and the workaround are in `current_limits.md`, section "Length of names and folders (the Windows path limit)".
+The app stores a table as `<recipe id>@<table id>.parquet` and a named place as `<recipe id>@<table id>__T2_<id>.parquet` or `__T3_<id>.parquet`. Windows stops a path at 260 characters, so the app keeps every path it writes to a budget, and a recipe is refused (with the name that is too long and by how many characters) when its longest stored name does not fit. Keep the recipe id (the file name), the table ids and the plot ids short. Which characters an id may hold, and how to type a name on a command line, is on the page [Names and the Command Line](names_and_the_command_line.qmd). If a name does not fit, shorten the ids the message names, or ask the person who runs the app for a data folder with a shorter path.
 
-The export also writes files named after a plot id (the picture, and an `_ERROR.txt` file when a plot fails). The longest of them adds 10 characters to the plot id. A file name may be at most 255 bytes on Linux (a plain letter is one byte, a letter with an accent two), so a recipe whose plot id would give a longer file name is refused with that name, the plot id and what to do, because a bundle with such a name cannot be extracted on Linux. For the numbers, see the section "Length of names and folders" of the page of current limits.
+The export also writes files named after a plot id (the picture, and an `_ERROR.txt` file when a plot fails). The longest of them adds 10 characters to the plot id. A file name may be at most 255 bytes on Linux (a plain letter is one byte, a letter with an accent two), so a recipe whose plot id would give a longer file name is refused with that name, the plot id and what to do, because a bundle with such a name cannot be extracted on Linux.
 
 ### Write a plot id once
 
@@ -218,6 +220,20 @@ Where a user removes samples, the rule for the user, which the author should kno
 
 - A sample id is removed as early as possible in the lineage: the earlier the removal, the more tables carry it.
 - To remove a whole group from a figure (for example a year with two samples among others with 200 and more), the place before the plot is the right place. Write the reason, and report it in the article too.
+
+## Figures where something can be missing without a message
+
+Look at these after you write the recipe and after new data. The app says them only in part, only to the recipe maker, or not at all.
+
+- A reference line (`plotnine_geom_hline`, `plotnine_geom_vline`) past the limits of the axis is not drawn. Check the limits against the values of the line.
+- A zoom (`plotnine_coord_cartesian`) that cuts the top off a bar says nothing: the bar reads lower than it is. A bar wholly outside is told under the figure.
+- A dot plot (`geom_dotplot`) cuts off the stacks that are higher than its panel, so dots are missing at the top. The line under the figure says this, but cannot give the number. With many rows, draw a histogram or make the bins smaller.
+- A trend line with a band (`method: lm`, `se: true`) on a group of two points has no band; the line under the figure says so. A picture you pass on does not hold that line, and the trend can be read as a line without uncertainty.
+- A polygon with a corner that has no value in x or y is drawn without that corner. The line under the figure gives the number of rows, not that the shape changed.
+- A word, a label text or a raster tile whose colour column is empty, under a scale with `na_value: none`, `""` or a transparent colour, is drawn black, which can be read as a category. Fill the empty values in a step, or give them their own colour.
+- When every value of the column used for colour or fill is missing, the figure is drawn in one plain grey colour with no legend, and nothing says so. Check that the column has values, above all with new data.
+- A layer has no table and no filter of its own: every layer draws every row of the table of the plot.
+- Two settings of one thing (two themes, two scales of one colour, two titles of one axis) do not add up: one of them acts. The recipe check and BLUEPRINT name both; HOME draws the figure and says nothing.
 
 ## Error bars
 

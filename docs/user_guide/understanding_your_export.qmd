@@ -13,6 +13,10 @@ The export shows what you see. The plots and tables in the archive are the Resul
 
 **Every bundle holds your whole session, and so your raw data files.** The folder `session/<session id>/` of the bundle is the session exactly as the app keeps it: the register, the copy of your template as the session works on it (unchanged, with no audit step), the data files and every save of your audit steps, each with its checksum, and a copy of the audit log and of the log of the ids. There is no tick box: the bundle is always whole, and it can always be imported again as a session (see [Importing an export](#importing-an-export) below). Because the data files are in it, check that they may be shared before you send the bundle on (the Reproducibility bundle panel says so beside the button).
 
+While a file is being uploaded (data, a session zip or a bundle), the export fields stay open and an export made then belongs to the old session. Wait until the upload is done.
+
+With pictures as PDF and a report as Word (DOCX), the figures inside the report are SVG copies, not the PDF files of the plots folders, and nothing says so. Use the PDF files. The report shows no original figure beside a figure that an audit step changed.
+
 ## What is in the zip
 
 The zip holds one folder, named with the date, the time and the label you typed. In it:
