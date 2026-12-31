@@ -1804,3 +1804,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **720 (2026-12-31) A polygon with a corner that has no value (coordinator question 202).** Her answer: A, the figure is refused and the rows are named, as for the other false shapes (D-1859). READING, flagged: also when a corner cannot be placed (0 on a log axis), and the button that prepares a step removing those rows is not offered for polygons.
 
 **721 (2026-12-31) What na_rm: true keeps silent (coordinator question 201).** Her answer: A, it silences only missing values and rows outside the limits; everything else is reported. With it: good practice is that the recipe guide states why missing values are left out. READING, flagged: written in the template and good practice for recipe guides; the app does not check that the reason is there.
+
+**722 (2026-12-31) A figure coloured by a column that is completely empty (coordinator question 213).** Her answer: A, the remarks say that the column used for the colour has no value in any row. She adds that this is also a case for the recipe maker to think of and report in the guide, according to the intended use of the recipe.
