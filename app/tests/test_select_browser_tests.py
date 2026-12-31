@@ -1,7 +1,7 @@
-"""The selection of browser test files (`assets/scripts/select_browser_tests.py`) and the map recorder (`build_browser_map.py`, `selection_hook/sitecustomize.py`).
+"""The selection of browser test files (`assets/scripts/select_browser_tests.py`) and the map recorder (`build_browser_map.py`, `selection_hook/sitecustomize.py`, `selection_hook/page_coverage.py`).
 
 # @deps
-# consumes: assets/scripts/select_browser_tests.py, assets/scripts/build_browser_map.py, assets/scripts/selection_hook/sitecustomize.py, assets/scripts/list_browser_tests.py
+# consumes: assets/scripts/select_browser_tests.py, assets/scripts/build_browser_map.py, assets/scripts/selection_hook/sitecustomize.py, assets/scripts/selection_hook/page_coverage.py, assets/scripts/selection_page.py, assets/scripts/list_browser_tests.py
 # doc: .claude/rules/rules_verification_testing.md#8
 # @end_deps
 
@@ -10,8 +10,8 @@ What is proved, on small made-up git repositories with a hand-written map (ledge
   changed since the map was made selects every test that ran the file; a comment-only change selects nothing; a new plain function selects nothing (a changed call selects), a new
   decorated function or class selects the file's tests;
 - the conservative rules: no map, a dirty map, an old map, a map of another format or of a commit that is not an ancestor give the WHOLE list; a changed browser test, a test not in the
-  map and a test that was not clean in the map run are selected; the core files of the app select the whole list outside a function body; `conftest.py`, `pyproject.toml`, the CSS and the
-  scripts of `www` select the whole list; a data file that nothing is known to read or name selects the whole list; documents select nothing; the smoke set is always in the list;
+  map and a test that was not clean in the map run are selected; the core files of the app select the whole list outside a function body; `conftest.py` and vendored web files select the whole list; page
+  scripts, the style sheet and `pyproject.toml` (D-1937) select by page function, by paint-only change and by key, and the whole list whenever that cannot be told; a data file that nothing is known to read or name selects the whole list; documents select nothing; the smoke set is always in the list;
 - the recorder: the hook writes the data files a process opened (and not the ones it wrote, or Python files), line ranges are exact, the recorder refuses a dirty checkout and a
   missing `coverage` with a plain message; a real run with `coverage` records the lines of a small program when `coverage` is installed.
 
@@ -301,7 +301,7 @@ def test_a_changed_browser_test_a_test_not_in_the_map_and_a_test_not_clean_in_th
     assert "not in the map" in res.reasons[TESTS[1]][0] and "not clean" in res.reasons[TESTS[0]][0]
 
 
-@pytest.mark.parametrize("path", ["app/tests/conftest.py", "app/tests/subprocess_env.py", "pyproject.toml", "config/ui/theme.css", "app/src/www/scroll_keep.js", "app/src/www/vendor/x/y.css"])
+@pytest.mark.parametrize("path", ["app/tests/conftest.py", "app/tests/subprocess_env.py", "app/src/www/vendor/x/y.css"])
 def test_the_files_that_every_browser_test_uses_select_the_whole_list(tmp_path, path):
     root, base = new_repo(tmp_path, {path: "a\n"})
     head = commit(root, {path: "b\n"})
@@ -651,3 +651,175 @@ def test_the_docstring_reader_scan_finds_a_planted_reader(tmp_path):
     (tmp_path / "app").mkdir()
     (tmp_path / "libs" / "x" / "r.py").write_text("def h(f):\n    return f.__doc__\n")
     assert doc_readers(tmp_path) == {"libs/x/r.py"}
+
+
+# ---------------------------------------------------------------- page scripts, the style sheet, pyproject.toml (D-1937)
+
+SCRIPT = """// head
+(function () {
+  var LIMIT = 1;
+  function a(x) {
+    return x + LIMIT;
+  }
+  function b(x) {
+    return x * 2;
+  }
+  function never(x) {
+    return x;
+  }
+})();
+"""
+JS = "app/src/www/s.js"
+SHELL, FA, FB, NEVER = [2, 13], [4, 6], [7, 9], [10, 12]
+
+
+def page_map(base):
+    data = make_map(base)
+    data["js_functions"] = {JS: [SHELL, FA, FB, NEVER]}
+    for test in data["tests"].values():
+        test["js"] = {}
+    data["tests"][TESTS[0]]["js"] = {JS: [SHELL, FA]}
+    data["tests"][TESTS[1]]["js"] = {JS: [SHELL, FB]}
+    data["tests"][TESTS[2]]["js"] = {JS: [SHELL]}
+    return data
+
+
+@pytest.mark.parametrize("old,new,expected", [("x + LIMIT", "x - LIMIT", {TESTS[0]}), ("x * 2", "x * 3", {TESTS[1]}), ("LIMIT = 1", "LIMIT = 2", set(TESTS))])
+def test_a_page_script_change_selects_the_tests_that_ran_its_function(tmp_path, old, new, expected):
+    root, base = new_repo(tmp_path, {JS: SCRIPT})
+    res = run(root, base, commit(root, {JS: SCRIPT.replace(old, new)}), page_map(base))
+    assert not res.whole and chosen(res) == expected
+
+
+def test_a_test_without_a_page_record_is_selected_for_every_page_change(tmp_path):
+    root, base = new_repo(tmp_path, {JS: SCRIPT})
+    data = page_map(base)
+    data["tests"][TESTS[2]]["js"] = None
+    assert chosen(run(root, base, commit(root, {JS: SCRIPT.replace("x * 2", "x * 3")}), data)) == {TESTS[1], TESTS[2]}
+
+
+@pytest.mark.parametrize("what", ["top_level", "declaration_line", "never_ran", "drifted", "no_record", "added", "deleted", "no_map"])
+def test_a_page_script_change_that_cannot_be_placed_selects_the_whole_list(tmp_path, what):
+    other = "app/src/www/new.js"
+    root, base = new_repo(tmp_path, {JS: SCRIPT})
+    data, drifted = page_map(base), []
+    changed = {JS: SCRIPT.replace("x + LIMIT", "x - LIMIT")}
+    if what == "top_level":
+        changed = {JS: SCRIPT.replace("// head", "var y = 1;")}
+    elif what == "declaration_line":
+        data["js_functions"][JS] = [FA]
+        changed = {JS: SCRIPT.replace("function a(x)", "function a(x, y)")}
+    elif what == "never_ran":
+        changed = {JS: SCRIPT.replace("return x;", "return -x;")}
+    elif what == "drifted":
+        drifted = [JS]
+    elif what == "no_record":
+        del data["js_functions"]
+    elif what == "added":
+        changed = {other: SCRIPT}
+    elif what == "deleted":
+        (root / JS).unlink()
+        changed = {}
+    res = run(root, base, commit(root, changed), None if what == "no_map" else data, drifted)
+    assert res.whole and "app/src/www/" in res.whole
+
+
+SHEET = """/* head */
+.a { color: #000; display: none; }
+@media (max-width: 10px) { .b { background-color: #fff; } }
+.c::after { content: "} ;"; }
+"""
+CSS = "config/ui/theme.css"
+GEOMETRY = "def test_x(page):\n    page.locator('a').bounding_box()\n"
+
+
+@pytest.mark.parametrize("old,new", [("#000", "#111"), ("#fff", "#eee"), ("display: none; }", "display: none; box-shadow: none; }"), ("#000;", "#000000;"), ("max-width: 10px", "max-width: 20px")])
+def test_a_paint_only_change_of_the_style_sheet_selects_the_tests_that_read_layout(tmp_path, old, new):
+    root, base = new_repo(tmp_path, {CSS: SHEET, TESTS[1]: GEOMETRY})
+    res = run(root, base, commit(root, {CSS: SHEET.replace(old, new)}), make_map(base))
+    assert not res.whole and chosen(res) == {TESTS[1]}
+
+
+def test_a_comment_in_the_style_sheet_selects_nothing(tmp_path):
+    root, base = new_repo(tmp_path, {CSS: SHEET, TESTS[1]: GEOMETRY})
+    res = run(root, base, commit(root, {CSS: SHEET.replace("head", "other words")}), make_map(base))
+    assert not res.whole and chosen(res) == set()
+
+
+@pytest.mark.parametrize("old,new", [("display: none", "display: block"), (" display: none;", ""), (".a {", ".a, .z {"), ("#000", "transparent"),
+                                     ('"} ;"', '"x"'), (".a { color: #000; display: none; }", "@media print { .a { color: #000; display: none; } }"), ("#000;", "#000; visibility: hidden;"), ("#000;", "#000; --x: 1;"),
+                                     ("#000;", "#000; z-index: 3;"), (".c::after", "} .c::after"), ("/* head */", "/* head"), ("@media", "/* @media"),
+                                     ("#000;", "var(--c);"), ("#000;", "#00000000;"), ("#000;", "#0000;"), ("#000;", "rgb(0 0 0 / 0);"), ("#fff", "transparent")])
+def test_a_style_change_that_can_hide_move_or_cover_selects_the_whole_list(tmp_path, old, new):
+    root, base = new_repo(tmp_path, {CSS: SHEET})
+    assert old in SHEET
+    res = run(root, base, commit(root, {CSS: SHEET.replace(old, new)}), make_map(base))
+    assert res.whole and CSS in res.whole
+
+
+def test_a_layout_reader_reached_through_two_helpers_counts(tmp_path):
+    root, _ = new_repo(tmp_path, {"app/tests/low.py": "def box(p):\n    return p.bounding_box()\n", "app/tests/mid.py": "from app.tests.low import box\n",
+                                  TESTS[0]: "from app.tests.mid import box\n"})
+    assert load("selection_page").reads_layout(root, TESTS[0])
+
+
+@pytest.mark.parametrize("text", ["a { color: red;", "a { color: red; } }", "a { b: url(x; }"])
+def test_a_style_sheet_that_cannot_be_read_is_not_compared(text):
+    assert load("selection_page").css_without_paint(text) is None
+
+
+def test_a_layout_reader_in_an_imported_helper_counts(tmp_path):
+    root, _ = new_repo(tmp_path, {"app/tests/helper.py": "def box(p):\n    return p.bounding_box()\n", TESTS[0]: "from app.tests.helper import box\n",
+                                  TESTS[1]: "from app.tests import helper\n"})
+    reads = load("selection_page").reads_layout
+    assert reads(root, TESTS[0]) and reads(root, TESTS[1]) and not reads(root, TESTS[2])
+
+
+PYPROJECT = """[project]
+name = "x"
+version = "1"
+description = "d"
+dependencies = ["a"]
+[tool.ruff]
+line-length = 1
+[tool.pytest.ini_options]
+addopts = "-q"
+"""
+
+
+@pytest.mark.parametrize("old,new,whole", [('"d"', '"e"', False), ("line-length = 1", "line-length = 2", False), ('["a"]', '["b"]', True), ('"-q"', '"-v"', True),
+                                           ('version = "1"', 'version = "2"', True), ("[tool.ruff]", "[build-system]\nrequires = []\n[tool.ruff]", True),
+                                           ("[tool.ruff]", "[tool.unknown]\nk = 1\n[tool.ruff]", True), ('"x"', '"x', True)])
+def test_pyproject_selects_the_whole_list_unless_only_text_or_lint_settings_change(tmp_path, old, new, whole):
+    root, base = new_repo(tmp_path, {"pyproject.toml": PYPROJECT})
+    res = run(root, base, commit(root, {"pyproject.toml": PYPROJECT.replace(old, new)}), make_map(base))
+    assert bool(res.whole) is whole and (whole or chosen(res) == set())
+
+
+def test_offsets_become_lines_in_utf16_units():
+    lines = load("selection_page").function_lines
+    source = "// \U0001F600\nfunction f() {\n}\nx\n"
+    start = 6                                       # "// " (3), the character outside the basic plane (2 units), the newline
+    assert lines(source, [(start, start + 16)]) == [[2, 3]]
+
+
+def test_a_page_record_that_may_be_short_counts_as_not_recorded(tmp_path):
+    root, folder = tmp_path / "p", tmp_path / "run"
+    (root / "app/src/www").mkdir(parents=True)
+    folder.mkdir()
+    (root / JS).write_text(SCRIPT)
+    page = load("selection_page")
+    record = {"pages": 1, "ran": {JS: [[9, 40]]}, "all": {JS: [[9, 40]]}, "problems": []}
+
+    def read(**over):
+        (folder / "js.1.json").write_text(json.dumps({**record, **over}))
+        return bmap.read_page_record(folder, root, page)
+
+    ran, known = read()
+    assert list(known) == [JS] and ran == known and ran[JS]
+    assert read(problems=["a popup was opened"])[0] is None
+    assert read(pages=0)[0] is None
+    assert read(ran={"app/src/www/gone.js": [[0, 3]]})[0] is None
+    read()
+    (folder / "js.2.json").write_text('{"pages": 1, "ran"')                        # a process killed while writing
+    assert bmap.read_page_record(folder, root, page)[0] is None

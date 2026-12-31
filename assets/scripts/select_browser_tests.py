@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # @deps
 # provides: script:select_browser_tests
-# consumes: assets/scripts/list_browser_tests.py (the list of browser files), the map written by assets/scripts/build_browser_map.py, git
+# consumes: assets/scripts/selection_page.py, assets/scripts/list_browser_tests.py (the list of browser files), the map written by assets/scripts/build_browser_map.py, git
 # consumed_by: .claude/rules/rules_verification_testing.md (section 8), .claude/rules/rules_toolchain.md, .claude/workflows/agent_dispatch_howto.md, app/tests/test_select_browser_tests.py
 # doc: .claude/rules/rules_verification_testing.md#8
 # @end_deps
@@ -27,10 +27,17 @@ the app process it started executed, and the data files they opened. The selecti
   - a data file (recipe, app features, deployment, an asset): the tests that opened it, and the tests that opened a file that names it, and the tests whose source names it; when nothing
     is known about it, the WHOLE list. Documents (docs, .claude, README, .qmd, ...) affect no browser test and select nothing.
 Conservative rules, in this order, all written here and tested:
-  1. No map, a map made from a dirty checkout, a map of another format, a map older than --max-age-days, a map whose commit is not an ancestor of BASE: the WHOLE list, with a warning.
+  1. No map, a map of a run that did not finish, a map made from a dirty checkout, a map of another format, a map older than --max-age-days, a map whose commit is not an ancestor of BASE: the WHOLE list, with a warning.
   2. A browser test file that changed, and a browser test file that is not in the map, or was not clean in the map run (it failed there: its record may be short): selected.
-  3. The WHOLE list for: `app/tests/conftest.py`, `app/tests/subprocess_env.py`, `pyproject.toml`, `config/ui/theme.css`, every file of `app/src/www/`, and a change of `app/src/ui.py`,
-     `app/src/server.py` or `app/src/bootloader.py` outside a function body (the core of the app that every browser test runs). A change inside a function body of those three files is placed by the map.
+  3. The WHOLE list for: `app/tests/conftest.py`, `app/tests/subprocess_env.py`, and a change of `app/src/ui.py`, `app/src/server.py` or `app/src/bootloader.py` outside a
+     function body (the core of the app that every browser test runs). A change inside a function body of those three files is placed by the map.
+  Page files, the style sheet and pyproject.toml (ledger D-1937; `selection_page.py`):
+     - a script of `app/src/www/`: each changed place is put in the smallest page function that holds it, and the tests that ran that function (recorded by the map run) are
+       selected, with every test file whose page record is missing. The WHOLE list when the place is in no function, no test ran the function, the map has no record of the
+       script, the script changed since the map was made, is new or deleted; and for every other file of the web folder (vendored files too).
+     - `config/ui/theme.css`: only paint changes (colours, outline, shadow, corner radius) select the browser tests that read style or geometry; anything else (a rule or
+       declaration that can hide, move, resize or cover, a changed selector, a file that cannot be read) the WHOLE list. Comments and spacing only: nothing.
+     - `pyproject.toml`: only descriptive keys of [project], [tool.ruff] or comments select nothing; every other change the WHOLE list.
   4. The SMOKE set, always (SMOKE below, with the reason of each).
 When in doubt the script selects more, never less. It cannot see what no browser test ran; the nightly full run on `dev` is the backstop (D-0798).
 Exit status: 0 (the list is printed), 2 (bad arguments or a range git cannot read).
@@ -54,8 +61,9 @@ MAX_AGE_DAYS_DEFAULT = 7
 # The files that every run of the app starts with: a change is placed by the map only inside a function body (rule 3).
 CORE_APP_FILES = ("app/src/ui.py", "app/src/server.py", "app/src/bootloader.py")
 # A change of these selects the whole list (rule 3).
-WHOLE_LIST_FILES = ("app/tests/conftest.py", "app/tests/subprocess_env.py", "pyproject.toml", "config/ui/theme.css")
-WHOLE_LIST_PREFIXES = ("app/src/www/",)
+WHOLE_LIST_FILES = ("app/tests/conftest.py", "app/tests/subprocess_env.py")
+PAGE_PREFIX = "app/src/www/"
+STYLE_SHEET = "config/ui/theme.css"
 # Always run (rule 4), with the reason of each.
 SMOKE: Dict[str, str] = {
     "app/tests/test_shiny_smoke.py": "the app starts, HOME renders, the filter form and the data preview work (named by Eve, D-0798)",
@@ -76,6 +84,9 @@ def _load(name: str):
     sys.modules[name] = module
     spec.loader.exec_module(module)
     return module
+
+
+page = _load("selection_page")
 
 
 class GitError(Exception):
@@ -313,6 +324,8 @@ def map_problem(data: Optional[dict], root: Path, base: str, max_age_days: int, 
         return "there is no map"
     if data.get("format") != MAP_FORMAT or "tests" not in data:
         return f"the map has format {data.get('format')!r}, this script reads {MAP_FORMAT}"
+    if data.get("unfinished"):
+        return "the map is of a run that did not finish"
     if data.get("dirty"):
         return "the map was made from a checkout with uncommitted changes (its lines belong to no commit)"
     created = datetime.fromisoformat(data["created"])
@@ -355,10 +368,6 @@ def is_ignored(path: str) -> bool:
             or (name.endswith(".md") and not path.startswith(("app/", "config/", "assets/", "libs/viz_gallery/"))))
 
 
-def is_whole_list_file(path: str) -> bool:
-    return path in WHOLE_LIST_FILES or path.startswith(WHOLE_LIST_PREFIXES)
-
-
 def reference_tests(root: Path, mp: Map, path: str, browser: List[str]) -> List[str]:
     """Tests tied to a data file by NAME: a test that opened a file whose text names it, and a test whose source names it. The base name must have 4 or more characters."""
     name = PurePosixPath(path).name
@@ -393,8 +402,20 @@ def select(root: Path, base: str, head: Optional[str], mp: Optional[Map], browse
             elif rec.get("status") != "passed":
                 res.add([test], f"it was not clean in the map run ({rec.get('status')}): its record may be short")
     for status, path in changes:
-        if is_whole_list_file(path):
+        if path in WHOLE_LIST_FILES:
             res.everything(f"{path} changed: it affects every browser test and no map can place it")
+            continue
+        if path.startswith(PAGE_PREFIX):
+            _select_page(root, base, head, mp, res, status, path, drifted)
+            continue
+        if path == STYLE_SHEET:
+            _select_style(root, base, head, res, status, path)
+            continue
+        if path == "pyproject.toml":
+            if status == "M" and page.pyproject_only_text(file_at(root, base, path), file_at(root, head, path)):
+                res.notes.append(f"{path}: only descriptive keys, ruff settings or comments changed: nothing selected")
+            else:
+                res.everything(f"{path} changed in dependencies, test settings, the build or a key this script does not know")
             continue
         if is_ignored(path) or mp is None:
             continue
@@ -403,6 +424,46 @@ def select(root: Path, base: str, head: Optional[str], mp: Optional[Map], browse
         else:
             _select_data(root, mp, res, status, path, browser)
     return res
+
+
+def _select_page(root: Path, base: str, head: Optional[str], mp: Optional[Map], res: Result, status: str, path: str, drifted: Set[str]) -> None:
+    def whole(why: str) -> None:
+        res.everything(f"{path} changed: {why}")
+
+    if mp is None:
+        return whole("there is no usable map")
+    if status != "M" or not page.is_page_script(path):
+        return whole("only a changed script of the app itself can be placed (not a new, deleted, vendored or other file)")
+    if path in drifted:
+        return whole("it also changed since the map was made, so its line numbers are not the map's")
+    functions_of_script = mp.data.get("js_functions", {}).get(path)
+    if not functions_of_script:
+        return whole("the map has no record of its functions")
+    placed = []
+    for first, last, *_ in hunks(root, base, head, path):
+        func = page.function_holding(functions_of_script, first, last)
+        if func is None:
+            return whole(f"old lines {first}-{last} are in no function (top level, or the first or last line of one)")
+        tests = [t for t, rec_ in mp.tests.items() if func in ((rec_.get("js") or {}).get(path) or [])]
+        if not tests:
+            return whole(f"no browser test ran the function of old lines {func[0]}-{func[1]}")
+        placed.append((tests, f"{path} old lines {first}-{last}: the tests that ran the page function of lines {func[0]}-{func[1]}"))
+    for tests, why in placed:
+        res.add(tests, why)
+    res.add([t for t in res.browser if (mp.tests.get(t) or {}).get("js") is None], f"{path}: what this test runs in the page is not recorded")
+
+
+def _select_style(root: Path, base: str, head: Optional[str], res: Result, status: str, path: str) -> None:
+    old, new = file_at(root, base, path), file_at(root, head, path) if status == "M" else None
+    if old is not None and new is not None:
+        before, after = page.css_without_paint(old), page.css_without_paint(new)
+        if before is not None and before == after:
+            if page.css_bare(old) == page.css_bare(new):
+                res.notes.append(f"{path}: only comments or spacing changed: nothing selected")
+            else:
+                res.add([t for t in res.browser if page.reads_layout(root, t)], f"{path}: only paint changed: the tests that read style or geometry")
+            return
+    res.everything(f"{path} changed in a way that can hide, move, resize or cover an element (or it cannot be read)")
 
 
 def _constant_users(root: Path, base: str, mp: Map, drifted: Set[str], path: str, names: Set[str], own: Tuple[int, int]) -> Tuple[Optional[Set[str]], List[str]]:
