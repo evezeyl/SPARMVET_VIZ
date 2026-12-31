@@ -1812,3 +1812,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **724 (2026-12-31) The number of rows a step removes, on its card (coordinator question 214).** Her answer: A, one short line on the card of the step with the number of rows removed. READING, flagged: the count inside the exported picture of the older decision D-0026 stays replaced by the later answers that keep the picture clean (533, 650); this was told to her with the question.
 
 **725 (2026-12-31) The warning about ids that are not in the metadata, in BLUEPRINT (coordinator question 215).** Her answer: A, BLUEPRINT's Validate shows the same sentence when the example data holds such ids. It only informs.
+
+**726 (2026-12-31) The wait after Continue on example data (coordinator question 203).** Her answer: A, the app shows at once that it is opening and takes the question away; if the data are then refused, the line gives way to the refusal.
