@@ -86,7 +86,7 @@ def test_ids_of_a_table_that_are_not_in_the_metadata_and_the_lines_with_no_usabl
 
 # -- the ids that are not in the metadata are named, with what it does and what to do (D-0568, D-0569) ----------------
 
-BOTH = Remedies(upload=True, audit=True)
+BOTH = Remedies(uploads=True, audit=True)
 EFFECT_ONE = "The entity that is not in the metadata gets no value from it, so a figure or table that uses a metadata column shows it as missing or leaves it out."
 EFFECT_MANY = "The entities that are not in the metadata get no value from it, so a figure or table that uses a metadata column shows them as missing or leaves them out."
 STAYS = " This warning is about the files, so it stays after audit steps."
@@ -94,8 +94,8 @@ STAYS = " This warning is about the files, so it stays after audit steps."
 
 @pytest.mark.parametrize("remedies, todo", [
     (BOTH, "To fix it, upload the complete metadata again in Data Import, or remove these entities with audit steps at their tables." + STAYS),
-    (Remedies(upload=True, audit=False), "To fix it, upload the complete metadata again in Data Import."),
-    (Remedies(upload=False, audit=True), "To fix it, remove these entities with audit steps at their tables." + STAYS),
+    (Remedies(uploads=True, audit=False), "To fix it, upload the complete metadata again in Data Import."),
+    (Remedies(uploads=False, audit=True), "To fix it, remove these entities with audit steps at their tables." + STAYS),
     (Remedies(), "To fix it, ask the person who runs the app to add these entities to the metadata."),
 ], ids=["both", "upload", "audit", "neither"])
 def test_the_line_names_the_ids_and_the_advice_names_only_the_remedies_this_setup_offers(tmp_path, remedies, todo):
@@ -109,7 +109,7 @@ def test_the_line_names_the_ids_and_the_advice_names_only_the_remedies_this_setu
 
 def test_the_setup_offers_the_upload_and_the_audit_by_its_flags():
     flags = lambda *on: (lambda name: name in on)
-    assert remedies_of(flags()) == Remedies() and remedies_of(flags("metadata_ingestion_enabled")) == Remedies(upload=True)
+    assert remedies_of(flags()) == Remedies() and remedies_of(flags("metadata_ingestion_enabled")) == Remedies(uploads=True)
     assert remedies_of(flags("t3_sandbox_enabled", "interactivity_enabled")) == Remedies(audit=True)
     assert remedies_of(flags("t3_sandbox_enabled")) == Remedies(), "without the interactive strip there is no Audit mode"
 
@@ -173,7 +173,7 @@ def test_the_screen_shows_an_id_with_markup_as_text_and_the_export_panel_counts_
         panel = str(drawn["export_id_warning_ui"]())
     assert "<img" not in html and "&lt;img src=x onerror=a()&gt;" in html, html
     assert "upload the complete metadata again in Data Import." in html and "audit steps" not in html
-    assert f"{len(warning_lines(run, remedies=Remedies(upload=True))) - 1} warning(s)" in panel, panel
+    assert f"{len(warning_lines(run, remedies=Remedies(uploads=True))) - 1} warning(s)" in panel, panel
 
 
 def test_without_metadata_there_is_no_line_and_no_advice(tmp_path):

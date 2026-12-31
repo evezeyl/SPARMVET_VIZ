@@ -50,13 +50,13 @@ class ReadStatus:
 class Remedies:
     """Which of the two remedies for an id that is not in the metadata this setup offers (D-0568, D-0569): upload the complete metadata again; remove the id with audit
     steps. Neither: the person who runs the app is the one who can."""
-    upload: bool = False
+    uploads: bool = False
     audit: bool = False
 
 
 def remedies_of(is_enabled: Callable[[str], bool]) -> Remedies:
     """The remedies of a setup, from its flags: the metadata upload of Data Import; Audit mode (which needs the interactive strip)."""
-    return Remedies(upload=bool(is_enabled("metadata_ingestion_enabled")),
+    return Remedies(uploads=bool(is_enabled("metadata_ingestion_enabled")),
                     audit=bool(is_enabled("t3_sandbox_enabled") and is_enabled("interactivity_enabled")))
 
 
@@ -78,7 +78,7 @@ def advice_line(run: Optional[IdCheckRun], remedies: Remedies = Remedies()) -> O
     effect = (f"The {words.noun} that is not in the metadata gets no value from it, so a figure or table that uses a metadata column shows it as missing or leaves it out." if one else
               f"The {words.plural} that are not in the metadata get no value from it, so a figure or table that uses a metadata column shows them as missing or leaves them out.")
     these = f"this {words.noun}" if one else f"these {words.plural}"
-    ways = (["upload the complete metadata again in Data Import"] if remedies.upload else []) + ([f"remove {these} with audit steps at their tables"] if remedies.audit else [])
+    ways = (["upload the complete metadata again in Data Import"] if remedies.uploads else []) + ([f"remove {these} with audit steps at their tables"] if remedies.audit else [])
     todo = f"To fix it, {', or '.join(ways)}." if ways else f"To fix it, ask the person who runs the app to add {these} to the metadata."
     # the check compares the files as they are read: an audit step does not take the ids out of them
     stays = " This warning is about the files, so it stays after audit steps." if remedies.audit else ""
