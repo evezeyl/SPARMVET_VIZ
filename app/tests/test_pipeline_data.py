@@ -385,3 +385,49 @@ def test_the_paths_inside_the_pipeline_file_start_at_the_project_root_of_the_dep
     assert entry.usable, entry.problem
     base = project if with_project_root else started_from      # without a `project_root`: unchanged, the folder the app is started from
     assert os.path.realpath(entry.path) == os.path.realpath(base / "data" / "a.tsv")
+
+
+# -- the origin path of a copy is counted from the project root, wherever the app is started from ---------------------------------
+
+def _exported_origins(view, manager) -> tuple[dict, str]:
+    """What the pipeline handoff leaves for a reader: the origin path per table in the session's register, and the lines of README.txt and report.qmd (one writer)."""
+    from app.handlers.export_handlers import data_file_lines, data_file_records
+    assert not pd.take_pipeline_data(view, manager, DEMO).refused
+    register = _sync(view, manager)
+    origins = {table: rec["original_path"] for table, rec in register["main_data"]["files"].items()}
+    origins[METADATA_ID] = sr.current_metadata(register)["original_path"]
+    return origins, "\n".join(data_file_lines(data_file_records(view, DEMO, view.get_source_files(DEMO))))
+
+
+@pytest.mark.parametrize("started_in_project", (True, False))
+def test_the_origin_of_a_pipeline_file_is_named_from_the_project_root_wherever_the_app_starts(world, monkeypatch, started_in_project):
+    elsewhere = world.tmp / "elsewhere"
+    elsewhere.mkdir()
+    monkeypatch.chdir(world.base if started_in_project else elsewhere)
+    view = DataOrchestrator(world.recipes, copy_opener=rc.CopyOpener(world.manager), intake_dir=world.manager.new_intake_dir(),
+                            pipeline_data=world.handoff, example_base=world.base)      # as `server.new_home_orchestrator` wires it
+    origins, lines = _exported_origins(view, world.manager)
+    assert origins == {table: world.entries[table].from_project for table in origins}, origins
+    assert TABLE in origins and METADATA_ID in origins
+    for entry in world.entries.values():
+        assert f"(copied from {entry.from_project})" in lines, entry.from_project
+    assert str(world.tmp) not in lines, "no machine path travels"
+
+
+def test_the_origin_of_example_data_is_named_from_the_project_root_and_a_file_outside_it_is_not_named(tmp_path, monkeypatch):
+    project, outside, elsewhere = tmp_path / "project", tmp_path / "outside", tmp_path / "elsewhere"
+    for folder in (project / "recipes", project / "data", outside, elsewhere):
+        folder.mkdir(parents=True)
+    for file in (project / "data" / "in.tsv", outside / "out.tsv"):
+        file.write_text("sample_id\n1\n", encoding="utf-8")
+    recipe = project / "recipes" / "tpl.yaml"
+    recipe.write_text("id: tpl\n", encoding="utf-8")
+    (project / "recipes" / "tpl.data.yaml").write_text(
+        "recipe_id: tpl\ntables:\n  In:\n    path: ../data/in.tsv\n  Out:\n    path: ../../outside/out.tsv\n", encoding="utf-8")
+    monkeypatch.chdir(elsewhere)
+    view = DataOrchestrator(project / "recipes", example_base=project, allowed_data_folders=(project, outside))
+    entries = read_example_data(recipe.with_name("tpl.data.yaml"), "tpl", allowed=(project, outside), project=project).entries
+    assert entries["In"].from_project == "data/in.tsv"
+    assert sr.portable_path(entries["Out"].from_project) is None, "a file in an allowed folder outside the project: its path is not written"
+    through_view = view.example_data_of("tpl", {"data_schemas": {"In": {}, "Out": {}}}).entries
+    assert {t: e.from_project for t, e in through_view.items()} == {t: e.from_project for t, e in entries.items()}

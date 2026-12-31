@@ -141,7 +141,7 @@ class DataOrchestrator:
         self._wants_new: set[str] = set()
         # D-1148, D-1225: the paths of a template's example-data file start at the recipe's own folder, may go up with `..`, may be absolute or start with `~`, and are not checked
         # against any folder. `example_base` is ONLY the folder the paths of a pipeline's data file (W6; D-1148 does not name it) start at: the deployment's `project_root` (D-1048; None, a
-        # deployment without one: the folder the app is started from).
+        # deployment without one: the folder the app is started from). The origin path of a copy (session, export) is counted from the same folder.
         self.example_base = Path(example_base) if example_base is not None else Path(".")
         # W5 (D-0967, D-1022): where there are no sessions, the files a recipe is read from are those its example-data file lists, read again when the file changes
         # ({recipe id: (the stat of the file, {table: ExampleEntry})}). In memory only.
@@ -331,7 +331,8 @@ class DataOrchestrator:
             except Exception:      # noqa: BLE001 - without the template's tables every listed table is taken; its reading tells its own problems
                 recipe = None
         tables = list(schemas_of(recipe)) if isinstance(recipe, dict) else None
-        return read_example_data(self.example_data_file(data_analysis_recipe_id), data_analysis_recipe_id, tables, allowed=self._allowed(), import_offered=self.uploads.data)
+        return read_example_data(self.example_data_file(data_analysis_recipe_id), data_analysis_recipe_id, tables, allowed=self._allowed(), import_offered=self.uploads.data,
+                                 project=self.example_base)
 
     def reads_only_session(self, data_analysis_recipe_id: str | None) -> bool:
         """True when this view reads the data of the recipe ONLY from the session (W4b, W5; D-0966, D-0968): every recipe in a view with sessions (HOME: it has a copy opener),
@@ -414,7 +415,7 @@ class DataOrchestrator:
             recipe = None
         tables = list(schemas_of(recipe)) if isinstance(recipe, dict) else None
         return read_example_data(self.pipeline_data, data_analysis_recipe_id, tables, base=self.example_base, allowed=self._allowed(), import_offered=self.uploads.data, what="pipeline data file",
-                                 none_offered="nothing is imported")
+                                 none_offered="nothing is imported", project=self.example_base)
 
     def pipeline_refusal(self, data_analysis_recipe_id: str | None) -> tuple:
         """Why the pipeline's handoff of this recipe was refused in this view (plain sentences), or () when it was not (or not tried)."""
