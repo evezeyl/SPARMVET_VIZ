@@ -371,7 +371,7 @@ def test_a_file_named_like_a_root_file_deeper_in_the_tree_is_not_a_document(tmp_
     head = commit(root, {"app/src/www/vendor/x/manifest.json": '{"a": 1}\n'})
     assert run(root, base, head, make_map(base)).whole                    # a vendored file of the web folder: the whole list
     res = run(root, head, commit(root, {"assets/data/Makefile": "b\n"}, "again"), make_map(base))
-    assert res.whole and "assets/data/Makefile" in res.whole              # not the root Makefile: a data file nothing is known to open
+    assert res.whole and "assets/data/Makefile" in res.whole              # a data file nothing is known to open
 
 
 def test_a_markdown_file_the_app_reads_is_not_a_document(tmp_path):
