@@ -1834,3 +1834,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **735 (2026-12-31) The file of colour palettes is missing (coordinator question 200).** Her answer: A, keep as it is: the warning at start, and the warning of the plot itself under each figure affected.
 
 **Note (2026-12-31) Old tasks.** She asks that the old lines of the task file are sorted by an agent and reviewed, and that no old task is built before it has been reviewed. The sorting only recommends; she reviews it.
+
+**736 (2026-12-31) Short paths written in the deployment file (coordinator questions 198 and 199).** Her answer: A, no code change; the documentation says to write full paths for the style sheet, logo, tab icon and pipeline data file. READING, flagged: question 199 is thereby closed with 'keep as it is'.
