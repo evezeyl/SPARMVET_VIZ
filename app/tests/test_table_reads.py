@@ -93,6 +93,23 @@ def test_what_one_action_read_is_not_used_by_the_next(demo, hashed):
     assert "zz_new_entity" not in repr(before) and "zz_new_entity" in repr(after)
 
 
+def test_a_second_build_of_a_join_reads_again_the_ids_of_a_table_that_is_not_in_the_join(demo, tmp_path):
+    """Two builds are two actions. An id that appears between them in a table that only takes part in the completion must be in the table stored by the second one:
+    it is stored under the key of the new files, so a table built from the ids of the first build would be served as right."""
+    orch, raw, _tables = demo
+    other = orch.locate_dataset_file(RECIPE, "Summary", {})
+    assert "Summary" not in join_from(raw["joins"][JOIN])
+    first = _build(orch, tmp_path).collect()
+    assert "zz_new_entity" not in first["sample_id"].to_list()
+    lines = other.read_text().splitlines()
+    cells = lines[1].split("\t")
+    cells[lines[0].split("\t").index("sample_id")] = "zz_new_entity"
+    other.write_text("\n".join([*lines, "\t".join(cells)]) + "\n")
+    second = _build(orch, tmp_path).collect()
+    assert "zz_new_entity" in second["sample_id"].to_list()
+    assert second.height == first.height + 1
+
+
 def test_a_table_of_the_join_that_changes_between_two_of_its_tables_is_noticed_and_nothing_is_stored(demo, monkeypatch, tmp_path):
     orch, raw, _tables = demo
     real = orch.prepare_ingredient
