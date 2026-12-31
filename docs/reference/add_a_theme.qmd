@@ -51,7 +51,7 @@ plot_defaults:
         legend_position: bottom
 ```
 
-A plot that writes its own `theme` uses that theme.
+A plot that writes its own `theme` starts from that theme instead. The settings under `layers` in `plot_defaults` still apply to it.
 
 ## A named theme, in code {#sec-theme-in-code}
 
@@ -73,7 +73,7 @@ Find `step_theme_dashboard` in the file below. It is a whole theme: a registrati
 
 ### Steps
 
-1. Copy the block of `step_theme_dashboard` in that file, from `@register_plot_component` to the end of its function.
+1. Copy the block of `step_theme_dashboard` in that file, from `@register_plot_component` to the end of its function. Paste it at the end of the same file.
 2. Give it a new name, in both the decorator and the function. The start of the name says what the component is to plotnine. The field `plotnine` must agree, or the app refuses to start.
 
     | Name starts with | `plotnine` field | Meaning |
@@ -95,7 +95,7 @@ Find `step_theme_dashboard` in the file below. It is a whole theme: a registrati
     | `plotnine` | See the table above |
     | `allow_extra_params` | `False` |
     | `params` | The arguments a recipe may write |
-    | `description` | What it looks like and when to use it. Say what it is in plotnine terms |
+    | `description` | What it looks like and when to use it. Then what it is in plotnine terms, after fixed words: `Not in plotnine:` for a `step_` name, `Differs from plotnine:` for a `modif_` name. A test looks for these words |
     | `yaml_example` | A working layer that uses your theme. A test draws it |
 
 5. Write the function. It gets the plot and the arguments, and returns the plot.
@@ -113,9 +113,9 @@ The app keeps lists of all components. A test fails until your theme is in them.
 | File | What to do |
 |---|---|
 | `libs/viz_factory/src/viz_factory/summaries.py` | Add one plain sentence for your theme, for a reader who does not program |
-| `libs/viz_factory/tests/test_registry_audit_vs_plotnine.py` | For a `step_` name: add one line in `OWN`, and raise the number in `len(OWN) == ...` by one |
+| `libs/viz_factory/tests/test_registry_audit_vs_plotnine.py` | For a `step_` name: add one line in `OWN`, in the form `"step_theme_yourname": ("project preset", "theme_bw(base_size=14)"),` (your own name and call), and raise the number in `len(OWN) == ...` by one |
 | `config/ui/agents/recipe_agent.generated.md` | Run the first command below |
-| `app/tests/golden/help_registry_rows.json` | Add the entry of your theme to this record of the help table |
+| `app/tests/golden/help_registry_rows.json` | Copy the entry of `step_theme_dashboard` in this file and put your name, `description` and `yaml_example` in it. The entries are in the order of the code: place yours after the entry of the component that stands just before your block |
 | `app/tests/golden/from_s0b_pictures.json` | Run the second command below. Then raise by one the two component numbers in `app/tests/test_golden_s0b_pictures.py` |
 
 ```bash
@@ -134,10 +134,11 @@ First draw only the example of your theme. It takes seconds:
 ./.venv/bin/python -m pytest libs/viz_factory/tests/test_every_yaml_example_renders.py -k your_theme_name
 ```
 
-Then run all the tests. This takes long:
+Then run all the tests that need no browser. This takes long:
 
 ```bash
-PYTHONPATH=. ./.venv/bin/python -m pytest libs app/tests
+PYTHONPATH=. ./.venv/bin/python -m pytest libs app/tests \
+  $(./.venv/bin/python assets/scripts/list_browser_tests.py --headless-ignores)
 ```
 
 ### See it
