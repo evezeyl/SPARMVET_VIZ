@@ -2,6 +2,10 @@
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest libs/utils/tests/test_zip_write.py -q
 """
+
+# @deps
+# consumes: libs/utils/src/utils/zip_write.py
+# @end_deps
 import ast
 import io
 import os

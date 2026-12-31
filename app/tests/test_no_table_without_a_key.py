@@ -4,6 +4,10 @@ Before, a reader with no plot and no table took the last first table the app had
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_no_table_without_a_key.py -q
 """
+
+# @deps
+# consumes: app/handlers/home_theater.py, app/modules/recipe_open.py (NoRecipeChosen), app/tests/home_harness.py
+# @end_deps
 from types import SimpleNamespace
 
 import pytest

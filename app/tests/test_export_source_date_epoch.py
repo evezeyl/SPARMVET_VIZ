@@ -2,6 +2,10 @@
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_export_source_date_epoch.py -q
 """
+
+# @deps
+# consumes: app/handlers/export_handlers.py (the download generator), app/tests/test_export_download_path.py, libs/utils/src/utils/zip_write.py
+# @end_deps
 import io
 import zipfile
 

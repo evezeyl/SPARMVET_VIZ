@@ -5,6 +5,10 @@ stand-in records every file of that folder.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_connect_bundle.py -q
 """
+
+# @deps
+# consumes: assets/scripts/build_portable_release.py (copy_tracked, build_connect_bundle), release/profile.toml
+# @end_deps
 import os
 import shutil
 import subprocess

@@ -8,6 +8,10 @@ Also: what was handed on never outlives the action, and a file that changes whil
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_table_reads.py -q
 """
+
+# @deps
+# consumes: app/shared/build.py (table_ids_as_read), app/modules/orchestrator.py
+# @end_deps
 import shutil
 from collections import Counter
 from pathlib import Path

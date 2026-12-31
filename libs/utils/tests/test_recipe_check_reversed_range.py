@@ -2,6 +2,10 @@
 
 Nothing is turned round; two equal values are a valid range. Run: PYTHONPATH=. ./.venv/bin/python -m pytest libs/utils/tests/test_recipe_check_reversed_range.py -q
 """
+
+# @deps
+# consumes: libs/utils/src/utils/filter_values.py (reversed_range), libs/utils/src/utils/recipe_check.py (ST31)
+# @end_deps
 import datetime as dt
 
 import polars as pl
