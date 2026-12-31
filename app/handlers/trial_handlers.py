@@ -75,7 +75,7 @@ from app.modules.audit_place_view import step_place_refusal
 from app.modules.audit_shown import request_to_show
 from app.modules.audit_trial import TrialRefused, with_applied_at
 from app.modules.trial_guard import trial_steps_refusal
-from app.modules.recipe_open import RECIPE_CANNOT_OPEN
+from app.modules.recipe_open import RECIPE_CANNOT_OPEN, NoRecipeChosen
 from utils.timestamps import now_iso
 from utils import display_names
 from app.modules.step_bar import DROP_PLACE_PREFIXES, NEEDS_PLACE_FOR_DROP, fold_summary
@@ -527,7 +527,11 @@ def define_trial_server(input, output, session, *,
             return
         node, recipe, added_text = wish
         # the wish ends with what it was about: the mode left, another recipe, a session that no longer holds the step (a change of session replaces the steps), or the step removed
-        if not in_audit() or recipe_id() != recipe or str(node.get("id")) not in {str(n.get("id")) for n in committed_nodes()}:
+        try:
+            open_now = recipe_id()
+        except NoRecipeChosen:      # the empty choice ends the wish, as another recipe does
+            open_now = None
+        if not in_audit() or open_now != recipe or str(node.get("id")) not in {str(n.get("id")) for n in committed_nodes()}:
             with reactive.isolate():
                 _follow.set(None)
             return
