@@ -451,8 +451,9 @@ panels:
 
 Known panel types (from `sidebar_registry.py`): `data_analysis_recipe_info`, `deployment_info`,
 `data_analysis_recipe_choice`, `filters`, `data_import`, `export`, `session_management`,
-`audit_stack`, `gallery_search`,
-`notification_log`.
+`tables`, `audit_stack`, `gallery_info`,
+`gallery_main`, `gallery_right_info`, `test_lab`, `test_lab_decisions`,
+`notification_log`, `processing_issues`.
 
 **Source:** `app/modules/sidebar_validator.py → validate()`.
 
@@ -481,6 +482,8 @@ mkdir -p <reported_path>
 
 ### `connector-irida-token-missing` {#connector-irida-token-missing}
 
+The IRIDA connection is not built: the app does not start with `deployment_type: irida`, also after this fix.
+
 **Problem:** `SPARMVET_IRIDA_TOKEN` environment variable is required for IRIDA
 deployment but is not set.
 
@@ -505,8 +508,10 @@ Never add the token to `local.yaml` or any version-controlled file.
 
 ### `connector-irida-block-missing` {#connector-irida-block-missing}
 
+The IRIDA connection is not built: the app does not start with `deployment_type: irida`, also after this fix.
+
 **Problem:** Deployment is missing the required `irida:` block
-(`base_url`, `data_analysis_recipe_id`, `local_cache`).
+(`base_url`, `project_id`, `local_cache`).
 
 **Fix:** Add the `irida:` block to your deployment file:
 
@@ -514,7 +519,7 @@ Never add the token to `local.yaml` or any version-controlled file.
 ```yaml
 irida:
   base_url: https://irida.example.org/api
-  data_analysis_recipe_id: 42
+  project_id: 42
   local_cache: /tmp/irida_cache
 ```
 

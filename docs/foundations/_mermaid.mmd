@@ -19,7 +19,7 @@ graph LR
     classDef output fill:#f1f8e9,stroke:#33691e;
 
     subgraph Ext["External World"]
-        Galaxy["Galaxy / IRIDA"]:::input
+        Galaxy["Galaxy (IRIDA: not built yet)"]:::input
         Upload["User Uploads (.tsv)"]:::input
     end
 
@@ -29,20 +29,18 @@ graph LR
         subgraph Ingress ["Layer 1: Ingestion"]
             Connector["Data Connector"]:::logic
             Ingest["Data Ingestor"]:::logic
-            Reconciler["Key Reconciler"]:::logic
             InputContract["<b>input_fields</b><br/>Schema Validation"]:::output
             
             Galaxy --> Connector
             Connector --> Ingest
             Upload --> Ingest
-            Ingest --> Reconciler
-            Reconciler --> InputContract
+            Ingest --> InputContract
         end
 
         subgraph Transform ["Layer 2: Transformation"]
             Wrangler["Data Wrangler"]:::logic
-            WranglingPlan["<b>wrangling</b><br/>Atomic Actions"]:::logic
-            OutputContract["<b>output_fields</b><br/>Published Contract"]:::output
+            WranglingPlan["<b>tier1 / tier2 / tier3</b><br/>Atomic Actions"]:::logic
+            OutputContract["<b>Last select step</b><br/>Published Columns"]:::output
             
             InputContract --> Wrangler
             Wrangler --> WranglingPlan
@@ -65,15 +63,15 @@ graph LR
             UI["Shiny UI"]:::output
             
             MasterTable --> Controller
-            Controller -->|"Filtered View"| Factory
+            Controller --> Factory
             Factory --> UI
-            UI -->|"User Filter"| Controller
+            UI -->|"Audit step with a reason"| Controller
         end
     end
 
     %% Configuration Linkage
     Config["YAML Data Analysis Recipes"]:::input
-    Config -.->|"ADR-013 Contract"| InputContract
+    Config -.->|"input_fields"| InputContract
     Config -.->|"Action Registry"| WranglingPlan
-    Config -.->|"Selection Contract"| OutputContract
+    Config -.->|"Published columns"| OutputContract
     Config -.->|"Plot Archetypes"| Factory

@@ -2,7 +2,7 @@
 title: "Saving a File as UTF-8 on Windows"
 ---
 
-SPARMVET reads tab-separated text files (`.tsv`) only, and it reads them as **UTF-8**. A file saved in another encoding is refused in the Data Import panel with the words "is not UTF-8 text". Letters such as æ, ø and å are the usual trouble: a file saved with an old default of Windows keeps them as a different byte and the app stops there. The app never converts a file for you, so the file must be saved as UTF-8 before you upload it.
+SPARMVET reads tab-separated text files (`.tsv`), which it reads as **UTF-8**, and Parquet files for a table that the recipe reads as Parquet. A file saved in another encoding is refused in the Data Import panel with the words "is not UTF-8 text". Letters such as æ, ø and å are the usual trouble: a file saved with an old default of Windows keeps them as a different byte and the app stops there. The app never converts a file for you, so the file must be saved as UTF-8 before you upload it.
 
 **Which way?**
 

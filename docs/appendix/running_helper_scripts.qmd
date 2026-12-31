@@ -33,7 +33,7 @@ PYTHONPATH=. ./.venv/bin/python assets/scripts/create_data_analysis_recipe.py \
     --out_file testing/recipes/my_data_analysis_recipe.yaml
 ```
 
-**Arguments:** `--data_dir` (a directory of TSV/CSV files) or `--data_files` (explicit file list) —
+**Arguments:** `--data_dir` (a directory of `.tsv` files) or `--data_files` (explicit file list) —
 one of the two; `--metadata_file` (optional); `--primary_key_data` (**required**, one or more column
 names, looked for in each data file); `--primary_key_metadata` (optional); `--out_file` (alias
 `--outfile`, optional — defaults to a timestamped file under `assets/template_data_analysis_recipes/`).

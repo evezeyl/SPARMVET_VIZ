@@ -41,7 +41,7 @@ To open it, click **Blueprint Architect** in the top navigation. The start page 
 | Where | What it shows |
 |---|---|
 | **Top bar** | The session, **Undo** and **Redo**, **Add a table from a data file**, **New recipe**, **Import recipe**, **Sessions**, **Export for HOME**, **Export session**, and the check line ("2 errors, 3 warnings. You can keep building. HOME would refuse this recipe.") with **See why** |
-| **Left panel** | The tree of the recipe parts (info, tables, fields, tier 1, tier 2, joins, groups and plots, plot defaults), and HOME's **Alerts** panel, where the problems of the check are listed |
+| **Left panel** | The tree of the recipe parts (info, tables, fields, tier 1, tier 2, joins, groups and plots, plot defaults), and BLUEPRINT's own **Alerts** panel, where the problems of the check are listed |
 | **Centre, top** | The map of the data, a block you can fold. Click a node to choose its place; the bar under the map offers **Branch from here**, **Add a step here** and **Show in the recipe text** |
 | **Centre, tabs** | **Table** (the table after the step you pick, with the rows before and after each step), **Plot**, **Recipe text**, **Guide** (the guide of the recipe, read only) and **Claude** (the helper, when your setup allows it) |
 | **Right panel** | The form of the part you chose: its steps, **+ Add a step here**, and the fields of the step |
@@ -218,7 +218,7 @@ joins:
 `from:` lists the tables of the join; the first is the base. The steps of a join are written in its `tier1`, the same way as in a table. Steps that only some plots need are written in a named place (see "Named places" below). The last step is a `polars_select` (or `polars_drop`) that publishes the columns of the joined table, in the order of its list. `how` and `maintain_order` are required: the order of the rows is part of your data analysis recipe.
 
 ::: {.callout-warning}
-**`'on'` must be quoted.** In YAML, `on` without quotes is read as `True` (a boolean). Always write it as `'on': [sample_id]` with single quotes; `on` takes a list.
+**Quote `'on'`.** In YAML, `on` without quotes is read as `True` (a boolean). The app reads it as `'on'` and prints a warning in the terminal. Write it as `'on': [sample_id]`; `on` takes a list.
 :::
 
 ### Join types
@@ -230,6 +230,8 @@ joins:
 | `full` | all rows from either dataset |
 | `semi` | left rows that have a match in the right (no right columns added) |
 | `anti` | left rows that have **no** match in the right |
+
+The audit does not follow a `full`, `right`, `anti` or `cross` join yet: **Path of the data** shows it in red. Use `left`, `inner` or `semi` where you can. See [Joins the app cannot follow yet](good_practice_recipes.qmd).
 
 ### Asymmetric join keys
 
@@ -446,10 +448,8 @@ Common problems and how to fix them:
 
 | Message | Likely cause | Fix |
 |---|---|---|
-| "Table X stops at step 3: the column 'scor' does not exist. Did you mean 'score'?" | A step names a column that was never created | Fix the name, or add the step that creates it earlier |
-| "Not built: plot P reads table X, which stops at step 3" | A step above the plot fails | Fix the step named; the plot is drawn again |
-| "Join key mismatch" | Join key dtype differs between datasets | Declare the same type in `input_fields` of both tables. A `polars_cast` step before the join changes only the left table. Nothing is cast automatically |
-| "`on` is not a valid key" | Unquoted `on:` parsed as boolean (recipe text) | Change to `'on':` (quoted single tick) |
+| "... cannot be built: step 3 ('modif_filter') failed: column 'scor' is not in the table" | A step names a column that is not there | Fix the name, or add the step that creates it earlier. A plot of that table shows the same message |
+| "the join key types differ: ..." | The key columns of the two tables have different types | Declare the same type in `input_fields` of both tables. A `polars_cast` step before the join changes only the left table. Nothing is cast automatically |
 
 **Export for HOME** writes a folder with the recipe and its example data only when HOME would open the recipe. Move the folder into HOME's recipe folder yourself; BLUEPRINT does not copy into HOME. **Export session** keeps or shares your work as it is, problems included.
 
@@ -483,7 +483,7 @@ After a change, compare n and the numbers of each figure with what you expect.
 
 ## When to ask for developer help
 
-File a request with your developer (@dasharch) when:
+Open a GitHub issue for the people who maintain the app when:
 
 - You need a wrangling action that does not appear in the picker
 - A script or debug tool has a bug preventing your pipeline from running

@@ -203,9 +203,9 @@ A session with the same recipe, the same data **and** the same audit steps as on
 
 Every export copies your **actual raw data files** into the bundle, in the session part — not hashes of them, the files themselves. Anyone who receives that bundle receives the data.
 
-If your data could identify a person, a farm, a patient, or anything else that should not travel with a shared file: **anonymise it before you ever load it into SPARMVET_VIZ**, not at export time. The app has no anonymisation step of its own — by the time a file reaches the app, whatever it contains is what ends up in the export.
+If your data could identify a person, a farm, a patient, or anything else that should not travel with a shared file: **anonymise it before you ever load it into SPARMVET_VIZ**, not at export time. HOME has no anonymisation step: whatever a file holds when it reaches HOME is what ends up in the export. Where Test Lab is offered, its tool **Anonymise** replaces the ids in the column you name by codes and writes a mapping file. It takes out other columns only when you tick them. This is pseudonymisation, not full anonymisation.
 
-A simple approach that keeps your own ability to trace results back to real identities: before loading data, replace identifying values (sample names, farm IDs, patient codes) with arbitrary codes, and keep the mapping from code back to real identity in a separate file, **stored outside the SPARMVET_VIZ project folders entirely** — not in `raw_data`, not anywhere that could be swept into a session export or a bundle. That mapping file is yours alone; nothing in the app reads it, writes it, or needs to know it exists.
+A simple approach that keeps your own ability to trace results back to real identities: before loading data, replace identifying values (sample names, farm IDs, patient codes) with arbitrary codes, and keep the mapping from code back to real identity in a separate file, **stored outside the SPARMVET_VIZ project folders entirely** — not anywhere that could be swept into a session export or a bundle. That mapping file is yours alone; nothing in the app reads it, writes it, or needs to know it exists.
 
 ---
 

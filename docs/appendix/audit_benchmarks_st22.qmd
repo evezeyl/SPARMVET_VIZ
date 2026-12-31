@@ -8,7 +8,7 @@ This document captures the forensic evidence and performance benchmarks for the 
 
 ## 🛡️ 1. Relational Integrity Benchmark (Row-Explosion Audit)
 
-The **ST22_Anchor** serves as the master assembly for the SPARMVET platform. Due to its multi-source nature, it was audited using `debug_relational_audit.py` to ensure that joins do not result in unintended Cartesian products.
+The **ST22_Anchor** serves as the master assembly for the SPARMVET platform. Due to its multi-source nature, it was audited (with a script that is no longer in the repository) to ensure that joins do not result in unintended Cartesian products.
 
 ### Expansion Ratios
 | Assembly Module | Unique Samples | Result Rows | Ratio | Verdict |
@@ -35,16 +35,6 @@ The relational pipeline is **stable**. No 1:Many cross-joins were detected that 
 ### Latency Comparison (measured when switching existed)
 - **Baseline (Disk IO):** ~2.67 ms per app features switch.
 - **Optimized (Memory Cache):** ~0.0015 ms per app features switch.
-
----
-
-## 📜 3. Mandatory Background Protocol
-
-Following the **Background Mandate (2026-04-17)**, all future script executions for data materialization or verification MUST use background execution flags:
-
-1. Use `run_command` with non-blocking logic.
-2. Monitor via `command_status`.
-3. Materialize audit traces to `tmp/` for forensic review.
 
 ---
 

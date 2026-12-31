@@ -28,14 +28,14 @@ SPARMVET defines eight app features files. Five are production app features file
 
 | # | App features ID | Display name | Intended user |
 |---|---|---|---|
-| 1 | `pipeline-static` | Automated Pipeline — Static | End-user receiving fixed pipeline results; no interaction needed |
-| 2 | `demo-vetinst` | Demo — Vetinst Reference | Read-only reference demo for NVI/Vetinst presentations; export disabled |
-| 3 | `pipeline-exploration-simple` | Pipeline Exploration — Simple | Scientist exploring results with basic filters and exports |
+| 1 | `pipeline-static` | Automated Pipeline - Static | End-user receiving fixed pipeline results; no interaction needed |
+| 2 | `demo-vetinst` | VetInst Demo | Read-only reference demo for NVI/Vetinst presentations; export disabled |
+| 3 | `pipeline-exploration-simple` | Pipeline Exploration - Simple | Scientist exploring results with basic filters and exports |
 | 4 | `web-demo` | Web Demo | Minimal interaction for public web demos; filters enabled, export disabled |
-| 5 | `pipeline-exploration-advanced` | Pipeline Exploration — Advanced | Power user with Audit mode and the audit trail |
-| 6 | `standalone` | Standalone User | Researcher managing their own data and data analysis recipes |
+| 5 | `pipeline-exploration-advanced` | Pipeline Exploration - Advanced | Power user with Audit mode and the audit trail |
+| 6 | `standalone` | Standalone User (own data) | Researcher managing their own data and data analysis recipes |
 | 7 | `developer` | Workflow Developer | Admin or developer building and testing pipelines |
-| 8 | `qa` | QA / CI Automation | Mirrors `developer` flags but disables ghost-save for deterministic Playwright test runs |
+| 8 | `qa` | QA / Test Harness | Mirrors `developer` flags but disables ghost-save for deterministic Playwright test runs |
 
 The five **production app features files** (1, 3, 5, 6, 7) are ordered — higher app features files have all the capabilities of lower ones plus additional features. The two **demo app features files** (2, 4) are independent variants that disable export and advanced features for safe demonstrations. The **qa app features** (8) is not intended for human users.
 
@@ -55,8 +55,9 @@ The five **production app features files** (1, 3, 5, 6, 7) are ordered — highe
 | Right sidebar (audit trail) | — | — | ✅ | ✅ | ✅ |
 | Metadata ingestion | — | — | ✅ | ✅ | ✅ |
 | Session save / restore | — | — | ✅ | ✅ | ✅ |
+| Import bundle and session zip | — | — | ✅ | ✅ | ✅ |
 | Data ingestion (.tsv) | — | — | — | ✅ | ✅ |
-| Data analysis recipe selector | — | — | — | ✅ | ✅ |
+| Data analysis recipe selector | — | — | ✅ | ✅ | ✅ |
 | Gallery browser | — | — | — | ✅ | ✅ |
 | BLUEPRINT | — | — | — | ✅ | ✅ |
 | Test Lab | — | — | — | — | ✅ |
@@ -212,6 +213,8 @@ With no block, no `backends` or `enabled: false`, the helper is off and the Clau
 | `t3_sandbox_enabled` (the audit) | `comparison_mode_enabled`, `session_management_enabled`, `export_enabled` | — | **Fatal**: the audit requires comparison, sessions and export; comparison requires the audit |
 | `session_management_enabled` | `interactivity_enabled` | — | Soft |
 | `export_enabled` | Nothing (Group A — always safe, even a read-only app features can export) | ✅ | — |
+| `bundle_import_enabled` | `export_enabled` (the panel it is in) | — | No control without the panel |
+| `session_zip_import_enabled` | `session_management_enabled` (the panel it is in) | — | No control without the panel |
 | `metadata_ingestion_enabled` | Nothing (must be on when the data upload is on) | ✅ | — |
 | `import_helper_enabled` | Nothing | ✅ | — |
 | `data_ingestion_enabled` | `import_helper_enabled`; `metadata_ingestion_enabled` | — | Soft for `import_helper_enabled`; **Fatal** for `metadata_ingestion_enabled` |
@@ -241,73 +244,11 @@ config/app_features/
 
 ## Full flag reference
 
-The example below is the shipped file `config/app_features/developer.yaml`, unchanged. Which flags need which (the cascades) is in `.claude/rules/rules_app_features_flags.md`.
+The example below is the shipped file `config/app_features/developer.yaml`, unchanged. Which flags need which is in the table above.
 
 <!-- example: not a recipe -->
 ```yaml
-# UI App features: Developer Mode
-ui_label: "Workflow Developer"
-
-flags:
-  # Can the user interact with the Tier 3 View?
-  interactivity_enabled: true
-  # Does the user have access to the Gallery Browser?
-  gallery_enabled: true
-  # Can the user access the Blueprint Architect (data analysis recipe IDE)?
-  blueprint_enabled: true
-  # Can the user edit the YAML escape hatch in Blueprint IDE? (depends on blueprint_enabled)
-  data_analysis_recipe_edit_enabled: true
-  # Can the user converse with the BLUEPRINT AI Agent helper? (depends on blueprint_enabled)
-  blueprint_agent_enabled: true
-  # Can the user access the Test Lab (data utilities)?
-  test_lab_enabled: true
-  # Comparison needs the audit (t3_sandbox_enabled) and the audit needs comparison
-  comparison_mode_enabled: true
-  # Session visibility
-  session_management_enabled: true
-  # External Import helper visibility
-  import_helper_enabled: true
-  # Can the user use Audit mode (audit steps and the right panel)?
-  t3_sandbox_enabled: true
-  # Can the user export results (bundle zip)?
-  export_enabled: true
-  # Can the user export the consolidated audit report (HTML/PDF/DOCX)?
-  # Can the user upload replacement metadata (triggers T1 rebuild)?
-  metadata_ingestion_enabled: true
-  # Can the user ingest raw data files / Excel uploads?
-  data_ingestion_enabled: true
-  # Show/hide sidebar accordion panels
-  # Show active app features name in nav header
-  show_app_features_badge: true
-
-data_analysis_recipe_selector:
-  visible: true
-
-testing_mode: true
-
-automation:
-  ghost_save:
-    enabled: true
-
-# The Claude helper of BLUEPRINT: offered when features.blueprint_agent_enabled is true and the block names allowed backends.
-blueprint_agent:
-  enabled: true
-  backends: [claude_cli]            # claude_cli, claude_api
-  model: "claude-opus-4-7"
-
-workspaces:
-  home:
-    left_sidebar: !include ../ui/sidebars/home_standard_left.yaml
-    right_sidebar: !include ../ui/sidebars/home_standard_right.yaml
-  blueprint:
-    left_sidebar: !include ../ui/sidebars/blueprint_standard_left.yaml
-    right_sidebar: !include ../ui/sidebars/blueprint_standard_right.yaml
-  gallery:
-    left_sidebar: !include ../ui/sidebars/gallery_focus_left.yaml
-    right_sidebar: !include ../ui/sidebars/gallery_focus_right.yaml
-  test_lab:
-    left_sidebar: !include ../ui/sidebars/testlab_standard_left.yaml
-    right_sidebar: !include ../ui/sidebars/testlab_standard_right.yaml
+{{< include ../../config/app_features/developer.yaml >}}
 ```
 
 ## `theme_css` — stylesheet of a deployment (optional)
@@ -365,7 +306,7 @@ The only feature that is jointly controlled is **data ingestion** — the deploy
 You see the results. You can export a bundle. You cannot filter. You cannot change how data is processed. This is the default for automated pipeline integrations (Galaxy, IRIDA).
 
 ## pipeline-exploration-simple
-As above, but you can also view the data at different processing stages (T1 raw, T2 analysis-ready) and try filters on the table you view (Exploration). There is no audit and no comparison (comparison requires the audit): the interface stays clean. You can export a results bundle; there is no Session panel and no **Import bundle** button, so a bundle is loaded in a setup that has them.
+As above, but you can also view the data at different processing stages (Source is the file as read; T1 is after the steps of tier 1, T2 after tier 2) and try filters on the table you view (Exploration). There is no audit and no comparison (comparison requires the audit): the interface stays clean. You can export a results bundle; there is no Session panel and no **Import bundle** button, so a bundle is loaded in a setup that has them.
 
 ## pipeline-exploration-advanced
 Full analytical access. You can add audit steps (row filters and column drops, each with a reason), compare them side by side with the pipeline's output, upload corrected metadata, and save and restore your work sessions. The Pipeline Audit panel shows all steps taken. Sessions belong to the app (they are in `SPARMVET-VIZ_APP/sessions`): do not copy, rename or edit a session folder by hand (it stops working and the work has to be done again); move a session to another place with the export and the import of the Session panel. A session counts as one you already have when it has the same recipe, the same data files and the same audit steps. A different metadata file does not make it a different session. Such an import is refused; the app names the stored session, and that session can be used. A session with other audit steps is not refused for this. If it has the same session key as a stored session, you are asked to choose Replace, Keep both or Cancel.
@@ -473,9 +414,15 @@ Changing a shared sidebar file propagates to all app features files that `!inclu
 | `filters` | `interactivity_enabled` | home | Row filter builder |
 | `export` | `export_enabled` | home | Export bundle |
 | `session_management` | `session_management_enabled` | home | Session save/restore/import |
-| `data_import` | `metadata_ingestion_enabled` | home | Metadata upload + optional multi-file ingestion |
+| `data_import` | `metadata_ingestion_enabled` or `data_ingestion_enabled` | home | Metadata upload and the upload of data files |
+| `tables` | `interactivity_enabled` | home | Table choices |
+| `processing_issues` | — | home | Processing issues |
 | `audit_stack` | `t3_sandbox_enabled` | home (right) | Pipeline Audit panel |
-| `gallery_search` | `gallery_enabled` | gallery | Focus mode: search and filter |
+| `gallery_main` | `gallery_enabled` | gallery (left) | The list and filters of the Gallery |
+| `gallery_info` | `gallery_enabled` | gallery (left) | Info of the chosen example |
+| `gallery_right_info` | `gallery_enabled` | gallery (right) | Guidance of the chosen example |
+| `test_lab_decisions` | `test_lab_enabled` | test_lab (right) | The decisions of the open tool, and Undo |
+| `test_lab` | `test_lab_enabled` | test_lab | Registered; no shipped file uses it |
 | `notification_log` | — | any (left) | Alert log |
 
 ## Sidebar visibility

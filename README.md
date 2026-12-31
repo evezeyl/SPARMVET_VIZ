@@ -50,7 +50,7 @@ history. All current development is Claude Code.
   consistency, UML-model-vs-code consistency, and more. Reports land in `.claude/logs/audits/` (on your computer, not in git) and
   are triaged (fixed or explicitly accepted) before being marked processed — nothing is left
   silently unresolved.
-- **Tests:** a headless suite (`pytest`, ~1,500 tests) and a browser suite (Playwright, driving the
+- **Tests:** a headless suite (`pytest`) and a browser suite (Playwright, driving the
   real running app) are run before any fix is considered done. New fixes get a new regression test,
   and that test is **mutation-tested** — the fix is temporarily reverted to confirm the new test
   actually fails without it, then restored — so a test that would never have caught the bug isn't
@@ -72,7 +72,7 @@ history. All current development is Claude Code.
 2. **3-Tier Data Lifecycle (ADR-024)**:
     - **Tier 1 (The Trunk)**: Foundations. Cleaning, joining, and relational tidy-up.
     - **Tier 2 (The Branch)**: Specifics. Reshaping and aggregation for a particular plot.
-    - **Tier 3 (The Leaf)**: Transient. Reactive filtering in the UI via Predicate Pushdown.
+    - **Tier 3 (The Leaf)**: Named places of the recipe, made from a Tier 2 place. A filter you try in Exploration changes only the table you view, never a plot.
 3. **Electronic Artist Pillar (VizFactory)**: A declarative Plotnine/ggplot abstraction that decouples "what to plot" from "how to plot."
 
 ## 📜 Declarative Data Analysis Recipe Syntax
@@ -115,7 +115,7 @@ Each library is independently installable and usable without the UI layer. If yo
 - [**test_lab**](./libs/test_lab/): preparing and checking files, synthetic test data and anonymisation.
 - [**utils**](./libs/utils/): Configuration loading, hashing, and shared utilities. **Base layer** — may be imported by any domain lib.
 - [**connector**](./libs/connector/): Deployment resolution and data-source adapters (ADR-048, Phase 23).
-- [**blueprint_arch**](./libs/blueprint_arch/): Blueprint Architect pure-Python logic (TubeMap mapper, data analysis recipe navigator). Headless-safe — usable in CLI tools and export handlers without Shiny.
+- [**blueprint_arch**](./libs/blueprint_arch/): Blueprint Architect pure-Python logic (draft sessions, a new recipe from data files, the instructions of the Claude helper; the helper itself is in the app). Usable without Shiny.
 
 ## 🚀 Deployment Configuration
 
@@ -127,7 +127,7 @@ SPARMVET is designed to be deployed in different contexts — from a read-only p
 |---|---|
 | **View** | Browse visualisations (always available) |
 | **Passive filter** | Explore data ephemerally — no audit trail |
-| **T3 audit** | Justify and commit data decisions — creates permanent audit branch |
+| **T3 audit** | Add audit steps, each with a reason; a step can be removed; the export records them |
 | **Export** | Download reproducible bundle with full provenance |
 | **Import** | Upload metadata or full data mapped to the data analysis recipe |
 | **Gallery** | Browse chart example templates |
@@ -149,7 +149,7 @@ Available app features: `pipeline-static`, `pipeline-exploration-simple`, `pipel
 **Sidebar layout is configurable per app features and per workspace** (Home, Blueprint, Gallery, Test Lab). Each app features file declares its sidebar panel slots under a `workspaces:` key. Shared sidebar configs live in `config/ui/sidebars/` and are referenced via `!include`. See [Deployment Configuration](./docs/workflows/ui_app_features.qmd#sidebar-configuration-adr-073) for the full guide and built-in panel type reference.
 
 **institutional (deployment) color palettes** can be defined in `config/palettes.yaml`, in the folder of the app. The app says at the start when this file is missing, because a plot that names one of its palettes would have other colours; for no palettes of your own, keep the line `palettes: {}`. Named palettes defined there are available in:
-- The BLUEPRINT IDE color widget ("Deployment palette" source), and
+- the list of palettes in BLUEPRINT's forms, and
 - Data analysis recipe `plot_defaults: palette: <name>` for automatic fill/colour scale injection at render time.
 
 The built-in `sparmvet_brand` palette is always available even without this file. See [Data analysis recipe Structure Appendix](./docs/appendix/data_analysis_recipe_structure.yaml) for the format and resolution rules (ADR-081).
@@ -186,8 +186,7 @@ Detailed technical guides are in the [docs/](./docs/) directory:
 - [Developer Preface & Architecture](./docs/index.qmd): Vision, integrity status, and filter message flow.
 - [Wrangling Guide](./docs/reference/wrangling_guide.qmd): Tier 1/2/3 lifecycle and assembly logic.
 - [App features](./docs/workflows/ui_app_features.qmd): user functionalities, dependency rules and the available app features files.
-- [Deployment guide](./docs/deployment/deployment_guide.qmd): deployments for Galaxy, IRIDA, servers and a local machine.
-- [Deployment Guide](./docs/deployment/deployment_guide.qmd): Galaxy, IRIDA, server, and local deployment (ADR-048).
+- [Deployment guide](./docs/deployment/deployment_guide.qmd): deployments for Galaxy, servers and a local machine (the IRIDA connection is not built).
 - [Connector / Deployment Schema](./docs/workflows/connector.qmd): Deployment file schema reference.
 
 ## 🔧 Developer Scripts

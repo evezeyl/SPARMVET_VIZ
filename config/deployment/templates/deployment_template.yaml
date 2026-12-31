@@ -132,10 +132,11 @@ session_import:
 #   max_step_rows: 10000000
 
 # ─── IRIDA block (required only when deployment_type: irida) ──────────────────
+# NOT BUILT YET: the app does not start with deployment_type: irida.
 # NEVER put the OAuth2 token here — inject it via SPARMVET_IRIDA_TOKEN env var.
 # irida:
 #   base_url: "https://irida.myinstitution.ca"
-#   data_analysis_recipe_id: 42
+#   project_id: 42
 #   auth: oauth2         # token read from SPARMVET_IRIDA_TOKEN at runtime
 #   local_cache: "/tmp/sparmvet_cache/inputs/"   # where API files land before app reads them
 

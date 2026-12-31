@@ -1,6 +1,6 @@
 # Python Environment & Terminal Setup
 
-Before running any manual python scripts, modules, or tests from the command line, you must activate the virtual environment and ensure your paths are set correctly so that internal imports (`libs.utils`) resolve properly.
+Before running any manual python scripts, modules, or tests from the command line, you must activate the virtual environment and ensure your paths are set correctly so that internal imports (`utils`, `app`) resolve properly.
 
 ```bash
 # 1. Define the root of the Git repository (run this from inside it)
