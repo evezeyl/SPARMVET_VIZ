@@ -27,7 +27,7 @@ the app process it started executed, and the data files they opened. The selecti
   - a data file (recipe, app features, deployment, an asset): the tests that opened it, and the tests that opened a file that names it, and the tests whose source names it; when nothing
     is known about it, the WHOLE list. Documents (docs, .claude, README, .qmd, ...) affect no browser test and select nothing.
 Conservative rules, in this order, all written here and tested:
-  1. No map, a map made from a dirty checkout, a map of another format, a map older than --max-age-days, a map whose commit is not an ancestor of BASE: the WHOLE list, with a warning.
+  1. No map, a map of a run that did not finish, a map made from a dirty checkout, a map of another format, a map older than --max-age-days, a map whose commit is not an ancestor of BASE: the WHOLE list, with a warning.
   2. A browser test file that changed, and a browser test file that is not in the map, or was not clean in the map run (it failed there: its record may be short): selected.
   3. The WHOLE list for: `app/tests/conftest.py`, `app/tests/subprocess_env.py`, and a change of `app/src/ui.py`, `app/src/server.py` or `app/src/bootloader.py` outside a
      function body (the core of the app that every browser test runs). A change inside a function body of those three files is placed by the map.
@@ -324,6 +324,8 @@ def map_problem(data: Optional[dict], root: Path, base: str, max_age_days: int, 
         return "there is no map"
     if data.get("format") != MAP_FORMAT or "tests" not in data:
         return f"the map has format {data.get('format')!r}, this script reads {MAP_FORMAT}"
+    if data.get("unfinished"):
+        return "the map is of a run that did not finish"
     if data.get("dirty"):
         return "the map was made from a checkout with uncommitted changes (its lines belong to no commit)"
     created = datetime.fromisoformat(data["created"])

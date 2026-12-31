@@ -41,6 +41,7 @@ MAP_FORMAT = 1
 HERE = Path(__file__).resolve().parent
 HOOK_DIR = HERE / "selection_hook"
 INCLUDE = ("app", "libs", "assets", "scripts")
+FILE_TIMEOUT = 3600.0       # seconds one test file may take; the longest seen took about 2000
 
 
 def _load_page():
@@ -118,24 +119,58 @@ def read_reads(folder: Path) -> List[str]:
 
 def read_page_record(folder: Path, root: Path, page) -> Tuple[Optional[Dict[str, list]], Dict[str, list]]:
     """(functions each page script ran, every function of it) from the `js.<pid>.json` files of `page_coverage.py`, as line ranges. The first is None (not recorded)
-    when no page was recorded or a record may be short."""
+    when no page was recorded, no page script was seen, or a record may be short or cannot be read."""
     ran: Dict[str, set] = {}
     known: Dict[str, set] = {}
     pages, problems = 0, []
     for path in sorted(folder.glob("js.*.json")):
-        data = json.loads(path.read_text(encoding="utf-8"))
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            problems.append(f"{path.name} cannot be read")
+            continue
         pages += data["pages"]
         problems += data["problems"]
         for key, into in (("ran", ran), ("all", known)):
-            for url_path, spans in data[key].items():
-                script = f"{page.PAGE_FOLDER}{url_path}"
+            for script, spans in data[key].items():
                 if page.is_page_script(script) and (root / script).is_file():
                     source = (root / script).read_bytes().decode("utf-8")
                     into.setdefault(script, set()).update(map(tuple, page.function_lines(source, spans)))
+                else:
+                    problems.append(f"{script} is not a page script of this checkout")
     as_lists = lambda found: {name: [list(x) for x in sorted(spans)] for name, spans in sorted(found.items())}
     if problems:
         print(f"  page record not used ({'; '.join(sorted(set(problems)))})", file=sys.stderr)
     return (None if problems or not pages else as_lists(ran)), as_lists(known)
+
+
+def process_tree(pid: int) -> List[int]:
+    """The process, its descendants, and every process of the session it started (Linux, /proc)."""
+    parents: Dict[int, Tuple[int, int]] = {}
+    for stat in Path("/proc").glob("[0-9]*/stat"):
+        try:
+            fields = stat.read_text(encoding="utf-8", errors="replace").rsplit(")", 1)[1].split()
+        except OSError:
+            continue
+        if fields[0] != "Z":
+            parents[int(stat.parent.name)] = (int(fields[1]), int(fields[3]))        # (parent, session)
+    found = {p for p, (_, session) in parents.items() if session == pid} | {pid}
+    while True:
+        more = {p for p, (parent, _) in parents.items() if parent in found} - found
+        if not more:
+            return sorted(found)
+        found |= more
+
+
+def end_tree(proc: subprocess.Popen) -> None:
+    """End a test run and the processes it started, and no other: the list is taken while they still have their parents, then SIGKILL."""
+    pids = process_tree(proc.pid)
+    for p in pids:
+        try:
+            os.kill(p, signal.SIGKILL)
+        except OSError:
+            pass
+    proc.wait()
 
 
 def recorded_pids(folder: Path) -> List[int]:
@@ -207,7 +242,7 @@ def summary_problem(log_text: str) -> Optional[str]:
     return "pytest reported " + ", ".join(f"{v} {k}" for k, v in short.items()) if short else None
 
 
-def run_one(root: Path, test_file: str, work: Path, app_features: str, extra: List[str]) -> dict:
+def run_one(root: Path, test_file: str, work: Path, app_features: str, extra: List[str], file_timeout: float = FILE_TIMEOUT) -> dict:
     folder = work / test_file.replace("/", "__")
     if folder.exists():
         for old in folder.iterdir():
@@ -224,8 +259,18 @@ def run_one(root: Path, test_file: str, work: Path, app_features: str, extra: Li
            "PYTHONPATH": str(HOOK_DIR) + (os.pathsep + inherited if inherited else "")}
     started = time.time()
     with open(folder / "pytest.log", "w", encoding="utf-8") as log:
-        proc = subprocess.run([sys.executable, "-m", "pytest", test_file, "-q", "-p", "no:cacheprovider", "-p", "page_coverage", *extra],
-                              cwd=root, env=env, stdout=log, stderr=subprocess.STDOUT)
+        # a session of its own: the run and everything it starts can be found and ended, and nothing else
+        proc = subprocess.Popen([sys.executable, "-m", "pytest", test_file, "-q", "-p", "no:cacheprovider", "-p", "page_coverage", *extra],
+                                cwd=root, env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+        over = False
+        try:
+            proc.wait(timeout=file_timeout)
+        except subprocess.TimeoutExpired:
+            over = True
+            end_tree(proc)
+        except BaseException:                   # the map run is stopped: its test run must not live on
+            end_tree(proc)
+            raise
     seconds = round(time.time() - started, 1)
     pids = recorded_pids(folder)
     still = wait_for_processes(pids)
@@ -236,7 +281,13 @@ def run_one(root: Path, test_file: str, work: Path, app_features: str, extra: Li
     if problem:
         status = f"incomplete: {problem}" + ("" if proc.returncode == 0 else f" ({status})")
     js, js_functions = read_page_record(folder, root, _load_page())
-    return {"status": status, "exit": proc.returncode, "seconds": seconds, "files": read_coverage(folder, root), "reads": read_reads(folder),
+    try:
+        files = read_coverage(folder, root)
+    except Exception as e:                      # a killed process may leave a half-written data file
+        files, status = {}, f"incomplete: the coverage data cannot be read ({type(e).__name__}) ({status})"
+    if over:
+        status, js = f"failed: over the time limit of {file_timeout:.0f} s, ended", None
+    return {"status": status, "exit": 124 if over else proc.returncode, "seconds": seconds, "files": files, "reads": read_reads(folder),
             "js": js, "js_functions": js_functions}
 
 
@@ -249,6 +300,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--app-features", default="qa", help="SPARMVET_APP_FEATURES of the run (default: qa, as the browser tests require)")
     parser.add_argument("--allow-dirty", action="store_true", help="make the map from a checkout with uncommitted changes (it then holds the lines of no commit: not for the nightly)")
     parser.add_argument("--pytest-arg", action="append", default=[], help="an extra argument for every pytest run (repeat it)")
+    parser.add_argument("--file-timeout", type=float, default=FILE_TIMEOUT, help=f"seconds one test file may take; then it is ended and counted as failed (default {FILE_TIMEOUT:.0f})")
     args = parser.parse_args(argv)
 
     root = Path(args.project_root).resolve()
@@ -280,24 +332,38 @@ def main(argv: Optional[List[str]] = None) -> int:
     incomplete: List[str] = []
     began = time.time()
     js_functions: Dict[str, set] = {}
-    for i, test_file in enumerate(wanted, 1):
-        record = run_one(root, test_file, work, args.app_features, args.pytest_arg)
-        for script, spans in record.pop("js_functions").items():
-            js_functions.setdefault(script, set()).update(map(tuple, spans))
-        tests[test_file] = record
-        print(f"[{i}/{len(wanted)}] {test_file}: {record['status']} in {record['seconds']} s, {len(record['files'])} source files, {len(record['reads'])} data files read", file=sys.stderr, flush=True)
-        if record["exit"] != 0:
-            failed.append(test_file)
-        elif record["status"] != "passed":
-            incomplete.append(f"{test_file}: {record['status']}")
-    result = {"format": MAP_FORMAT, "commit": git(root, "rev-parse", "HEAD"), "dirty": bool(dirty), "created": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-              "partial": bool(args.files), "app_features": args.app_features, "total_seconds": round(time.time() - began, 1), "tests": tests,
-              "js_functions": {name: [list(x) for x in sorted(spans)] for name, spans in sorted(js_functions.items())}}
+    commit = git(root, "rev-parse", "HEAD")
     map_path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = map_path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(result, separators=(",", ":")), encoding="utf-8")
-    tmp.replace(map_path)
-    print(f"map written: {map_path} (commit {result['commit'][:8]}, {len(tests)} files, {result['total_seconds']} s); logs: {work}", file=sys.stderr)
+
+    def write_map(unfinished: bool) -> None:
+        result = {"format": MAP_FORMAT, "commit": commit, "dirty": bool(dirty), "created": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                  "unfinished": unfinished, "partial": bool(args.files), "app_features": args.app_features, "total_seconds": round(time.time() - began, 1), "tests": tests,
+                  "js_functions": {name: [list(x) for x in sorted(spans)] for name, spans in sorted(js_functions.items())}}
+        tmp = map_path.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(result, separators=(",", ":")), encoding="utf-8")
+        tmp.replace(map_path)
+
+    def stop(*_):
+        raise SystemExit("the map run was stopped; the map says it is unfinished")
+    previous = signal.signal(signal.SIGTERM, stop)
+    try:
+        write_map(True)
+        for i, test_file in enumerate(wanted, 1):
+            record = run_one(root, test_file, work, args.app_features, args.pytest_arg, args.file_timeout)
+            for script, spans in record.pop("js_functions").items():
+                js_functions.setdefault(script, set()).update(map(tuple, spans))
+            tests[test_file] = record
+            write_map(True)
+            print(f"[{i}/{len(wanted)}] {test_file}: {record['status']} in {record['seconds']} s, {len(record['files'])} source files, {len(record['reads'])} data files read",
+                  file=sys.stderr, flush=True)
+            if record["exit"] != 0:
+                failed.append(test_file)
+            elif record["status"] != "passed":
+                incomplete.append(f"{test_file}: {record['status']}")
+        write_map(False)
+    finally:
+        signal.signal(signal.SIGTERM, previous)
+    print(f"map written: {map_path} (commit {commit[:8]}, {len(tests)} files, {round(time.time() - began, 1)} s); logs: {work}", file=sys.stderr)
     for f in failed:
         print(f"FAILED {f}")
     for f in incomplete:

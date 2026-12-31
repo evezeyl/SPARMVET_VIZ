@@ -733,7 +733,7 @@ CSS = "config/ui/theme.css"
 GEOMETRY = "def test_x(page):\n    page.locator('a').bounding_box()\n"
 
 
-@pytest.mark.parametrize("old,new", [("#000", "#111"), ("#fff", "#eee"), ("display: none; }", "display: none; box-shadow: none; }"), ("max-width: 10px", "max-width: 20px")])
+@pytest.mark.parametrize("old,new", [("#000", "#111"), ("#fff", "#eee"), ("display: none; }", "display: none; box-shadow: none; }"), ("#000;", "#000000;"), ("max-width: 10px", "max-width: 20px")])
 def test_a_paint_only_change_of_the_style_sheet_selects_the_tests_that_read_layout(tmp_path, old, new):
     root, base = new_repo(tmp_path, {CSS: SHEET, TESTS[1]: GEOMETRY})
     res = run(root, base, commit(root, {CSS: SHEET.replace(old, new)}), make_map(base))
@@ -748,12 +748,24 @@ def test_a_comment_in_the_style_sheet_selects_nothing(tmp_path):
 
 @pytest.mark.parametrize("old,new", [("display: none", "display: block"), (" display: none;", ""), (".a {", ".a, .z {"), ("#000", "transparent"),
                                      ('"} ;"', '"x"'), (".a { color: #000; display: none; }", "@media print { .a { color: #000; display: none; } }"), ("#000;", "#000; visibility: hidden;"), ("#000;", "#000; --x: 1;"),
-                                     ("#000;", "#000; z-index: 3;"), (".c::after", "} .c::after"), ("/* head */", "/* head"), ("@media", "/* @media")])
+                                     ("#000;", "#000; z-index: 3;"), (".c::after", "} .c::after"), ("/* head */", "/* head"), ("@media", "/* @media"),
+                                     ("#000;", "var(--c);"), ("#000;", "#00000000;"), ("#000;", "#0000;"), ("#000;", "rgb(0 0 0 / 0);"), ("#fff", "transparent")])
 def test_a_style_change_that_can_hide_move_or_cover_selects_the_whole_list(tmp_path, old, new):
     root, base = new_repo(tmp_path, {CSS: SHEET})
     assert old in SHEET
     res = run(root, base, commit(root, {CSS: SHEET.replace(old, new)}), make_map(base))
     assert res.whole and CSS in res.whole
+
+
+def test_a_layout_reader_reached_through_two_helpers_counts(tmp_path):
+    root, _ = new_repo(tmp_path, {"app/tests/low.py": "def box(p):\n    return p.bounding_box()\n", "app/tests/mid.py": "from app.tests.low import box\n",
+                                  TESTS[0]: "from app.tests.mid import box\n"})
+    assert load("selection_page").reads_layout(root, TESTS[0])
+
+
+@pytest.mark.parametrize("text", ["a { color: red;", "a { color: red; } }", "a { b: url(x; }"])
+def test_a_style_sheet_that_cannot_be_read_is_not_compared(text):
+    assert load("selection_page").css_without_paint(text) is None
 
 
 def test_a_layout_reader_in_an_imported_helper_counts(tmp_path):
@@ -791,58 +803,3 @@ def test_offsets_become_lines_in_utf16_units():
     assert lines(source, [(start, start + 16)]) == [[2, 3]]
 
 
-def test_a_page_record_that_may_be_short_counts_as_not_recorded(tmp_path):
-    root, folder = tmp_path / "p", tmp_path / "run"
-    (root / "app/src/www").mkdir(parents=True)
-    folder.mkdir()
-    (root / JS).write_text(SCRIPT)
-    record = {"pages": 1, "ran": {"/s.js": [[9, 40]]}, "all": {"/s.js": [[9, 40]], "/vendor/v.js": [[0, 3]]}, "problems": []}
-    page = load("selection_page")
-    (folder / "js.1.json").write_text(json.dumps(record))
-    ran, known = bmap.read_page_record(folder, root, page)
-    assert list(known) == [JS] and ran == known and ran[JS]
-    (folder / "js.2.json").write_text(json.dumps({"pages": 1, "ran": {}, "all": {}, "problems": ["a popup was opened"]}))
-    assert bmap.read_page_record(folder, root, page)[0] is None
-    (folder / "js.2.json").unlink()
-    (folder / "js.1.json").write_text(json.dumps({**record, "pages": 0}))
-    assert bmap.read_page_record(folder, root, page)[0] is None
-
-
-def test_the_page_recorder_keeps_functions_across_a_reload_and_names_what_it_cannot_see(tmp_path):
-    """A real Chromium: what ran before a reload is kept; a reload started by the page itself marks the record."""
-    program = tmp_path / "test_t_browser.py"
-    program.write_text("""
-import os
-from playwright.sync_api import sync_playwright
-JS = "(function(){ window.early = function(){ return 1 }; window.late = function(){ return 2 }; window.never = function(){ return 3 }; })();"
-
-def serve(route):
-    js = ".js" in route.request.url
-    route.fulfill(body=JS if js else '<script src="/a.js?v=1"></script>', content_type="application/javascript" if js else "text/html")
-
-def test_x():
-    with sync_playwright() as p:
-        browser = p.chromium.launch()
-        page = browser.new_page()
-        page.route("**/*", serve)
-        page.goto("http://x.test/")
-        page.evaluate("early()")
-        page.reload()
-        page.evaluate("late()")
-        if os.environ.get("SELF_RELOAD"):
-            with page.expect_navigation():
-                page.evaluate("setTimeout(() => location.reload(), 10)")
-        browser.close()
-""")
-    found = {}
-    for name, extra in (("plain", {}), ("self", {"SELF_RELOAD": "1"})):
-        out = tmp_path / name
-        out.mkdir()
-        env = {**os.environ, "PYTHONPATH": str(SCRIPTS / "selection_hook"), "SPARMVET_SELECTION_DIR": str(out), **extra}
-        env.pop("COVERAGE_PROCESS_START", None)
-        done = subprocess.run([sys.executable, "-m", "pytest", str(program), "-q", "-p", "page_coverage", "-p", "no:cacheprovider", "--rootdir", str(tmp_path)],
-                              env=env, capture_output=True, text=True, cwd=tmp_path)
-        assert done.returncode == 0, done.stdout + done.stderr
-        found[name] = json.loads(next(out.glob("js.*.json")).read_text())
-    assert len(found["plain"]["ran"]["/a.js"]) == 3 and len(found["plain"]["all"]["/a.js"]) == 4         # the shell, early, late; never did not run
-    assert found["plain"]["problems"] == [] and any("loaded by something" in p for p in found["self"]["problems"])

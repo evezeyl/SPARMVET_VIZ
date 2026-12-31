@@ -45,12 +45,16 @@ PAINT_ONLY = frozenset({
 _TOKEN = re.compile(r"/\*.*?\*/|\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'|[{};()]|/|[^{};()\"'/]+|.", re.S)
 
 
+# A value that may make something vanish, or that cannot be judged here: transparent, a colour with alpha (rgba, hsla, a slash, 4 or 8 hex digits), a variable.
+_MAY_VANISH = re.compile(r"transparent|rgba|hsla|/|var\(|#(?:[0-9a-f]{4}){1,2}(?![0-9a-f])")
+
+
 def _paint(declaration: str) -> bool:
     name, colon, value = declaration.partition(":")
     name, value = name.strip().lower(), value.strip().lower()
     if not colon or name not in PAINT_ONLY:
         return False
-    return not (name == "color" and ("transparent" in value or "rgba" in value or "hsla" in value))     # text that may vanish
+    return not _MAY_VANISH.search(value)
 
 
 def css_without_paint(text: str) -> Optional[list]:
@@ -107,18 +111,23 @@ _HELPER = re.compile(r"^\s*(?:from\s+app\.tests(?:\.(\w+))?\s+import\s+([\w, ()]
 
 
 def reads_layout(root: Path, test: str) -> bool:
-    """True when the test file, or a helper of app/tests it imports (one level), reads geometry or computed style; True when it cannot be read."""
-    try:
-        text = (root / test).read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
-        return True
-    texts = [text]
-    for module, names, direct in _HELPER.findall(text):
-        for name in [module or direct] if (module or direct) else re.findall(r"\w+", names):
-            helper = root / "app" / "tests" / f"{name}.py"
-            if helper.is_file():
-                texts.append(helper.read_text(encoding="utf-8", errors="replace"))
-    return any(LAYOUT_READERS.search(t) for t in texts)
+    """True when the test file, or a helper of app/tests it imports (directly or through another helper), reads geometry or computed style; True when it cannot be read."""
+    seen, waiting = set(), [root / test]
+    while waiting:
+        path = waiting.pop()
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            return True
+        if LAYOUT_READERS.search(text):
+            return True
+        for module, names, direct in _HELPER.findall(text):
+            for name in [module or direct] if (module or direct) else re.findall(r"\w+", names):
+                helper = root / "app" / "tests" / f"{name}.py"
+                if helper not in seen and helper.is_file():
+                    seen.add(helper)
+                    waiting.append(helper)
+    return False
 
 
 # ---------------------------------------------------------------- pyproject.toml
