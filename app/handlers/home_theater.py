@@ -1353,8 +1353,7 @@ def define_server(input, output, session, *,
 
     def _dialog_table_identity(spec: dict | None, tier: str):
         """Which table `_resolve_active_lf(spec, tier)` reads, for the filter form: the stored table (`stored_table_identity`), or for the
-        Source choice the source table (`source_table_identity`); None when the plot names no table (the table then comes from the app's
-        open anchor, which no key of this view describes)."""
+        Source choice the source table (`source_table_identity`); None when the plot names no table."""
         if _in_audit():
             # Audit mode (slice 3a): the table is the one SHOWN, not the open plot's; the audit steps that change it are part of what identifies it
             shown = _audit_viewed_safe()
@@ -2264,7 +2263,9 @@ def define_server(input, output, session, *,
 
     def _recipe_title_text() -> str:
         """The recipe banner text: info.ui_label (the file name when there is none), hidden by branding.show_recipe_name: false in the deployment file
-        (D-0410, D-0470, D-0474). It reads nothing from the app features file and not info.subtitle (D-0482)."""
+        (D-0410, D-0470, D-0474). It reads nothing from the app features file and not info.subtitle (D-0482). Empty when no recipe is chosen."""
+        if not chosen_recipe():      # the title can be drawn before the effect that takes the mode row away has run
+            return ""
         return recipe_banner_title(active_cfg().raw_config.get("info"), _open_recipe_id(), bootloader.show_recipe_name())
 
     # The mode row exists while HOME shows its theater (MODE-ROW-REDRAW-1). It is its own output above `dynamic_tabs`: the radio is mounted by an output that is

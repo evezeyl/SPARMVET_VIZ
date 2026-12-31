@@ -93,3 +93,13 @@ def test_the_empty_recipe_ends_the_wish_to_follow_a_made_place(tmp_path, monkeyp
         wish.set(({"id": "made"}, "tiny", "added"))
         follow()
         assert wish.get() is None
+
+
+def test_the_empty_recipe_leaves_the_title_of_the_mode_row_empty(tmp_path, monkeypatch):
+    """The title can be drawn before the effect that takes the mode row away has run: it says nothing, and nothing raises."""
+    h = Home(world_of(tmp_path), monkeypatch, mode="audit", flags=AUDIT, subtab=f"subtab_{PLOT}")
+    with reactive.isolate():
+        h.effects["_sync_mode_row_shown"]()
+        assert "banner-title" in str(h.outputs["home_mode_title_ui"]()), "the row is shown and holds a title"
+        h.inputs["data_analysis_recipe_id"] = ""
+        assert "banner-title" not in str(h.outputs["home_mode_title_ui"]())
