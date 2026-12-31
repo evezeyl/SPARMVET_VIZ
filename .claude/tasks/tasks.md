@@ -161,7 +161,7 @@ Waits for a merge, or partly built (merge 11 is in dev with merge 12):
 Being built:
 
 - [ ] **RIGHT-PANEL-WISHES-CHECK** `[sonnet/low]`: a folded box keeps its warning in the title (D-1910, `app/tests/test_audit_folds_browser.py:73`). Left (495, M117, M118): check that recipe steps and audit steps differ in colour, little text, a visible insertion point, readable in one ordered list; send pictures to Eve; a new colour only with her yes.
-- [ ] **RECIPES-CANNOT-SAY-FALSE-628** `[opus/high for part 1, then sonnet]`: the demo part is in dev (merge 12; `app/tests/test_demo_figures_without_step.py`). Left (D-2043, D-2084): the testing procedure for guides and the cases as examples for recipe makers.
+- [ ] **RECIPES-CANNOT-SAY-FALSE-628** `[sonnet/low]`: the demo part is in dev (merge 12; `app/tests/test_demo_figures_without_step.py`); the five cases, the questions and the testing procedure are written (D-2043, D-2084; `docs/user_guide/figures_after_a_removal.qmd`, `docs/user_guide/good_practice_recipes.qmd`, `app/tests/test_docs_removal_examples.py`). Left, waits for Eve: the guide `testing/recipes/figshare_integration_guide.md` has under "Do" to keep one kind of result at 'tests, one line per test (T1)'; run, it makes every bar of "Test results per antibiotic" 100 %.
 
 To build:
 
