@@ -1680,6 +1680,8 @@ def define_server(input, output, session, *,
         def _plot_facts_ui():
             """What the app says about the figure as it is now: the audit steps that change it (Audit mode, not under a trial), the rows it does not draw, the warnings of its drawing."""
             home_mode.get()      # as the figure above it
+            if not chosen_recipe():      # as the cell: there is no figure to say anything about
+                return ui.div()
             picture = _picture()
             lines = list(picture.lines)
             before = 0
@@ -2052,6 +2054,8 @@ def define_server(input, output, session, *,
         def _plot_cell_ui():
             _home_visits.get()     # drawn again when HOME returns from another user space, so that the folded plot panel is as the user left it (the browser would replay the last draw)
             home_mode.get()        # drawn again at every change of mode: the page forgot the last draw (`home_return.MODE_OUTPUTS`)
+            if not chosen_recipe():      # the empty choice: the mounted cell is drawn once more and there is no recipe to keep a fold under
+                return ui.div()
             _picked_holder = _pick_holder()
             if _picked_holder:
                 # D-1397, D-1413, D-1416: a table is picked in the Tables section: the plot area draws no plot; it lists the plots built from the table, or says there is none. The table is in the Data Preview below.
@@ -2117,6 +2121,8 @@ def define_server(input, output, session, *,
             if home_state is None or val is None:      # None: the page has not told the app yet. A folded panel is an answer ([])
                 return
             with reactive.isolate():      # only a report of the page runs this: the key and the state are read without being followed, or a change of mode or recipe would write the old fold under the new key
+                if not chosen_recipe():      # a report that arrives after the empty choice: an error here would end the session
+                    return
                 key = _collapse_key(p_id)
                 _hs = home_state.get()
             _state = dict(_hs.get("plot_collapse_state", {}))

@@ -69,3 +69,27 @@ def test_a_change_of_mode_or_recipe_does_not_write_the_old_fold_under_the_new_ke
         asyncio.run(run())
     finally:
         tracker.destroy()
+
+
+def test_the_empty_recipe_leaves_the_plot_cell_its_lines_and_its_fold_alone(tmp_path, monkeypatch):
+    """Choosing the empty recipe draws the mounted outputs once more and a late report of a fold can still arrive: nothing raises, and no fold is written."""
+    page = mock.MagicMock()
+    getattr(page, f"plot_acc_{PLOT}").return_value = []
+    h = Home(world_of(tmp_path), monkeypatch, mode="audit", flags=AUDIT, subtab=f"subtab_{PLOT}", input_=page)
+    h.inputs["data_analysis_recipe_id"] = ""
+    with reactive.isolate():
+        for output in (f"plot_cell_{PLOT}", f"plot_facts_{PLOT}"):
+            assert "accordion" not in str(h.outputs[output]())
+        h.effects["_track_plot_collapse"]()
+        assert not h.home_state.get().get("plot_collapse_state")
+
+
+def test_the_empty_recipe_ends_the_wish_to_follow_a_made_place(tmp_path, monkeypatch):
+    h = Home(world_of(tmp_path), monkeypatch, mode="audit", flags=AUDIT, subtab=f"subtab_{PLOT}")
+    follow = h.effects["_follow_made_place"]
+    wish = dict(zip(follow.__code__.co_freevars, (cell.cell_contents for cell in follow.__closure__)))["_follow"]
+    h.inputs["data_analysis_recipe_id"] = ""
+    with reactive.isolate():
+        wish.set(({"id": "made"}, "tiny", "added"))
+        follow()
+        assert wish.get() is None
