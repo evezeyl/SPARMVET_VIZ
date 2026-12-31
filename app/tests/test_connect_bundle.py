@@ -64,8 +64,9 @@ def test_the_upload_holds_the_listed_files_and_nothing_of_this_computer(tmp_path
     private = ["USER_DIRECTORY/my_lab_table.tsv", "tmpAI/agent_notes.txt", "tmp/scratch_table.tsv", ".claude/worktrees/w/wt_file.py", "app/untracked.txt", "recipes_of_mine.yaml"]
     _plant(tree, private)
     _plant(tree, [f"{BUNDLE}/left_from_before.txt", f"{BUNDLE}/rsconnect-python/sparmvet.json"])
-    _program(tree / ".venv/bin/python", 'case "$1 $2" in\n  "-c from app.src.main"*) : ;;\n  "-m rsconnect") printf "%s\\n" "$@" > ../args.txt; (cd "$5" && find . -type f) > ../uploaded.txt ;;\n'
-                                        f'  *) exec "{sys.executable}" "$@" ;;\nesac\n')
+    # a stand-in program of the temporary checkout, written here; nothing of the repository's .venv is started
+    _program(tree.joinpath(".venv/bin/python"), 'case "$1 $2" in\n  "-c from app.src.main"*) : ;;\n  "-m rsconnect") printf "%s\\n" "$@" > ../args.txt; (cd "$5" && find . -type f) > ../uploaded.txt ;;\n'
+                                              f'  *) exec "{sys.executable}" "$@" ;;\nesac\n')
     _program(tmp_path / "bin/uv", 'mkdir -p "$4"; touch "$4/$(basename "$5")-0-py3-none-any.whl"; echo "*" > "$4/.gitignore"\n')
     env = {**os.environ, "PATH": f"{tmp_path / 'bin'}{os.pathsep}{os.environ['PATH']}", "CONNECT_SERVER": "https://example.invalid", "CONNECT_API_KEY": "<key>"}
     env.pop("SPARMVET_DEPLOYMENT_PATH", None)
