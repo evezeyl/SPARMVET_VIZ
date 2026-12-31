@@ -13,6 +13,7 @@ import argparse
 import base64
 import contextlib
 import io
+import os
 import sys
 import tempfile
 import zipfile
@@ -24,7 +25,10 @@ RECIPE_ID = "cgmlst_hamming"
 
 
 def draw(out: Path) -> None:
-    """Every plot of the recipe: as HOME shows it and as the export writes it (PNG and SVG)."""
+    """Every plot of the recipe: as HOME shows it and as the export writes it (PNG, SVG and PDF), in a process where the app has started."""
+    import matplotlib   # noqa: F401  (first: matplotlib reads its style file here, from the folder the probe was started in)
+    os.chdir(ROOT)      # the app reads its settings from the project folder
+    import app.src.main  # noqa: F401  (the app's start, as `shiny run` does it)
     from shiny.render._try_render_plot import PlotSizeInfo, try_render_matplotlib
     from _pytest.monkeypatch import MonkeyPatch
 
@@ -47,7 +51,7 @@ def draw(out: Path) -> None:
                 drawn, picture = try_render_matplotlib(draw_plot(PlotEngines(), raw, plot_id, table), plot_size_info=size, allow_global=False, alt=None)
                 assert drawn, plot_id
                 (out / f"home_{plot_id}.png").write_bytes(base64.b64decode(picture["src"].split(",", 1)[1]))
-        for picture_format in ("png", "svg"):
+        for picture_format in ("png", "svg", "pdf"):
             notes, patch = [], MonkeyPatch()
             try:
                 download = _download_function(world, keys, notes, patch, recipe_id=RECIPE_ID, extra_values={"export_plot_format": picture_format})

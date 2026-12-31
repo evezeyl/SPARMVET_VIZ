@@ -7,6 +7,8 @@ draws, but not, for example, how the figure is saved (background, transparency, 
 matplotlib's own defaults, which the recipe and its theme then change. A `backend:` line of the file changes a figure too (text is
 measured by another renderer), so a backend that came from the file is replaced by `agg`, which draws into memory; a backend the program
 or the variable MPLBACKEND chose stays. This is done once, when the library is imported, in this process only; no file is written.
+Not reached: a figure that a program made before it imported the library keeps the backend the file named. The app draws with `agg` whatever
+the file or MPLBACKEND says, because it chooses that backend at its start (`app/src/main.py`).
 
 # @deps
 # provides: function:use_matplotlib_defaults

@@ -9,6 +9,8 @@ The `VizFactory (viz_factory.py)` library provides a high-level, declarative int
 - **Input**: `pl.LazyFrame` (Polars) and a Dictionary (Data analysis recipe) following the SPARMVET visualization spec.
 - **Output**: A `ggplot` object (Plotnine) ready for rendering or export.
 
+Importing `viz_factory` sets matplotlib's settings of the whole program back to matplotlib's own defaults, so a script sets its own matplotlib settings after the import.
+
 ## Tiered Data Consumption
 
 The `VizFactory (viz_factory.py)` is agnostic to the analytical depth of the incoming data, relying on the **Tier 2 (Branch)** or **Tier 1 (Anchor)** provided by the Transformer.
