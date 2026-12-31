@@ -18,7 +18,7 @@ What a person does and sees, on the demo `1_test_data_ST22_dummy` (Exploration i
 - Show of another plot swaps the figure: the first plot is no longer on the page (it is not drawn), the second is; Compare labels the panes of the plot shown;
 - Show of a table: no figure, a note that says it is a table and names the plots built from it, no Compare switch; showing a plot again brings both back;
 - the right panel names the item shown and lists the steps written at that table or above it; for a plot the steps it is built from;
-- a step added (Try, then Add to audit pipeline) goes to the plot SHOWN (which was not the tab of Exploration), and not to the tab's plot;
+- a step added (Try, then Confirm and add) goes to the plot SHOWN (which was not the tab of Exploration), and not to the tab's plot;
 - a table shown offers a Try on a staged condition and a drop of deselected columns (D-0878: a drop is offered at T1 and T2 as well as at the table a plot reads);
 - a restored session opens in Audit mode with the open plot of the tab shown.
 

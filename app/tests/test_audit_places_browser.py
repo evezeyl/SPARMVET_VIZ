@@ -4,7 +4,7 @@ Run (qa app features: every flag on, ghost save off):
     PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_audit_places_browser.py -q
 
 FLOW-3 (2026-11-27): the dialog of "Send to Audit" is gone, so a step at a table is written the one way: SHOW the table (Path of the data), build the condition on it, Try, reason,
-Add to audit pipeline (`browser_view.add_condition_step`); the dialog's own test (the nested choice refused, the lines offered) is gone with it (the rule is tested headless:
+Confirm and add (`browser_view.add_condition_step`); the dialog's own test (the nested choice refused, the lines offered) is gone with it (the rule is tested headless:
 `test_audit_try.py`, `libs/utils/tests/test_rule_of_places.py`).
 
 What a person does on the demo `1_test_data_ST22_dummy`, and sees (D-0535: "the user must be able to choose, through the scope, where the step is added"):
@@ -87,7 +87,7 @@ def _close_notices(page: Page) -> None:
 
 
 def _add_step_at(page: Page, place: str, column: str = "identity", op: str = "lt", value=99, reason: str = REASON) -> None:
-    """FLOW-3: write a filter at `place` the one way: show the place (nothing else chosen), build the condition on the table shown, Try, mark "User verified", reason, Add to audit pipeline;
+    """FLOW-3: write a filter at `place` the one way: show the place (nothing else chosen), build the condition on the table shown, Try, mark "User verified", reason, Confirm and add;
     then show the AMR plot again, as the old dialog left the page (the table the plot reads on screen)."""
     show_place(page, place, keep_chosen=False)
     add_condition_step(page, column, op, value, reason, expected_places=1)
@@ -259,7 +259,7 @@ def test_the_added_lines_of_resfinder_are_removed_by_a_filter_on_its_marker_at_t
 
 
 def test_a_column_drop_at_the_result_data_of_the_plot_is_tried_and_added_and_the_bin_gives_the_column_back(ready: Page, expected):
-    """FLOW-3: the column drop has the one way in (the column chooser, "Try the drop", the same panel, reason, Add to audit pipeline). A drop is offered at a table (T1, T2) and at the table a plot reads (D-0878), so the
+    """FLOW-3: the column drop has the one way in (the column chooser, "Try the drop", the same panel, reason, Confirm and add). A drop is offered at a table (T1, T2) and at the table a plot reads (D-0878), so the
     refusal of a key a later join reads (D-0358, by place) is not driven here at a table (it is tested headless: `test_audit_join_key_drops.py`, `libs/utils/tests/test_key_drop.py`, the engine's
     `test_audit_trial.py`)."""
     page = ready

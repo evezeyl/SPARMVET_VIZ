@@ -20,7 +20,7 @@ Consumed by: app/handlers/export_handlers.py (README.txt, report.qmd, audit_step
 """
 from __future__ import annotations
 
-from typing import Any, Dict, List, Mapping, Optional, Sequence
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
 
 from app.modules.audit_log import EVENT_ADDED, ids_shortened
 from app.modules.audit_try import stage_sentence
@@ -168,8 +168,8 @@ def samples_removed_words(fact: Mapping[str, Any]) -> str:
     return f"{fact['samples_removed']} ({fact['samples_note']})" if fact.get("samples_note") else str(fact["samples_removed"])
 
 
-def readme_line(number: int, fact: Mapping[str, Any], entity: EntityWords) -> str:
+def readme_line(number: int, fact: Mapping[str, Any], entity: EntityWords, plot_name: Callable[[str], str] = str) -> str:
     """One step of the README: what, where, why, the two counts, the plots and the date."""
-    plots = ", ".join(fact["plots"]) or "none"
+    plots = ", ".join(map(plot_name, fact["plots"])) or "none"
     return (f"  {number}. {fact['what']} -- where: {fact['where']} -- why: {fact['why'] or '(no reason)'} -- rows removed: {rows_removed_words(fact)} -- {entity.plural} removed: {samples_removed_words(fact)}"
             f" -- plots affected: {plots} -- date: {fact['date'] or 'not recorded'}")

@@ -5,7 +5,7 @@ ADAPTED to the decided design (the tests of D-0297 pinned "a key is refused at e
 rule finds nothing to refuse there. These tests prove that HOME ASKS the rule with the place it has and follows its answer (the refusal path is driven by a stand-in answer,
 the real rule is proved elsewhere), and that a key column dropped at a plot is tried and added all the way (the trial, the restore, the export).
 
-FLOW-3 (2026-11-27): the column drop has ONE way in, the trial (`trial_handlers._try_drop`, then "Add to audit pipeline"); the box "Audit drops", the propagation dialog and the Apply
+FLOW-3 (2026-11-27): the column drop has ONE way in, the trial (`trial_handlers._try_drop`, then "Confirm and add"); the box "Audit drops", the propagation dialog and the Apply
 that carried a drop are gone, and with them the tests that ran their closures (the column box, the dialog, the pending list). What they protected is protected now by: the rule is asked
 with the place of the trial and followed (`test_the_trial_of_a_drop_asks_the_rule_*` here and `test_trial_panel_dependencies.py`), several columns at once are tried together,
 a column the app cannot follow is refused with the real sentence, a filter on a key carries the warning (`audit_try.tried_nodes`), and the places that can create a drop (below).

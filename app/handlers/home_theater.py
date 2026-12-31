@@ -3556,7 +3556,7 @@ def define_server(input, output, session, *,
                     return ""
                 plot = step_reach.plot_of_choice(reach)
                 if plot:
-                    return filters_only_plot(step_reach.plot_label_of(raw, plot))
+                    return filters_only_plot(display_names.plot_namer(raw)(plot))
                 if len(places) > 1:
                     return filters_places([_place_name(p) for p in places])
                 table = shown.table

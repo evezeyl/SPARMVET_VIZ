@@ -323,8 +323,8 @@ class TestFilterPipeline:
 
 
 # ---------------------------------------------------------------------------
-# T4-B — The reason gate at "Add to audit pipeline" (AUDIT-GATE-UI-1, FLOW-3): a tried step with no
-# reason cannot be added ("Add to audit pipeline" is disabled and one line says why); typing the reason
+# T4-B — The reason gate at "Confirm and add" (AUDIT-GATE-UI-1, FLOW-3): a tried step with no
+# reason cannot be added ("Confirm and add" is disabled and one line says why); typing the reason
 # unblocks it. Replaces the removed test_reactive_shell.py::test_reactive_audit_gate and the Apply gate
 # of the old way; the gate LOGIC is `audit_add.can_add`, this is the UI-level wiring check.
 # ---------------------------------------------------------------------------

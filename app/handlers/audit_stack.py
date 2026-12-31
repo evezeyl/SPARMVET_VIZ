@@ -197,9 +197,11 @@ def _place_banner(place: str, reach_of: dict, raw: dict, graph=None, folds: Audi
     if not reach_of.get(place):
         return ui.div(head, ui.div("No plot is built from there, so no figure changes. The table changes, and its audited file is in the export (made in Audit mode).", class_="spv-text-xxs text-muted"))
     n = len(reach_of[place])
+    names = display_names.shown_names(raw)      # the names of the box "Samples": the plot's `ui_label` (D-0409), two equal ones told apart by the id
+    plots = ", ".join(display_names.shown_name(names, display_names.PLOT, p) for p in reach_of[place])
     return ui.div(head, ui.tags.details(
         ui.tags.summary(f"{n} plot{'s are' if n != 1 else ' is'} built from there", class_="spv-sec-head spv-reach-head"),
-        ui.div(f"{', '.join(reach_of[place])}.", class_="spv-text-xxs text-muted"),
+        ui.div(f"{plots}.", class_="spv-text-xxs text-muted"),
         class_="spv-reach", open="" if folds is not None and folds.is_open(key) else None, **{"data-fold": key}))
 
 

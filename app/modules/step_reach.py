@@ -11,7 +11,7 @@ When one plot only is built from the place, nothing is offered: the step is writ
 All words are PROVISIONAL (the owner reads them).
 
 # @deps
-# provides: function:readers_of, function:offered, function:choices, function:plot_of_choice, function:choice_problem, function:plan_for, function:reach_sentence, function:effective_choice, function:chosen_of, function:places_of_trial, function:recipe_after, function:plot_label_of, const:ALL, const:ONE_PREFIX, class:ReachPlan
+# provides: function:readers_of, function:offered, function:choices, function:plot_of_choice, function:choice_problem, function:plan_for, function:reach_sentence, function:effective_choice, function:chosen_of, function:places_of_trial, function:recipe_after, const:ALL, const:ONE_PREFIX, class:ReachPlan
 # consumes: libs/utils/src/utils/recipe_graph.py (RecipeGraph), libs/utils/src/utils/step_for_one_plot.py (place_for_one_plot, with_place_for_one_plot, PlacePlan, NoPlaceError, ITSELF, NEW_T2, NEW_T3, NEW_PLOT_STEPS)
 # consumed_by: app/handlers/step_bar_handlers.py, app/handlers/trial_handlers.py, app/modules/step_bar.py, app/tests/test_step_reach.py
 # doc: .claude/design/studies/from_keyword_2026-12/DESIGN.md (sections 3.7, 8.2, 9.3), .claude/knowledge/decision_ledger.md (D-1456, D-1469, D-1475, D-1514, D-1612, D-1613)
@@ -144,13 +144,6 @@ def effective_choice(graph: RecipeGraph, places: Sequence[str], value: Any) -> s
     if offered(graph, places) and isinstance(value, str) and value:
         return value
     return ALL
-
-
-def plot_label_of(raw: Dict[str, Any], plot_id: str) -> str:
-    """The name of a plot as the user reads it: its `ui_label`, else its id."""
-    entry = recipe_tiers.plot_entry(raw, plot_id)
-    label = entry.get("ui_label") if isinstance(entry, dict) else None
-    return str(label) if isinstance(label, str) and label.strip() else plot_id
 
 
 def recipe_after(raw: Dict[str, Any], committed: Sequence[Dict[str, Any]]) -> Dict[str, Any]:

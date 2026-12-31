@@ -23,13 +23,24 @@ def _text(tag) -> str:
 
 
 def test_a_step_at_a_plot_says_the_tier_and_the_label():
-    assert _text(_place_banner("T3:year_distribution_t3", {"T3:year_distribution_t3": ["year_distribution"]}, RAW)) == "Written at T3: Year Distribution (of MLST_with_metadata) 1 plot is built from there year_distribution."
+    assert _text(_place_banner("T3:year_distribution_t3", {"T3:year_distribution_t3": ["year_distribution"]}, RAW)) == "Written at T3: Year Distribution (of MLST_with_metadata) 1 plot is built from there Year Distribution."
 
 
 def test_a_step_at_a_table_says_the_tier_the_table_and_how_many_plots():
     text = _text(_place_banner("T1:ResFinder", {"T1:ResFinder": ["a", "b", "c"]}, RAW))
     assert text == "Written at T1: ResFinder results 3 plots are built from there a, b, c."
     assert _text(_place_banner("T2:mlst_t2", {"T2:mlst_t2": ["p"]}, RAW)) == "Written at T2: mlst_t2 (of MLST_with_metadata) 1 plot is built from there p."
+
+
+def test_the_plots_are_named_as_the_user_knows_them():
+    """D-0409: a plot has one visible name, its `ui_label`; a plot with none, or one the recipe no longer has, is named as the box "Samples" names it (`display_names`), never left out."""
+    text = _text(_place_banner("T1:ResFinder", {"T1:ResFinder": ["year_distribution", "no_label", "gone_plot"]}, RAW))
+    assert text.endswith("3 plots are built from there Year Distribution, no label, gone plot.")      # MUTATION P2: the ids joined as they are
+
+
+def test_two_plots_with_one_label_are_told_apart():
+    raw = {**RAW, "analysis_groups": {"g": {"ui_label": "G", "plots": {"first": {"ui_label": "Counts", "from": "ResFinder"}, "second": {"ui_label": "Counts", "from": "ResFinder"}}}}}
+    assert _text(_place_banner("T1:ResFinder", {"T1:ResFinder": ["first", "second"]}, raw)).endswith("there Counts (first), Counts (second).")
 
 
 def test_a_table_no_plot_reads_says_that_no_figure_changes():
