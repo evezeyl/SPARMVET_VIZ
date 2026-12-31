@@ -50,7 +50,7 @@ history. All current development is Claude Code.
   consistency, UML-model-vs-code consistency, and more. Reports land in `.claude/logs/audits/` (on your computer, not in git) and
   are triaged (fixed or explicitly accepted) before being marked processed — nothing is left
   silently unresolved.
-- **Tests:** a headless suite (`pytest`, ~1,500 tests) and a browser suite (Playwright, driving the
+- **Tests:** a headless suite (`pytest`) and a browser suite (Playwright, driving the
   real running app) are run before any fix is considered done. New fixes get a new regression test,
   and that test is **mutation-tested** — the fix is temporarily reverted to confirm the new test
   actually fails without it, then restored — so a test that would never have caught the bug isn't

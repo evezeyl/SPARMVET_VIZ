@@ -451,8 +451,9 @@ panels:
 
 Known panel types (from `sidebar_registry.py`): `data_analysis_recipe_info`, `deployment_info`,
 `data_analysis_recipe_choice`, `filters`, `data_import`, `export`, `session_management`,
-`audit_stack`, `gallery_search`,
-`notification_log`.
+`tables`, `audit_stack`, `gallery_info`,
+`gallery_main`, `gallery_right_info`, `test_lab`, `test_lab_decisions`,
+`notification_log`, `processing_issues`.
 
 **Source:** `app/modules/sidebar_validator.py → validate()`.
 
