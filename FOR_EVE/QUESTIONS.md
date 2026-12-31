@@ -1838,3 +1838,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **736 (2026-12-31) Short paths written in the deployment file (coordinator questions 198 and 199).** Her answer: A, no code change; the documentation says to write full paths for the style sheet, logo, tab icon and pipeline data file. READING, flagged: question 199 is thereby closed with 'keep as it is'.
 
 **737 (2026-12-31) The script that picks browser tests (coordinator question 206).** Her answer: B, stop here until the release: the basic set before a merge and the whole list after it, as now.
+
+**738 (2026-12-31) The five questions and the BLUEPRINT helper (coordinator question 208).** Her answer: A, the helper asks them. It also says clearly to the user what was done and what was not done, and recommends testing the recipe.
