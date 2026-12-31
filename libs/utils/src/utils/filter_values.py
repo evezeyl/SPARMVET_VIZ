@@ -79,7 +79,7 @@ def duration_ns(text: str) -> Decimal | None:
     return Decimal(m.group(1)) * UNIT_NS[m.group(2)] if m else None
 
 
-def _ordering_key(value: Any, text_numbers: bool):
+def _ordering_key(value: Any):
     """(family, key) of one end of a range as a recipe writes it: numbers, dates, dates and times, times of day, durations; None for anything else."""
     if isinstance(value, bool) or value is None:
         return None
@@ -111,22 +111,20 @@ def _ordering_key(value: Any, text_numbers: bool):
         return "time", _time_ns(text)
     if duration_ns(text) is not None:
         return "duration", duration_ns(text)
-    if text_numbers:
-        try:
-            number = Decimal(text)
-        except ArithmeticError:
-            return None
-        return None if number.is_nan() else ("number", number)
-    return None
+    try:
+        number = Decimal(text)
+    except ArithmeticError:
+        return None
+    return None if number.is_nan() else ("number", number)
 
 
-def reversed_range(low: Any, high: Any, *, text_numbers: bool = True) -> bool:
+def reversed_range(low: Any, high: Any) -> bool:
     """True when both ends of a range are numbers, dates or times of one kind and the first is larger than the second (equal ends are a range).
 
-    `text_numbers` False leaves a number written as text alone (a formula compares a text column as text). Ends that cannot be put in order
+    For the value of a `modif_filter` step, which follows the type of its column (a text of a number or a time is that number or time; a text column takes no range). Ends that cannot be put in order
     without the column (a time with an offset and one without, two kinds, other values) are False: the check of the types speaks for them.
     """
-    first, second = _ordering_key(low, text_numbers), _ordering_key(high, text_numbers)
+    first, second = _ordering_key(low), _ordering_key(high)
     return first is not None and second is not None and first[0] == second[0] and first[1] > second[1]
 
 

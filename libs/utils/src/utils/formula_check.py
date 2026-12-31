@@ -463,7 +463,7 @@ _RANGE_CONSTRUCTORS = {("pl", "date"): datetime.date, ("pl", "datetime"): dateti
 
 
 def _literal_end(node: ast.AST):
-    """The value of one end of a range that is written out (a number, a text, `pl.lit` of one, a date or time built from numbers), else None."""
+    """The value of one end of a range that is written out (a number or a text, bare or in `pl.lit`, a date or time built from numbers), else None."""
     if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Name) and not node.keywords:
         called = (node.func.value.id, node.func.attr)
         if called == ("pl", "lit") and len(node.args) == 1:
@@ -483,7 +483,9 @@ def _literal_end(node: ast.AST):
 
 
 def written_ranges(text) -> List[tuple]:
-    """(first end as written, second end as written, first value, second value) of each `is_between` of a formula whose two ends are written out."""
+    """(first end as written, second end as written, first value, second value) of each `is_between` of a formula whose two ends are numbers, dates or times written out as such.
+
+    A text end is never one: Polars reads a bare text in `is_between` as the NAME of a column, and a text in `pl.lit` is compared as text with a text column, so the order of the two cannot be told from the formula."""
     tree = parse_formula(text)
     if not isinstance(tree, ast.Expression):
         return []
@@ -495,7 +497,7 @@ def written_ranges(text) -> List[tuple]:
         if None in ends:
             continue
         values = [_literal_end(end) for end in ends]
-        if None not in values:
+        if not any(value is None or isinstance(value, str) for value in values):
             found.append((ast.unparse(ends[0]), ast.unparse(ends[1]), values[0], values[1]))
     return found
 

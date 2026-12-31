@@ -57,7 +57,8 @@ def test_the_second_step_is_the_one_named():
 
 @pytest.mark.parametrize("formula", [
     "pl.col('n').is_between(99, 90)", "pl.col('n').is_between(-1, -5)", "~pl.col('n').is_between(upper_bound=1, lower_bound=2)",
-    "pl.col('d').is_between(pl.date(2021, 1, 1), pl.date(2020, 1, 1))", "pl.col('d').is_between(pl.lit('2021-01-01'), pl.lit('2020-01-01'))",
+    "pl.col('d').is_between(pl.date(2021, 1, 1), pl.date(2020, 1, 1))", "pl.col('d').is_between(pl.datetime(2020, 1, 1, 12), pl.datetime(2020, 1, 1, 11))",
+    "pl.col('d').is_between(pl.time(10), pl.time(9, 30))",
     "pl.col('n').is_between(pl.lit(9), 1, closed='left')",
 ])
 def test_a_reversed_range_in_a_formula_is_refused(formula):
@@ -69,7 +70,8 @@ def test_a_reversed_range_in_a_formula_is_refused(formula):
 
 @pytest.mark.parametrize("formula", [
     "pl.col('n').is_between(1, 5)", "pl.col('n').is_between(5, 5)", "pl.col('n').is_between(pl.col('a'), 1)",
-    "pl.col('t').is_between('b', 'a')", "pl.col('t').is_between('9', '10')",
+    "pl.col('n').is_between('2024-02-01', '2024-01-01')", "pl.col('n').is_between('9', '10')", "pl.col('n').is_between('b', 'a')",
+    "pl.col('t').is_between(pl.lit('10d'), pl.lit('9h'))", "pl.col('t').is_between(pl.lit('b'), pl.lit('a'))", "pl.col('n').is_between('z', 1)",
 ])
 def test_a_formula_range_in_order_of_columns_or_of_texts_is_accepted(formula):
     assert st31([{"action": "polars_with_columns", "exprs": {"inside": formula}}]) == []
@@ -90,3 +92,14 @@ def test_the_filter_of_the_engine_still_keeps_no_row_for_a_reversed_range():
     from utils.filter_values import filter_condition
 
     assert pl.DataFrame({"n": [95]}).filter(filter_condition("n", "between", [99, 90], pl.Int64)).height == 0
+
+
+@pytest.mark.parametrize("formula, row", [
+    ("pl.col('n').is_between('2024-02-01', '2024-01-01')", {"n": "2024-01-15", "2024-02-01": "2024-01-01", "2024-01-01": "2024-02-01"}),
+    ("pl.col('t').is_between(pl.lit('10d'), pl.lit('9h'))", {"t": "5d"}),
+])
+def test_the_formulas_let_through_with_texts_do_keep_rows(formula, row):
+    """Why they are let through: Polars reads a bare text as a column, and a `pl.lit` text in text order."""
+    from utils.formula_check import evaluate_formula
+
+    assert pl.DataFrame([row]).select(evaluate_formula(formula)).to_series().to_list() == [True]

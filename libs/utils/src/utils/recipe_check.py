@@ -1459,11 +1459,11 @@ class _Check:
                      f"the first value {value[0]} is larger than the second {value[1]}{named}", "Suggestion: write the smaller value first, [low, high].")
 
     def formula_range_order(self, name: str, step: dict, schema: dict, where: str) -> None:
-        """ST31 for an `is_between` of a formula whose two ends are written out."""
+        """ST31 for an `is_between` of a formula whose two ends are numbers, dates or times written as such."""
         for param, texts in _formula_texts(step, schema):
             for text in texts:
                 for first, second, low, high in written_ranges(text):
-                    if reversed_range(low, high, text_numbers=False):
+                    if reversed_range(low, high):
                         self.add("ST31", f"{where}.{param}", f"the step {name} has a range written the wrong way round in its formula: "
                                  f"the first value {first} of is_between is larger than the second {second}", "Suggestion: write the smaller value first.")
 
