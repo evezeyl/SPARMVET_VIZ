@@ -52,6 +52,7 @@ book:
       - workflows/blueprint_architect.qmd # BLUEPRINT — the screen, the rules, the parts, the Claude helper (ADR-109)
       - workflows/audit_scripts.qmd # Repository audit scripts (hygiene, ADR compliance)
       - reference/developer_how_to.qmd # Repo standard for Issue submission and PRs
+      - reference/add_a_theme.qmd # A look of your own: in a recipe, or a named theme in code
       - reference/ui_style_guide.qmd # CSS panel map, element selectors, style constraints
       - troubleshooting/index.qmd # Startup error catalog — one entry per DeploymentError slug (ADR-078)
       - deployment/deployment_guide.qmd # Deployment guide — deployment file, location keys, connector setup (ADR-048, ADR-074)

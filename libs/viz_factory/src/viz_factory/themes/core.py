@@ -311,7 +311,7 @@ def handle_theme_legend_position(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     return p + theme(legend_position=pos)
 
 
-# The elements a theme_custom value {name: ..., params: ...} can be (D-0050: any other name is refused, never dropped).
+# The elements a theme_custom value {name: ..., params: ...} can be (any other name is refused, never dropped).
 _ELEMENT_BUILDERS = {"element_text": element_text, "element_line": element_line,
                      "element_rect": element_rect, "element_blank": element_blank}
 
