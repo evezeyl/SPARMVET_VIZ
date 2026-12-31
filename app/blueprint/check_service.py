@@ -13,8 +13,8 @@ in (`name_check`, a required argument as in the gate, D-1117, D-1120), like the 
 
 # @deps
 # provides: class:CheckService, class:BuildReport, class:HomeVerdict, class:Finding, function:render_line
-# consumes: app/shared/gate.py (validate_data_analysis_recipe, check_data, graph_of), app/shared/catalogues.py (checker_catalogs), app/blueprint/draft_reader.py, app/blueprint/problem_form.py, libs/utils/src/utils/recipe_loader.py (load_recipe, check_recipe_file), libs/utils/src/utils/recipe_check.py (check_recipe)
-# consumed_by: app/tests/test_blueprint_check_service.py, app/blueprint/helper_request.py, app/blueprint/helper_tab.py
+# consumes: app/shared/gate.py (validate_data_analysis_recipe, check_data, graph_of), app/shared/catalogues.py (checker_catalogs), app/blueprint/draft_reader.py, app/blueprint/problem_form.py, libs/utils/src/utils/recipe_loader.py (load_recipe, check_recipe_file), libs/utils/src/utils/id_completion.py (not_in_metadata_line, not_in_metadata_effect), libs/utils/src/utils/entity_words.py (entity_words), libs/utils/src/utils/recipe_check.py (check_recipe)
+# consumed_by: app/tests/test_blueprint_check_service.py, app/blueprint/helper_request.py, app/blueprint/helper_tab.py, app/blueprint/screen_model.py
 # doc: .claude/design/studies/blueprint_2026-12/round2/design.md (section 5), .claude/knowledge/decision_ledger.md (D-1136, D-1137, D-1222, D-0773)
 # @end_deps
 """
@@ -28,7 +28,9 @@ from app.blueprint.draft_reader import DraftTableReader
 from app.blueprint.problem_form import FormNode, form_node
 from app.shared.catalogues import checker_catalogs
 from app.shared.gate import (DataAnalysisRecipeProblem, NameCheck, check_data, graph_of, validate_data_analysis_recipe)
+from utils.entity_words import entity_words
 from utils.fix_text import with_fix
+from utils.id_completion import not_in_metadata_effect, not_in_metadata_line
 from utils.recipe_check import check_recipe
 from utils.recipe_loader import load_recipe
 from utils.recipe_place import RecipeLines, with_place
@@ -150,11 +152,34 @@ class CheckService:
                                                                  "This is a fault of the app, not of the recipe: report it."),), check_failed=failed)
         return HomeVerdict(False, (), tuple(data.problems), tuple(data.warnings))
 
-    def data_check(self, recipe_file: Union[str, Path]):
-        """HOME's data check (`app.shared.gate.check_data`) on the draft's example data, without the checks of the ids (HOME makes those once, at the opening). Raises what the check
-        raises: the caller says that the check could not run."""
+    def data_check(self, recipe_file: Union[str, Path], with_ids: bool = False):
+        """HOME's data check (`app.shared.gate.check_data`) on the draft's example data; the checks of the ids only when asked (`metadata_id_lines`: the check line is made at
+        every change and does not need them). Raises what the check raises: the caller says that the check could not run."""
         path = Path(recipe_file)
         reader = DraftTableReader(path, self.data_folders)
         with reader.look():
-            return check_data(path, reader, with_ids=False, correctable=path)
+            return check_data(path, reader, with_ids=with_ids, correctable=path)
+
+    # -- on request: the ids of the example data that are not in the metadata ----------------------------------------------------------------------------------
+    def metadata_id_lines(self, recipe_file: Union[str, Path]) -> tuple:
+        """HOME's sentences about the ids of the example data that are not in the metadata (D-0568, D-0569): one line per table that names them, then what that does.
+        Empty when the recipe has no metadata, there are none, or no table takes part. They inform only. When the ids cannot be compared this is said, never left out. HOME's ways to fix it (Data
+        Import, audit steps) are not said: BLUEPRINT has neither."""
+        path = Path(recipe_file)
+        raw, _ = load_recipe(path)
+        if not isinstance(raw, dict) or not isinstance(raw.get("metadata_schema"), dict):
+            return ()      # no metadata, nothing to say about it (a recipe that does not read is refused by the verdict)
+        words = entity_words(raw)
+        unknown = f"It is not known whether every {words.noun} of the example data is in the metadata"
+        try:
+            data = self.data_check(path, with_ids=True)
+        except (Exception, SystemExit) as exc:
+            return (f"{unknown}: the check could not run ({type(exc).__name__}: {exc}).",)
+        if data.ids_error:
+            return (f"{unknown}: {data.ids_error}",)
+        tables = [t for t in data.ids.tables if t.not_in_metadata] if data.ids is not None else []
+        if not tables:
+            return ()
+        one = len({i for t in tables for i in t.not_in_metadata}) == 1
+        return (*(not_in_metadata_line(t.table, t.not_in_metadata, words, has_log=False) for t in tables), not_in_metadata_effect(one, words))
 

@@ -395,6 +395,12 @@ class ScreenModel(FormParts):
     def home_says(self) -> HomeVerdict:
         return self._kept("home", lambda: self.check.home_would_say(self.session.recipe_file))
 
+    def metadata_id_lines(self) -> Tuple[str, ...]:
+        """The sentences about ids of the example data that are not in the metadata, for "What HOME would say"; none when HOME would refuse the recipe."""
+        if self.home_says().refused:
+            return ()
+        return self._kept("ids", lambda: self.check.metadata_id_lines(self.session.recipe_file))
+
     def missing_data(self) -> Dict[str, str]:
         """{table: why} for the tables read from a file (data, look-up and metadata) with no usable example data (item 670): nothing listed, or the listed file is
         refused or not there."""

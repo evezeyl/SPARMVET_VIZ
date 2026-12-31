@@ -438,7 +438,9 @@ A branch is made at the END of a tier: a new join, a new plot, or a copy of a pl
 
 ## Validation — checking your data analysis recipe
 
-BLUEPRINT checks the recipe after each change. The check line at the top gives the count, and **See why** shows **What HOME would say**: HOME's own message for the recipe. The problems are listed in the **Alerts** panel on the left.
+BLUEPRINT checks the recipe after each change. The check line at the top gives the count, and **See why** shows **What HOME would say**: HOME's own message for the recipe. When the example data holds ids that are not in the metadata, the same sentences as HOME's warning name them there; they only inform. The problems are listed in the **Alerts** panel on the left.
+
+The Claude helper is told to ask you five questions about each step it adds or changes, on what a figure says after a line is removed. It runs no step and tests nothing, so test your recipe yourself ([Test your recipe](good_practice_recipes.qmd#test-your-recipe-before-you-write-do-and-do-not-do)).
 
 Common problems and how to fix them:
 

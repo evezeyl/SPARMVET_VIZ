@@ -1390,7 +1390,9 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             return ui.div()
         sentence, lines = m.opening_words()
         report = m.run_report()
-        return ui.div(ui.strong("What HOME would say: "), m.home_says().text, ui.div(sentence, id=ns("home_figures")),
+        return ui.div(ui.strong("What HOME would say: "), m.home_says().text,
+                      *(ui.div(line, class_="spv-bp-nodenote", **{"data-part": "ids not in the metadata"}) for line in m.metadata_id_lines()),
+                      ui.div(sentence, id=ns("home_figures")),
                       *(_run_lines(report.lines) if report is not None else [ui.div(line, class_="spv-bp-nodenote") for line in lines]),
                       class_="spv-bp-note", id=ns("home_says"))
 

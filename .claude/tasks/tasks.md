@@ -18,9 +18,9 @@ The sort was made from a check of each task by agents and a second reading by th
 - [ ] **GUIDE-DO-NOT-AT-TRIAL** `[sonnet/medium]` (answer 741): HOME, Audit mode: the trial box shows the guide's 'Do not do' section, folded, with the number of entries; a recipe without a guide says so. The app shows the section as written and does not claim to match the step.
 - [ ] **ANSWERS-GUIDES-CHECKS** `[sonnet/medium]`: guides and recipe checks: items 702, 703 (correct the figshare and demo guides), 704 (refuse a reversed range), 712, 714, 715, 721 (say it in guide or documentation), 736 (write full paths). Built on task/recipe-check-docs: 704 (check ST31), 712, 715, 716, 721, 736, 740 (good practice page, deployment docs); open there: the shipped guides (702, 703, 714).
 - [ ] **ANSWERS-UPLOAD-CHECKS** `[sonnet/high]`: checks of files: items 707 (refuse a joint upload with no common id), 708 (warn with the count), 709, 710, 711, 719 (refuse multi-line cell, repeated column name, repeated header, one-column .tsv).
-- [ ] **ANSWERS-FIGURE-MESSAGES** `[sonnet/medium]`: figures: items 713, 722 (remarks), 716, 718 (label placement), 720 (refuse a polygon with a missing corner; same as PLOT-ROWS-NOT-DRAWN), 723 (anonymise: you must verify).
+- [ ] **ANSWERS-FIGURE-MESSAGES** `[sonnet/medium]`: figures: items 713, 722 (remarks), 716, 718 (label placement), 720 (refuse a polygon with a missing corner; same as PLOT-ROWS-NOT-DRAWN), 723 (anonymise: you must verify; built on `task/blueprint-answers`).
 - [ ] **ANSWERS-AUDIT-PANEL** `[sonnet/high]`: HOME audit panel: items 724, 726, 727, 728, 729, 730, 731, 732, 733, 734; she sees a picture before 732 and 733 are merged.
-- [ ] **ANSWERS-BLUEPRINT** `[sonnet/medium]`: items 725 (Validate shows the id sentence), 738 (the helper asks the five questions, says what it did not do, recommends a test).
+- [x] **ANSWERS-BLUEPRINT** `[sonnet/medium]`: items 725 (Validate shows the id sentence), 738 (the helper asks the five questions, says what it did not do, recommends a test). Built on `task/blueprint-answers`, not merged.
 - [ ] **ANSWERS-STUDIES** `[sonnet/medium]`: study first, then her decision: items 706 (whole-number overflow), 717 (export preview), and the user-viewpoint review of the audit workflow (729).
 
 ## R1. Wrong figures, wrong numbers, silent changes
