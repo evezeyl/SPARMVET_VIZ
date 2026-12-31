@@ -514,13 +514,14 @@ def shown_ids(ids: Sequence[str], limit: int = LISTED_IDS) -> str:
     return head + (f", and {len(ids) - limit} more" if len(ids) > limit else "")
 
 
-def not_in_metadata_line(table: str, ids: Sequence[str], words: EntityWords, limit: Optional[int] = LISTED_IDS) -> str:
+def not_in_metadata_line(table: str, ids: Sequence[str], words: EntityWords, limit: Optional[int] = LISTED_IDS, *, has_log: bool = True) -> str:
     """THE one line about the ids of a table that are not in the metadata (D-0568, D-0569), for the warning of HOME, the export and the log: the table, the count in
-    the recipe's word and the ids, each as written (invisible characters spelled out). `limit` None lists every id (the text of the log). PROVISIONAL words."""
+    the recipe's word and the ids, each as written (invisible characters spelled out). `limit` None lists every id (the text of the log).
+    `has_log` False where no log of the ids is written (BLUEPRINT): the line does not point to one. PROVISIONAL words."""
     number = len(ids)
     listed = [f"`{vv.spelled(i)}`" for i in ids]
     named = ", ".join(listed) if limit is None else shown_ids(listed, limit)
-    more = " (the log of the ids lists them all)" if limit is not None and number > limit else ""
+    more = " (the log of the ids lists them all)" if has_log and limit is not None and number > limit else ""
     return f"{table}: {words.counted(number)} {'is' if number == 1 else 'are'} not in the metadata: {named}{more}."
 
 

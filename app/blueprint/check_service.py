@@ -163,10 +163,12 @@ class CheckService:
     # -- on request: the ids of the example data that are not in the metadata ----------------------------------------------------------------------------------
     def metadata_id_lines(self, recipe_file: Union[str, Path]) -> tuple:
         """HOME's sentences about the ids of the example data that are not in the metadata (D-0568, D-0569): one line per table that names them, then what that does.
-        Empty when there are none or no table takes part. They inform only. When the ids cannot be compared this is said, never left out. HOME's ways to fix it (Data
+        Empty when the recipe has no metadata, there are none, or no table takes part. They inform only. When the ids cannot be compared this is said, never left out. HOME's ways to fix it (Data
         Import, audit steps) are not said: BLUEPRINT has neither."""
         path = Path(recipe_file)
         raw, _ = load_recipe(path)
+        if not isinstance(raw, dict) or not isinstance(raw.get("metadata_schema"), dict):
+            return ()      # no metadata, nothing to say about it (a recipe that does not read is refused by the verdict)
         words = entity_words(raw)
         unknown = f"It is not known whether every {words.noun} of the example data is in the metadata"
         try:
@@ -179,5 +181,5 @@ class CheckService:
         if not tables:
             return ()
         one = len({i for t in tables for i in t.not_in_metadata}) == 1
-        return (*(not_in_metadata_line(t.table, t.not_in_metadata, words) for t in tables), not_in_metadata_effect(one, words))
+        return (*(not_in_metadata_line(t.table, t.not_in_metadata, words, has_log=False) for t in tables), not_in_metadata_effect(one, words))
 

@@ -359,3 +359,16 @@ def test_ids_that_cannot_be_compared_are_said_so(tmp_path, service):
     lines = service.metadata_id_lines(path)
     assert len(lines) == 1 and lines[0].startswith("It is not known whether every entity of the example data is in the metadata: "), lines
 
+
+
+def test_a_long_list_of_ids_does_not_point_to_a_log_that_blueprint_does_not_write(tmp_path, service):
+    world(tmp_path, {"A": ["s1", *(f"x{i:02d}" for i in range(13))]}, metadata=["s1"])
+    line = service.metadata_id_lines(tmp_path / "w.yaml")[0]
+    assert line.startswith("A: 13 entities are not in the metadata: ") and line.endswith(", and 1 more."), line
+
+
+def test_a_recipe_with_no_metadata_says_nothing_about_it_when_a_data_file_is_missing(tmp_path, service):
+    world(tmp_path, {"A": ["s1"], "B": ["s2"]})
+    (tmp_path / "data" / "B.tsv").unlink()
+    assert service.home_would_say(tmp_path / "w.yaml").data_problems, "the missing file is still told"
+    assert service.metadata_id_lines(tmp_path / "w.yaml") == ()
