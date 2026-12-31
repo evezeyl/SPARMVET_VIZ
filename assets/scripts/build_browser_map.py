@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # @deps
 # provides: script:build_browser_map
-# consumes: assets/scripts/list_browser_tests.py, assets/scripts/selection_hook/sitecustomize.py, the `coverage` package
+# consumes: assets/scripts/list_browser_tests.py, assets/scripts/selection_hook/sitecustomize.py, assets/scripts/selection_hook/page_coverage.py, assets/scripts/selection_page.py, the `coverage` package
 # consumed_by: assets/scripts/select_browser_tests.py (reads the map this script writes), .claude/rules/rules_verification_testing.md (section 8), .claude/rules/rules_toolchain.md
 # doc: .claude/rules/rules_verification_testing.md#8
 # @end_deps
@@ -10,6 +10,7 @@
 It runs every browser test file (the list of `list_browser_tests.py`) in a process of its own, one after the other, under the `qa` app features, and records for each file
   - the lines of every project source file that the test process and the app process it started (`shiny run`, a subprocess) EXECUTED (Python `coverage`, started in
     every interpreter by `assets/scripts/selection_hook/sitecustomize.py` through COVERAGE_PROCESS_START), and
+  - for each page script of `app/src/www/`, the functions the browser ran (the pytest plugin `selection_hook/page_coverage.py`; ledger D-1937), and
   - the non-Python files (recipes, app features, deployment, scripts, scripts' data) that those processes OPENED for reading (an audit hook of the same hook file).
 The result is one JSON map: `tmpAI/test_selection/browser_map.json` in the main checkout (git-ignored scratch; a generated file, never edited, never a record). The
 map holds the commit it was made at. `select_browser_tests.py` reads it to say which browser test files a change can affect.
@@ -34,12 +35,19 @@ import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 MAP_FORMAT = 1
 HERE = Path(__file__).resolve().parent
 HOOK_DIR = HERE / "selection_hook"
 INCLUDE = ("app", "libs", "assets", "scripts")
+
+
+def _load_page():
+    spec = importlib.util.spec_from_file_location("selection_page", HERE / "selection_page.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def _load_lbt():
@@ -106,6 +114,28 @@ def read_reads(folder: Path) -> List[str]:
         except OSError:
             continue
     return sorted(found)
+
+
+def read_page_record(folder: Path, root: Path, page) -> Tuple[Optional[Dict[str, list]], Dict[str, list]]:
+    """(functions each page script ran, every function of it) from the `js.<pid>.json` files of `page_coverage.py`, as line ranges. The first is None (not recorded)
+    when no page was recorded or a record may be short."""
+    ran: Dict[str, set] = {}
+    known: Dict[str, set] = {}
+    pages, problems = 0, []
+    for path in sorted(folder.glob("js.*.json")):
+        data = json.loads(path.read_text(encoding="utf-8"))
+        pages += data["pages"]
+        problems += data["problems"]
+        for key, into in (("ran", ran), ("all", known)):
+            for url_path, spans in data[key].items():
+                script = f"{page.PAGE_FOLDER}{url_path}"
+                if page.is_page_script(script) and (root / script).is_file():
+                    source = (root / script).read_bytes().decode("utf-8")
+                    into.setdefault(script, set()).update(map(tuple, page.function_lines(source, spans)))
+    as_lists = lambda found: {name: [list(x) for x in sorted(spans)] for name, spans in sorted(found.items())}
+    if problems:
+        print(f"  page record not used ({'; '.join(sorted(set(problems)))})", file=sys.stderr)
+    return (None if problems or not pages else as_lists(ran)), as_lists(known)
 
 
 def recorded_pids(folder: Path) -> List[int]:
@@ -194,7 +224,7 @@ def run_one(root: Path, test_file: str, work: Path, app_features: str, extra: Li
            "PYTHONPATH": str(HOOK_DIR) + (os.pathsep + inherited if inherited else "")}
     started = time.time()
     with open(folder / "pytest.log", "w", encoding="utf-8") as log:
-        proc = subprocess.run([sys.executable, "-m", "pytest", test_file, "-q", "-p", "no:cacheprovider", *extra],
+        proc = subprocess.run([sys.executable, "-m", "pytest", test_file, "-q", "-p", "no:cacheprovider", "-p", "page_coverage", *extra],
                               cwd=root, env=env, stdout=log, stderr=subprocess.STDOUT)
     seconds = round(time.time() - started, 1)
     pids = recorded_pids(folder)
@@ -205,7 +235,9 @@ def run_one(root: Path, test_file: str, work: Path, app_features: str, extra: Li
     status = "passed" if proc.returncode == 0 else f"exit {proc.returncode}"
     if problem:
         status = f"incomplete: {problem}" + ("" if proc.returncode == 0 else f" ({status})")
-    return {"status": status, "exit": proc.returncode, "seconds": seconds, "files": read_coverage(folder, root), "reads": read_reads(folder)}
+    js, js_functions = read_page_record(folder, root, _load_page())
+    return {"status": status, "exit": proc.returncode, "seconds": seconds, "files": read_coverage(folder, root), "reads": read_reads(folder),
+            "js": js, "js_functions": js_functions}
 
 
 def main(argv: Optional[List[str]] = None) -> int:
@@ -247,8 +279,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     failed: List[str] = []
     incomplete: List[str] = []
     began = time.time()
+    js_functions: Dict[str, set] = {}
     for i, test_file in enumerate(wanted, 1):
         record = run_one(root, test_file, work, args.app_features, args.pytest_arg)
+        for script, spans in record.pop("js_functions").items():
+            js_functions.setdefault(script, set()).update(map(tuple, spans))
         tests[test_file] = record
         print(f"[{i}/{len(wanted)}] {test_file}: {record['status']} in {record['seconds']} s, {len(record['files'])} source files, {len(record['reads'])} data files read", file=sys.stderr, flush=True)
         if record["exit"] != 0:
@@ -256,7 +291,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         elif record["status"] != "passed":
             incomplete.append(f"{test_file}: {record['status']}")
     result = {"format": MAP_FORMAT, "commit": git(root, "rev-parse", "HEAD"), "dirty": bool(dirty), "created": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-              "partial": bool(args.files), "app_features": args.app_features, "total_seconds": round(time.time() - began, 1), "tests": tests}
+              "partial": bool(args.files), "app_features": args.app_features, "total_seconds": round(time.time() - began, 1), "tests": tests,
+              "js_functions": {name: [list(x) for x in sorted(spans)] for name, spans in sorted(js_functions.items())}}
     map_path.parent.mkdir(parents=True, exist_ok=True)
     tmp = map_path.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(result, separators=(",", ":")), encoding="utf-8")
