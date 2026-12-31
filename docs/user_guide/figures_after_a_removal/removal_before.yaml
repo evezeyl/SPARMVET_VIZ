@@ -1,5 +1,5 @@
 # An example for recipe makers, read by the page docs/user_guide/figures_after_a_removal.qmd and tested by app/tests/test_docs_removal_examples.py.
-# The data are invented. Do not copy this recipe: each of its five figures can say something false.
+# The data are invented. Do not copy this recipe: each of its figures can say something false.
 id: removal_before
 spec_version: 1
 data_engine: python-polars
@@ -23,7 +23,7 @@ data_schemas:
       marker: Genes_not_in_original_data
       meaning: "The tool ran on this sample and reported no gene."
     input_fields: !include shared/genes_fields.yaml
-    tier1: {steps: []}
+    tier1: !include before/genes_steps.yaml
   Tests:
     ui_label: "Tests"
     description: "One line for each laboratory test of a sample."
@@ -56,7 +56,7 @@ joins:
     tier1: !include before/genes_by_region_steps.yaml
     tier2:
       gene_grid: !include before/gene_grid.yaml
-      gene_share: !include shared/gene_share.yaml
+      gene_share: !include before/gene_share.yaml
       many_classes: !include before/many_classes.yaml
       gene_counts: !include before/gene_counts.yaml
     tier3:

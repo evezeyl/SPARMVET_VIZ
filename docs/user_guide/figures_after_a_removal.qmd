@@ -4,9 +4,9 @@ title: "Figures That Stay True After a Removal"
 
 This page is for the person who writes a data analysis recipe. It belongs to [Good Practice for Writing Recipes](good_practice_recipes.qmd).
 
-A user of your recipe can remove lines, samples or genes in Audit mode. The app then draws every figure again. The figure looks as good as before, but it can say something false: a share of the wrong total, or a zero where something was removed. No message can warn of every case. The reader of the figure is protected only when the recipe is written for it.
+A user of your recipe can remove lines, samples or genes in Audit mode. The app then draws the figures again. A figure looks as good as before, but it can say something false: a share of the wrong total, or a zero where something was removed. No message can warn of every case. The reader of the figure is protected when the recipe is written for it, and when its guide names the uses that still go wrong.
 
-The five cases below were found in the recipes that come with the app, and corrected there: cases 1 to 4 in the demo recipe, case 5 in the Figshare recipe. Here they are shown again with a small example.
+Cases 1 to 4 were found in the demo recipe and case 5 in the Figshare recipe. Case 6 was found when a testing step of a guide was tried. Here they are shown with a small example. The corrections here are written for this example; the shipped recipes may do it in another way.
 
 ## The example
 
@@ -16,13 +16,15 @@ Ten invented samples: four in the region North (N1 to N4) and six in South (S1 t
 - **Genes**: one line for each gene reported in a sample, with its class and its identity (how well it matches the reference, in percent). N3 and S4 have no gene and no line.
 - **Tests**: one line for each laboratory test. Each sample was tested once: R is resistant, S is susceptible.
 
-Two recipes draw the same five figures from these files: one before the correction, one corrected. In each case the same audit step was run on both. "True" was counted by hand from the files. Without an audit step the first four figures show the same numbers in both recipes. The fault appears only after a removal.
+Two recipes draw the same five figures from these files: one before the correction, one corrected. In each case the same audit step was run on both. "True" was counted from the files.
 
-"T1" is a file table or a joined table. "T2" and "T3" are tables made from it. "The box" is the checkbox "Keep the rows with no value in this column".
+"T1" is a file table or a joined table. "T2" and "T3" are tables made from it.
+
+**The box** is the checkbox "Keep the rows with no value in this column". The app starts it ticked for "not equal" and "none of", and unticked for every other condition, such as "equals" or "greater or equal". A user may leave it as it is. In the "before" columns the box is as the app starts it. The corrected recipe gives the same numbers with the box ticked and unticked, for every step in the cases.
 
 ## Case 1: the figure says "not found" for a gene that was found
 
-**Removed:** at Genes (T1), only genes with `identity` of 95 or more are kept, with the box ticked. This removes one line: gene_B in sample S2, found with an identity of 92.
+**Removed:** at Genes (T1), only genes with `identity` of 95 or more are kept. This removes gene_B of sample S2, found with an identity of 92.
 
 | Genes of each sample | Before | Corrected | True |
 |---|---|---|---|
@@ -30,7 +32,7 @@ Two recipes draw the same five figures from these files: one before the correcti
 
 **Why it was false.** The recipe writes a line for every sample and gene that has none. It cannot know why a line is missing. "Not found" gives a reason, and here it is the wrong one.
 
-**Corrected:** by the words only. "No reported result" is true for a gene that was not found and for one that was removed.
+**Corrected:** by the words. "No reported result" is true for a gene that was not found and for one that was removed.
 
 ```yaml
 {{< include figures_after_a_removal/corrected/gene_grid.yaml >}}
@@ -38,54 +40,52 @@ Two recipes draw the same five figures from these files: one before the correcti
 
 ## Case 2: the total gets smaller although no sample was removed
 
-**Removed:** gene_C, at Genes with region (T1). It is the only gene of sample S3.
+**Removed,** each on its own, at Genes (T1): gene_C, the only gene of sample S3; or every gene with an `identity` below 95.
 
-| Samples with each gene | Before | Corrected | True |
+| Share of gene_A in South | Before | Corrected | True |
 |---|---|---|---|
-| gene_A in South | 3 of 5 | 3 of 6 | 3 of 6 |
+| gene_C removed | 3 of 5 | 3 of 6 | 3 of 6 |
+| only identity of 95 or more kept | 3 of 5 | 3 of 6 | 3 of 6 |
 
-**Why it was false.** The recipe counts the samples in the table of genes. S3 lost its only line, so it was no longer counted. The share of gene_A went from 50 % to 60 %, and nobody touched gene_A.
+**Why it was false.** The recipe counts the samples in the table of genes. In the first step S3 lost its only line. In the second step the box was unticked, so S4, which has no gene and no identity, lost its line. The share of gene_A went from 50 % to 60 %, and nobody touched gene_A or a sample.
 
-**Corrected:** at the end of Genes (T1), every sample gets one extra line that is not a gene. The sample stays in the table when its genes are removed.
+**Corrected:** samples and genes have a table each. The samples come from a list of samples (here the metadata file, read a second time as a table of its own). The genes are joined onto it after the user's step. Then every sample gets one line, so that nobody can remove a gene in this table and lose a sample with it. The figures about genes split the cell of genes again.
 
 ```yaml
-{{< include figures_after_a_removal/corrected/genes_steps.yaml >}}
+{{< include figures_after_a_removal/corrected/samples_with_genes_steps.yaml >}}
 ```
 
-This has a price. The table has more lines than there are genes, so do not count its lines. A user who leaves the box unticked removes the extra lines too. Say both in the guide.
+This has a price. A user now removes genes at Genes (T1) and samples at List of samples (T1). Say it in the guide: see [What this example does not prevent](#what-this-example-does-not-prevent).
 
 ## Case 3: an answer worked out too early
 
-**Removed:** gene_D, at Genes with region (T1). Samples N1 and S1 had genes of three classes. Now they have two.
+**Removed:** gene_D, at Genes (T1). Samples N1 and S1 had genes of three classes. Now they have two.
 
 | Samples with genes of three or more classes | Before | Corrected | True |
 |---|---|---|---|
 | North | 1 of 4 | 0 of 4 | 0 of 4 |
 | South | 1 of 6 | 0 of 6 | 0 of 6 |
 
-**Why it was false.** The number of classes was worked out inside Genes with region (T1). A step of the user comes after all the steps of the table where it is written, so the number was already there and did not change.
+**Why it was false.** The number of classes was worked out inside Genes (T1). A step of the user comes after all the steps of the table where it is written, so the number was already there and did not change.
 
-Before, in the T1 of the joined table:
-
-```yaml
-{{< include figures_after_a_removal/before/genes_by_region_steps.yaml >}}
-```
-
-**Corrected:** the number is worked out in the next table (T2), after the user's step.
+Before, in the table where the user removes a gene:
 
 ```yaml
-{{< include figures_after_a_removal/corrected/many_classes.yaml >}}
+{{< include figures_after_a_removal/before/genes_steps.yaml >}}
 ```
+
+**Corrected:** the number is worked out in the next table, after the user's step. It is `classes` in the steps shown in case 2.
 
 ## Case 4: a zero that is a removed count
 
-**Removed:** the counts smaller than 2, at the table of counts "Number of samples with each gene, by region" (T2).
+**Removed,** each on its own: the counts smaller than 2, at the table of counts "Number of samples with each gene, by region" (T2); or every gene with an `identity` below 98, at Genes (T1).
 
-| Number of samples with each gene | Before | Corrected | True |
+| gene_C in North | Before | Corrected | True |
 |---|---|---|---|
-| gene_C in North | 0 | no tile | 1, removed by the user |
+| counts smaller than 2 removed | 0 | no tile | 1, removed by the user |
+| only identity of 98 or more kept | 0 | no tile | 1, removed by the user |
 
-**Why it was false.** The recipe wrote a 0 for every region and gene with no line, in the T3 after the counts. The user removed the line of gene_C in North, and the T3 filled the hole with a 0. The gene is reported in one sample there, and no gene was removed.
+**Why it was false.** The recipe wrote a 0 for every region and gene with no line. It also wrote a 0 where the user had removed something.
 
 Before, in a T3 of its own:
 
@@ -93,7 +93,7 @@ Before, in a T3 of its own:
 {{< include figures_after_a_removal/before/gene_counts_with_zeros.yaml >}}
 ```
 
-**Corrected:** the zeros are written in the same table as the counts. A count that is removed later leaves an empty place, and a remark beside the figure says what an empty place means.
+**Corrected:** no zero is written. The place stays empty, and a remark beside the figure says what that means: "Empty place: no reported result, or a step removed it." With no audit step too, a gene that no sample of a region has is now an empty place and not a 0.
 
 ```yaml
 {{< include figures_after_a_removal/corrected/gene_counts.yaml >}}
@@ -103,12 +103,12 @@ Before, in a T3 of its own:
 
 **Removed:** gene_C, at Genes (T1). No test was removed.
 
-| Test results | Before | Corrected | True |
+| Test results, share of R | Before | Corrected | True |
 |---|---|---|---|
-| R and S with no audit step | 9 and 6 | 4 and 6 | 4 and 6 |
-| R and S after the removal | 7 and 6 | 4 and 6 | 4 and 6 |
+| no audit step | 9 of 15 | 4 of 10 | 4 of 10 |
+| gene_C removed | 7 of 13 | 4 of 10 | 4 of 10 |
 
-**Why it was false.** The tests were joined with the genes. A sample with three genes had its test three times. The figure counted lines, not tests, so removing a gene lowered the number of resistant tests. This figure was false before any removal. The removal only made it easy to see.
+**Why it was false.** The tests were joined with the genes. A sample with three genes had its test three times. This figure was false before any removal. The removal only made it easy to see.
 
 Before, a join that only this figure used:
 
@@ -116,35 +116,54 @@ Before, a join that only this figure used:
 {{< include figures_after_a_removal/before/tests_steps.yaml >}}
 ```
 
-**Corrected:** the tests are counted in their own table. They are never joined with the genes.
+**Corrected:** the tests are joined onto the list of samples, never with the genes.
+
+```yaml
+{{< include figures_after_a_removal/corrected/samples_with_tests_steps.yaml >}}
+```
+
+## Case 6: only one value is kept, and it becomes 100 %
+
+**Removed:** at Tests (T1), only the result R is kept.
+
+| Test results | Before | Corrected | True |
+|---|---|---|---|
+| share of R | 9 of 9 | 4 of 10 | 4 of 10 |
+
+**Why it was false.** The total was the number of lines left in the table of tests. Only R was left, so R was all of it.
+
+**Corrected:** the total is the number of samples on the list. Removing test results does not change it.
 
 ```yaml
 {{< include figures_after_a_removal/corrected/test_results.yaml >}}
 ```
 
+In this example every sample was tested. If some were not, this total counts them too: start from a list of the tested samples, or say it in the guide.
+
 ## Questions to ask of each step
 
-Go through your recipe step by step. At each step, imagine that a user removes a line **just before** it, and then a line **just after** it.
+Go through your recipe step by step. At each step, imagine that a user removes a line **just before** it, and then a line **just after** it, with the box ticked and unticked.
 
 1. **What is one line of this table?** After a join, is each thing you count still there only once? (Case 5)
-2. **What is the total when a line is gone?** Is a sample that lost its last line still in it? (Case 2)
-3. **Does this step work out an answer from several lines?** A line removed after it does not change the answer. Put the step after the table where the user removes lines. (Case 3)
-4. **Does this step fill in what is missing?** Then it also fills in what the user removed. Fill in the zeros in the same table as the counts. (Case 4)
+2. **What does the figure say when only one value is kept?** Try it for each column: one result, one gene, one class. If the figure says 100 %, or a sample left the total, take the total from a list that this removal does not reach. (Cases 2 and 6)
+3. **Does this step work out an answer from several lines?** A line removed after it does not change the answer. Put the step after the table where the user removes lines. Do this for what you count, not for the total. (Case 3)
+4. **Does this step fill in what is missing?** Then it also fills in what the user removed. (Case 4)
 5. **What does the figure say where nothing is left?** Is it true for "it was never there" and also for "it was removed"? (Cases 1 and 4)
 
 A question does not replace a test. Run the test in [Test your recipe](good_practice_recipes.qmd#test-your-recipe-before-you-write-do-and-do-not-do).
 
-## What a recipe cannot prevent
+## What this example does not prevent
 
-Some uses give a false figure in the corrected recipe too. The recipe cannot know what the user wants to say. These uses belong in the guide, under "Do not do". The way that gave the right numbers goes under "Do".
+The corrected recipe can still give a false figure. These four uses were found by running steps on it; there can be others. They belong in the guide, under "Do not do". A way that gave the right numbers goes under "Do".
 
-These were run on the corrected example:
+| Do not | What the figure says | True | Do this instead | What the maker of a recipe can do |
+|---|---|---|---|---|
+| remove sample S1 at Genes (T1) | gene_A in South: 2 of 6 | 2 of 5 | remove it at List of samples (T1): 2 of 5, and R 3 of 9 | have one list of samples that all figures start from, and name it in the guide |
+| keep only the result R at Samples with their tests (T1) | share of R: 4 of 4 | 4 of 10 | keep it at Tests (T1): 4 of 10 | name in the guide the table where each thing is removed |
+| keep only the samples with `classes` of 3 or more at Samples with their genes (T1), then read the share | North: 1 of 1 | 1 of 4 | read the share without this step | warn in the guide: a share of samples chosen by the answer is always 100 % |
+| keep only the gene class class_2 at Genes (T1), then read the figure about three or more classes | North: 0 of 4 | 1 of 4 | read that figure without this step | say beside the figure that it counts the genes that are left; this example has that remark |
 
-| Do not | What the figure says | True | Do this instead |
-|---|---|---|---|
-| remove sample S1 at Genes (T1) only | Test results: R 4 | R 3 | remove it at Genes (T1) and at Tests (T1): R 3, and gene_A in South 2 of 5 |
-| keep only gene class class_2 at Genes (T1) with the box unticked | gene_C in North: 1 of 1 | 1 of 4 | tick the box: 1 of 4 |
-| keep only gene class class_2 at Genes (T1), then read the figure about three or more classes | North: 0 of 4 | 1 of 4 | read that figure without this step |
+The first line cannot be prevented together with case 2. In the table of genes, a sample that was removed and a sample whose genes were removed look the same: they have no line. The recipe has to choose one meaning, and the guide has to say which.
 
 ## The files
 

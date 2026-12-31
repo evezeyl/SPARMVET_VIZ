@@ -1,7 +1,7 @@
 ui_label: "Number of samples with each gene"
 description: "The number in a tile is the number of samples of the region in which the gene is reported."
 figure_remarks:
-  - "Empty place: a step removed the count."
+  - "Empty place: no reported result, or a step removed it."
 from: gene_counts
 mapping: {x: gene, y: region, fill: samples, label: samples}
 layers:

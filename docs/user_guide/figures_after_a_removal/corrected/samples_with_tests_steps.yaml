@@ -1,0 +1,7 @@
+steps:
+  # The table starts from the list of samples. The tests are not joined with the genes.
+  - action: polars_join
+    right_ingredient: Tests
+    'on': [sample_id]
+    how: left
+    maintain_order: left_right

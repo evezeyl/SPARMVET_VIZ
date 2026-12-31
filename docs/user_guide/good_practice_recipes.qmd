@@ -255,7 +255,7 @@ This is about the numbers that the steps of a recipe make. A figure that works o
 
 ## Think of what a user will remove
 
-A user can remove lines at any table of your recipe, and the figures are still drawn. A figure can then say something false: a smaller total, an answer that did not change, a zero where a count was removed. The app cannot know this; you can, while you write the steps. [Figures That Stay True After a Removal](figures_after_a_removal.qmd) shows five faults that were found in the shipped recipes, their corrections, and five questions to ask of each step.
+A user can remove lines at any table of your recipe, and the figures are still drawn. A figure can then say something false: a smaller total, an answer that did not change, a zero where a count was removed. The app cannot know this; you can, while you write the steps. [Figures That Stay True After a Removal](figures_after_a_removal.qmd) shows six faults with their corrections, five questions to ask of each step, and what a recipe does not prevent.
 
 ## Think about the limits of your recipe
 
@@ -342,9 +342,9 @@ After a change:
 
 A reader trusts "Do" and "Do not do". A use that nobody ran can give a false figure, and a missing warning looks like safety. The test protects the reader: every step the guide names was run, and its numbers were compared with your own count.
 
-In the lines below, **n** is the number a figure is counted out of, for example the 20 in "5 of 20".
+In the lines below, **n** is the number a figure is counted out of, for example the 20 in "5 of 20". A **sample** is whatever your recipe counts: a sample, an isolate, an animal.
 
-1. **Make small example data for every table of the recipe**, about ten samples, so that you can count by hand. Put in: a sample with no line in one file, a sample with many lines, an empty value, the same line twice, a sample that is only in the metadata, a sample with an empty cell in the metadata. If the recipe has a limit, also a value exactly at the limit and one just past it. Open the recipe with these files in HOME: press **Start a new session with data I choose** and upload them in **Data Import**.
+1. **Make small example data for every table of the recipe**, about ten samples, so that you can count by hand. Put in: a sample with no line in one file, a sample with many lines, an empty value, the same line twice, a sample that is only in the metadata, a sample with an empty cell in the metadata. If the recipe has a limit, also a value exactly at the limit and one just past it. To open them in HOME: the recipe file must be in the folder HOME reads recipes from (ask the person who runs the app). Choose the recipe, then upload the files in **Data Import**. If HOME shows a list of sessions first, press **Start a new session with data I choose**.
 2. **For each figure, write one sentence:** what is counted, out of what. Count it yourself before you look.
 3. **Look at each figure with no audit step** and compare it with your count. A bar of a share does not show its counts: read them in the table the figure is drawn from.
 4. **Try steps** in Audit mode, one at a time. Take a step back before you try the next one. After each step look at every figure, not only the one you work on, and count again by hand.
@@ -356,8 +356,8 @@ In the lines below, **n** is the number a figure is counted out of, for example 
 | in pairs, remove a sample in one of the two columns only | is it still there? |
 | remove one value, not the sample | is the sample still in n? |
 | remove a whole group (a country, a host) at one table, then at every table | which figures still show it? |
-| keep only one value | does the figure still mean what its title says? A share can become 100 % because only that value is left |
-| a condition, with and without "Keep the rows with no value in this column" | who disappears? |
+| keep only one value, for each column a user may choose (one result, one gene, one class) | does the figure still mean what its title says? A share can become 100 % because only that value is left |
+| a condition, first with the box "Keep the rows with no value in this column" as the app starts it (ticked for "not equal" and "none of", unticked for the others), then the other way | who disappears? Are the numbers the same both times? |
 | a condition on a result or a calculated column | are the shares still shares of all samples? |
 | at a table of counts, remove one category | does n still count it? Does the figure say so? |
 | remove small counts, then look at the empty places | does empty now mean "removed"? |
@@ -367,9 +367,9 @@ In the lines below, **n** is the number a figure is counted out of, for example 
 
 | Place | Step | Box "Keep the rows..." | Figure | It says | My count |
 |---|---|---|---|---|---|
-| Genes with region (T1) | gene is not gene_C | ticked | Samples with each gene | gene_A in South 3 of 5 | 3 of 6: wrong |
+| Genes (T1) | gene is not gene_C | ticked (as it starts) | Samples with each gene | gene_A in South 3 of 5 | 3 of 6: wrong |
 
-5. **First correct the recipe** (count each sample once, take n from a list of the samples, calculate after the table where the user filters) and test again. The page [Figures That Stay True After a Removal](figures_after_a_removal.qmd) shows five faults and their corrections.
+5. **First correct the recipe** (count each sample once, take n from a list of the samples, calculate after the table where the user filters) and test again. The page [Figures That Stay True After a Removal](figures_after_a_removal.qmd) shows six faults and their corrections.
 6. **A step that gave the right numbers goes under "Do"; a wrong one goes under "Do not do"**, with a way that you ran and that gave the right number.
 7. **Ask a colleague** to read the quick guide and say why a sample could be missing from a figure.
 8. **Test again** when a step, a table or the kind of data changes.

@@ -1,7 +1,7 @@
 ui_label: "Samples with each gene, by region"
 description: "Percentage of the samples of a region in which each gene is reported. The text in a bar: samples with the gene, of the samples of the region."
 figure_remarks:
-  - "No bar: no reported result."
+  - "No bar: no reported result, or a step removed it."
 from: gene_share
 mapping: {x: gene, y: percent, label: label}
 layers:

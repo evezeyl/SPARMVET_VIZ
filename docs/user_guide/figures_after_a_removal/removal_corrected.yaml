@@ -13,6 +13,17 @@ info:
 entity: {noun: sample, plural: samples, population: metadata_schema}
 
 data_schemas:
+  Sample_list:
+    ui_label: "List of samples"
+    description: "One line for each sample. Every figure takes its samples from this list."
+    source: {type: local_tsv}
+    null_values: [""]
+    strip: true
+    completion:
+      marker: Sample_list_not_in_original_data
+      meaning: "The sample is in a result file and is not in the list."
+    input_fields: !include shared/list_fields.yaml
+    tier1: {steps: []}
   Genes:
     ui_label: "Genes"
     description: "One line for each gene reported in a sample."
@@ -23,7 +34,7 @@ data_schemas:
       marker: Genes_not_in_original_data
       meaning: "The tool ran on this sample and reported no gene."
     input_fields: !include shared/genes_fields.yaml
-    tier1: !include corrected/genes_steps.yaml
+    tier1: {steps: []}
   Tests:
     ui_label: "Tests"
     description: "One line for each laboratory test of a sample."
@@ -35,8 +46,6 @@ data_schemas:
       meaning: "The sample was not tested."
     input_fields: !include shared/tests_fields.yaml
     tier1: {steps: []}
-    tier2:
-      test_results: !include corrected/test_results.yaml
 
 metadata_schema:
   ui_label: "Samples"
@@ -51,16 +60,23 @@ metadata_schema:
   tier1: {steps: []}
 
 joins:
-  genes_by_region:
-    ui_label: "Genes with region"
-    description: "One line for each gene reported in a sample, with the region of the sample."
-    from: [Genes, metadata_schema]
-    tier1: !include corrected/genes_by_region_steps.yaml
+  samples_with_genes:
+    ui_label: "Samples with their genes"
+    description: "One line for each sample, with its region, its reported genes and the number of their classes."
+    from: [Sample_list, metadata_schema, Genes]
+    tier1: !include corrected/samples_with_genes_steps.yaml
     tier2:
       gene_grid: !include corrected/gene_grid.yaml
-      gene_share: !include shared/gene_share.yaml
+      gene_share: !include corrected/gene_share.yaml
       many_classes: !include corrected/many_classes.yaml
       gene_counts: !include corrected/gene_counts.yaml
+  samples_with_tests:
+    ui_label: "Samples with their tests"
+    description: "One line for each test of a sample. A sample with no test keeps one line."
+    from: [Sample_list, Tests]
+    tier1: !include corrected/samples_with_tests_steps.yaml
+    tier2:
+      test_results: !include corrected/test_results.yaml
 
 plot_defaults:
   theme: modif_theme_bw

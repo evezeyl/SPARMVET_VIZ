@@ -1,11 +1,13 @@
 ui_label: "Test results"
-description: "Number of tests with each result: R resistant, S susceptible."
+description: "Percentage with each result: R resistant, S susceptible. The text in a bar: the number with the result, out of all."
 from: test_results
-mapping: {x: result, y: tests, label: tests}
+mapping: {x: result, y: percent, label: label}
 layers:
   - name: plotnine_geom_col
     params: {fill: "#0072B2"}
   - name: plotnine_geom_text
     params: {va: bottom, size: 8}
+  - name: plotnine_scale_y_continuous
+    params: {limits: [0, 100]}
   - name: plotnine_labs
-    params: {title: "Test results, drug_X", x: "Result", y: "Tests"}
+    params: {title: "Test results, drug_X", x: "Result", y: "Share (%)"}

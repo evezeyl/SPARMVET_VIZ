@@ -1,8 +1,9 @@
-"""D-2043: the five cases of the page `docs/user_guide/figures_after_a_removal.qmd` (a figure that says something false after a removal in the audit, and how the
+"""D-2043: the six cases of the page `docs/user_guide/figures_after_a_removal.qmd` (a figure that says something false after a removal in the audit, and how the
 recipe is corrected) are run here, so that the page cannot say what the app does not do.
 
-Each audit step of the page is run on both example recipes through the app's own audit path. "Before" must say what the page calls false, "corrected" must say the
-truth, and the truth is counted here from the invented files, not by a recipe. The numbers are compared with the tables of the page.
+Each audit step of the page is run on both example recipes through the app's own audit path, with the box "Keep the rows with no value in this column" first as the
+app starts it, then the other way round. "Before" must say what the page calls false, "corrected" must say the truth in both states of the box, also after other
+likely steps, and the truth is counted here from the invented files, not by a recipe. The numbers are compared with the tables of the page.
 
 Not seen by this test: the browser, the words of the explanations, the look of a figure (it is drawn, not compared).
 
@@ -30,6 +31,7 @@ from app.modules.session_manager import make_audit_step
 from app.shared.catalogues import checker_catalogs
 from app.shared.gate import validate_data_analysis_recipe
 from app.shared.plan_composer import compose_plan_book
+from utils.na_choice import default_na
 from utils.recipe_graph import build_graph
 from utils.recipe_loader import check_recipe_file
 from utils.recipe_tiers import plot_entries
@@ -45,6 +47,10 @@ VERSIONS = ("before", "corrected")
 FIGURES = ["gene_grid", "gene_share", "many_classes", "gene_counts", "test_results"]
 
 
+READ = {"gene_grid": ["sample_id", "gene", "finding"], "gene_share": ["region", "gene", "label"], "many_classes": ["region", "label"],
+        "gene_counts": ["region", "gene", "samples"], "test_results": ["result", "label"]}
+
+
 def rows(name: str) -> list[dict]:
     with open(FOLDER / "data" / name, newline="", encoding="utf-8") as handle:
         return list(csv.DictReader(handle, delimiter="\t"))
@@ -54,36 +60,60 @@ REGION = {r["sample_id"]: r["region"] for r in rows("samples.tsv")}
 GENES = [(r["sample_id"], r["gene"], r["gene_class"], float(r["identity"])) for r in rows("genes.tsv")]
 TESTS = [(r["sample_id"], r["result"]) for r in rows("tests.tsv")]
 
-# the audit steps of the page: (place, column, operator, value, what happens to an empty value)
-CASE = {1: [("T1:Genes", "identity", "ge", 95, "keep")],
-        2: [("T1:genes_by_region", "gene", "ne", "gene_C", "keep")],
-        3: [("T1:genes_by_region", "gene", "ne", "gene_D", "keep")],
-        4: [("T2:gene_counts", "samples", "ge", 2, "keep")],
-        5: [("T1:Genes", "gene", "ne", "gene_C", "keep")]}
-S1_AT_GENES = [("T1:Genes", "sample_id", "ne", "S1", "keep")]
-S1_AT_BOTH = [*S1_AT_GENES, ("T1:Tests", "sample_id", "ne", "S1", "keep")]
-CLASS_2_UNTICKED = [("T1:Genes", "gene_class", "eq", "class_2", "remove")]
-CLASS_2_TICKED = [("T1:Genes", "gene_class", "eq", "class_2", "keep")]
+# An audit step: (table, column, operator, value). The box is never written here: `with_box` gives it the state the app starts in, or the other one.
+GENES_T1, TESTS_T1, LIST_T1 = "T1:Genes", "T1:Tests", "T1:Sample_list"
+NO_C, NO_D = (GENES_T1, "gene", "ne", "gene_C"), (GENES_T1, "gene", "ne", "gene_D")
+ID_95, ID_98 = (GENES_T1, "identity", "ge", 95), (GENES_T1, "identity", "ge", 98)
+SMALL_COUNTS = ("T2:gene_counts", "samples", "ge", 2)
+ONLY_R = (TESTS_T1, "result", "eq", "R")
+ONLY_CLASS_2 = (GENES_T1, "gene_class", "eq", "class_2")
+PAGE_STEPS = {"none": [], "case 1 and 2": [ID_95], "case 2 and 5": [NO_C], "case 3": [NO_D], "case 4 at the genes": [ID_98], "case 6": [ONLY_R]}
+OTHER_STEPS = {"another gene": [(GENES_T1, "gene", "ne", "gene_A")], "two genes, one after the other": [NO_C, NO_D], "a gene, then an identity": [NO_D, ID_98],
+               "only one gene": [(GENES_T1, "gene", "eq", "gene_A")], "two genes named": [(GENES_T1, "gene", "in", ["gene_A", "gene_B"])],
+               "genes of some samples": [ID_98, (GENES_T1, "gene_class", "ne", "class_1")], "only susceptible": [(TESTS_T1, "result", "eq", "S")],
+               "a sample": [(LIST_T1, "sample_id", "ne", "S1")], "another sample, then a gene": [(LIST_T1, "sample_id", "ne", "N3"), NO_C],
+               "a gene and a result": [NO_C, ONLY_R], "a class": [ONLY_CLASS_2]}
+OPERATORS = {"ne": lambda a, b: a != b, "eq": lambda a, b: a == b, "ge": lambda a, b: a >= b, "in": lambda a, b: a in b}
+
+
+def with_box(steps, as_the_app_starts=True) -> tuple:
+    other = {"keep": "remove", "remove": "keep"}
+    return tuple((*step, default_na(step[2]) if as_the_app_starts else other[default_na(step[2])]) for step in steps)
 
 
 # -- the truth, counted from the files ----------------------------------------------------------------------------------------
 
-def samples_of(region: str, samples=tuple(REGION)) -> set:
-    return {s for s in samples if REGION[s] == region}
-
-
-def true_share(genes: list, region: str, gene: str, samples=tuple(REGION)) -> str:
-    there = samples_of(region, samples)
-    return f"{len({s for s, g, *_ in genes if g == gene and s in there})} of {len(there)}"
-
-
-def true_classes(genes: list, region: str) -> str:
-    there = samples_of(region)
-    return f"{sum(1 for s in there if len({c for x, _g, c, _i in genes if x == s}) >= 3)} of {len(there)}"
-
-
-def true_tests(samples=tuple(REGION)) -> dict:
-    return {result: sum(1 for s, r in TESTS if r == result and s in samples) for result in ("R", "S")}
+def true_figures(steps) -> dict:
+    """What each corrected figure has to say after the steps: a step at Genes takes away genes, one at Tests takes away tests, one at the list takes away samples."""
+    samples, genes, tests = list(REGION), list(GENES), list(TESTS)
+    for table, column, op, value in steps:
+        def stays(cell, holds=OPERATORS[op], wanted=value):
+            return holds(cell, wanted)
+        if table == GENES_T1:
+            at = ("sample_id", "gene", "gene_class", "identity").index(column)
+            genes = [g for g in genes if stays(g[at])]
+        elif table == TESTS_T1:
+            tests = [t for t in tests if stays(t[("sample_id", "result").index(column)])]
+        else:
+            samples = [s for s in samples if stays(s)]
+    genes = [g for g in genes if g[0] in samples]
+    said = {figure: set() for figure in FIGURES}
+    names = {g for _s, g, *_ in genes}
+    pairs = {(s, g) for s, g, *_ in genes}
+    said["gene_grid"] = {(s, g, "reported" if (s, g) in pairs else "no reported result") for s in samples for g in names}
+    for region in {REGION[s] for s in samples}:
+        there = [s for s in samples if REGION[s] == region]
+        many = sum(1 for s in there if len({c for x, _g, c, _i in genes if x == s}) >= 3)
+        said["many_classes"].add((region, f"{many} of {len(there)}"))
+        for gene in names:
+            if count := sum(1 for s in there if (s, gene) in pairs):
+                said["gene_share"].add((region, gene, f"{count} of {len(there)}"))
+                said["gene_counts"].add((region, gene, count))
+    for result in {r for _s, r in tests}:
+        count = len({s for s, r in tests if r == result and s in samples})
+        if count:
+            said["test_results"].add((result, f"{count} of {len(samples)}"))
+    return said
 
 
 # -- the run, through the app's own audit path --------------------------------------------------------------------------------
@@ -114,22 +144,15 @@ class App:
                     self.done[key] = {f: self.orchestrator.materialize_plot_table(self.recipe, f, self.work / "plain" / f, keys=keys).collect() for f in FIGURES}
         return self.done[key]
 
-    # what a reader reads in a figure
-    def tile(self, steps, sample, gene):
-        table = self.figures(steps)["gene_grid"].filter((pl.col("sample_id") == sample) & (pl.col("gene") == gene))
-        return table["finding"].to_list()
+    def said(self, steps=()) -> dict:
+        """What a reader reads in each figure, as sets of lines."""
+        return {f: set(t.select(READ[f]).iter_rows()) for f, t in self.figures(steps).items()}
 
-    def share(self, steps, region, gene):
-        return self.figures(steps)["gene_share"].filter((pl.col("region") == region) & (pl.col("gene") == gene))["label"].to_list()
-
-    def classes(self, steps, region):
-        return self.figures(steps)["many_classes"].filter(pl.col("region") == region)["label"].to_list()
-
-    def count(self, steps, region, gene):
-        return self.figures(steps)["gene_counts"].filter((pl.col("region") == region) & (pl.col("gene") == gene))["samples"].to_list()
-
-    def tests(self, steps):
-        return dict(self.figures(steps)["test_results"].select("result", "tests").iter_rows())
+    def cell(self, figure, steps, *place):
+        """What one tile or bar of a figure says; None when it is not there."""
+        found = [line[-1] for line in self.said(steps)[figure] if line[:-1] == place]
+        assert len(found) <= 1
+        return found[0] if found else None
 
 
 @pytest.fixture(scope="module")
@@ -158,9 +181,9 @@ def test_the_recipe_passes_the_check_with_no_advice_and_its_data_fits(version):
 
 
 @pytest.mark.parametrize("version", VERSIONS)
-@pytest.mark.parametrize("case", [None, *CASE])
-def test_every_figure_is_still_drawn_after_the_removal(app, version, case):
-    tables = app[version].figures(CASE[case] if case else ())
+@pytest.mark.parametrize("step", [*PAGE_STEPS, "small counts"])
+def test_every_figure_is_still_drawn_after_the_removal(app, version, step):
+    tables = app[version].figures(with_box(PAGE_STEPS.get(step, [SMALL_COUNTS])))
     with contextlib.redirect_stdout(io.StringIO()):
         for figure in FIGURES:
             assert tables[figure].height
@@ -168,109 +191,96 @@ def test_every_figure_is_still_drawn_after_the_removal(app, version, case):
             VizFactory().render(tables[figure], spec, figure).draw()
 
 
-def test_without_a_step_the_first_four_figures_show_the_same_numbers(app):
-    before, corrected = (app[v].figures() for v in VERSIONS)
-    words = {"found": "reported", "not found": "no reported result"}
-    order = ["sample_id", "gene"]
-    assert (before["gene_grid"].with_columns(pl.col("finding").replace_strict(words)).select(*order, "finding").sort(order).rows()
-            == corrected["gene_grid"].select(*order, "finding").sort(order).rows())
-    for figure, columns in (("gene_share", ["region", "gene", "label", "percent"]), ("many_classes", ["region", "label", "percent"]), ("gene_counts", ["region", "gene", "samples"])):
-        assert before[figure].select(columns).sort(columns).rows() == corrected[figure].select(columns).sort(columns).rows(), figure
+@pytest.mark.parametrize("as_the_app_starts", [True, False], ids=["box as the app starts it", "box the other way"])
+@pytest.mark.parametrize("name", [*PAGE_STEPS, *OTHER_STEPS])
+def test_the_corrected_recipe_is_true_in_every_figure(app, name, as_the_app_starts):
+    steps = {**PAGE_STEPS, **OTHER_STEPS}[name]
+    assert app["corrected"].said(with_box(steps, as_the_app_starts)) == true_figures(steps)
 
 
-def test_without_a_step_the_corrected_figures_are_the_count_of_the_files(app):
-    a, names = app["corrected"], sorted({g for _s, g, *_ in GENES})
-    reported = {(s, g) for s, g, *_ in GENES}
-    assert set(a.figures()["gene_grid"].select("sample_id", "gene", "finding").iter_rows()) == {
-        (s, g, "reported" if (s, g) in reported else "no reported result") for s in REGION for g in names}
-    for region in ("North", "South"):
-        assert a.classes((), region) == [true_classes(GENES, region)]
-        for gene in names:
-            true = true_share(GENES, region, gene)
-            assert a.share((), region, gene) == ([] if true.startswith("0") else [true])
-            assert a.count((), region, gene) == [int(true.split(" of ")[0])]
-    assert a.tests(()) == true_tests()
+def test_the_app_starts_the_box_as_the_page_says():
+    assert [default_na(op) for op in ("ne", "not_in", "eq", "in", "ge", "gt", "le", "lt")] == ["keep"] * 2 + ["remove"] * 6
 
 
-# -- the five cases -----------------------------------------------------------------------------------------------------------
+# -- the six cases ------------------------------------------------------------------------------------------------------------
 
 def test_case_1_the_words(app):
-    [row] = table_under("Case 1")
     assert ("S2", "gene_B", "class_1", 92.0) in GENES and [g for g in GENES if g[3] < 95] == [("S2", "gene_B", "class_1", 92.0)]
-    assert row[:3] == ["tile of S2 and gene_B", *(app[v].tile(CASE[1], "S2", "gene_B")[0] for v in VERSIONS)]
-    assert row[3].startswith("found")
+    [row] = table_under("Case 1")
+    assert row[:3] == ["tile of S2 and gene_B", *(app[v].cell("gene_grid", with_box([ID_95]), "S2", "gene_B") for v in VERSIONS)]
+    assert row[1] == "not found" and row[3].startswith("found")
 
 
-def test_case_2_the_total(app):
-    left = [g for g in GENES if g[1] != "gene_C"]
-    assert {s for s, *_ in GENES} - {s for s, *_ in left} == {"S3"}, "S3 has no other gene"
-    [row] = table_under("Case 2")
-    true = true_share(left, "South", "gene_A")
-    said = {v: app[v].share(CASE[2], "South", "gene_A")[0] for v in VERSIONS}
-    assert row == ["gene_A in South", said["before"], said["corrected"], true]
-    assert said["corrected"] == true != said["before"]
+@pytest.mark.parametrize("number, steps", [(0, [NO_C]), (1, [ID_95])])
+def test_case_2_the_total(app, number, steps):
+    row = table_under("Case 2")[number]
+    [true] = [line[-1] for line in true_figures(steps)["gene_share"] if line[:-1] == ("South", "gene_A")]
+    said = [app[v].cell("gene_share", with_box(steps), "South", "gene_A") for v in VERSIONS]
+    assert row[1:] == [*said, true] and said[1] == true != said[0]
 
 
 def test_case_3_the_answer_worked_out_too_early(app):
-    left = [g for g in GENES if g[1] != "gene_D"]
     table = table_under("Case 3")
     assert [r[0] for r in table] == ["North", "South"]
     for region, before, corrected, true in table:
-        assert [before, corrected] == [app[v].classes(CASE[3], region)[0] for v in VERSIONS]
-        assert true == corrected == true_classes(left, region) != before
+        assert [before, corrected] == [app[v].cell("many_classes", with_box([NO_D]), region) for v in VERSIONS]
+        assert (region, true) in true_figures([NO_D])["many_classes"] and true == corrected != before
 
 
-def test_case_4_the_zero_that_was_removed(app):
-    [row] = table_under("Case 4")
-    assert true_share(GENES, "North", "gene_C") == "1 of 4" and row[3].startswith("1,")
-    assert app["before"].count(CASE[4], "North", "gene_C") == [0] and row[1] == "0"
-    assert app["corrected"].count(CASE[4], "North", "gene_C") == [] and row[2] == "no tile"
+@pytest.mark.parametrize("number, steps", [(0, [SMALL_COUNTS]), (1, [ID_98])])
+def test_case_4_the_zero_that_was_removed(app, number, steps):
+    row = table_under("Case 4")[number]
+    assert ("North", "gene_C", 1) in true_figures([])["gene_counts"]
+    for as_the_app_starts in (True, False):
+        assert app["before"].cell("gene_counts", with_box(steps, as_the_app_starts), "North", "gene_C") == 0
+        assert app["corrected"].cell("gene_counts", with_box(steps, as_the_app_starts), "North", "gene_C") is None
+    assert row[1:] == ["0", "no tile", "1, removed by the user"]
+    assert "Empty place: no reported result, or a step removed it." in app["corrected"].plots["gene_counts"]["figure_remarks"]
 
 
 def test_case_5_the_repeated_lines(app):
-    table = table_under("Case 5")
-    true = true_tests()
-    for line, steps in zip(table, ((), CASE[5]), strict=True):
-        said = [app[v].tests(steps) for v in VERSIONS]
-        assert line[1:] == [f"{t['R']} and {t['S']}" for t in (*said, true)]
-        assert said[1] == true != said[0]
+    for row, steps in zip(table_under("Case 5"), ([], [NO_C]), strict=True):
+        said = [app[v].cell("test_results", with_box(steps), "R") for v in VERSIONS]
+        [true] = [line[1] for line in true_figures(steps)["test_results"] if line[0] == "R"]
+        assert row[1:] == [*said, true] and said[1] == true != said[0]
 
 
-def test_every_case_is_true_in_all_the_corrected_figures(app):
-    """The correction of one case does not break another figure: each count of the corrected recipe after each removal of genes is the true one."""
-    kept = {1: lambda g: g[3] >= 95, 2: lambda g: g[1] != "gene_C", 3: lambda g: g[1] != "gene_D", 5: lambda g: g[1] != "gene_C"}
-    a = app["corrected"]
-    for case, keep in kept.items():
-        left = [g for g in GENES if keep(g)]
-        for region in ("North", "South"):
-            assert a.classes(CASE[case], region) == [true_classes(left, region)], case
-            for gene in {g[1] for g in left}:
-                true = true_share(left, region, gene)
-                assert a.share(CASE[case], region, gene) == ([] if true.startswith("0") else [true]), (case, region, gene)
-        assert a.figures(CASE[case])["gene_grid"]["sample_id"].n_unique() == len(REGION)
-        assert a.tests(CASE[case]) == true_tests()
+def test_case_6_only_one_value_is_kept(app):
+    [row] = table_under("Case 6")
+    said = [app[v].cell("test_results", with_box([ONLY_R]), "R") for v in VERSIONS]
+    [(_, true)] = true_figures([ONLY_R])["test_results"]
+    assert row[1:] == [*said, true] and said[1] == true
+    assert len(set(said[0].split(" of "))) == 1, "before, the one value that is left is 100 %"
 
 
-# -- what the recipe cannot prevent -------------------------------------------------------------------------------------------
+# -- what the corrected example does not prevent ------------------------------------------------------------------------------
 
 def test_each_row_of_do_not_do_is_false_and_its_other_way_is_true(app):
     a = app["corrected"]
-    one_table, unticked, answer = table_under("What a recipe cannot prevent")
-    without_s1 = tuple(s for s in REGION if s != "S1")
+    sample, result, answer, one_class = [row[1:4] for row in table_under("What this example does not prevent")]
 
-    assert one_table[1:3] == [f"Test results: R {a.tests(S1_AT_GENES)['R']}", f"R {true_tests(without_s1)['R']}"]
-    assert a.tests(S1_AT_GENES) != true_tests(without_s1) == a.tests(S1_AT_BOTH)
-    [share] = a.share(S1_AT_BOTH, "South", "gene_A")
-    assert share == true_share(GENES, "South", "gene_A", without_s1)
-    assert one_table[3].endswith(f"R {a.tests(S1_AT_BOTH)['R']}, and gene_A in South {share}")
+    def said(figure, steps, *place):
+        both = {a.cell(figure, with_box(steps, state), *place) for state in (True, False)}
+        assert len(both) == 1, "the page gives one number for both states of the box"
+        return both.pop()
 
-    true = true_share(GENES, "North", "gene_C")
-    [false], [right] = a.share(CLASS_2_UNTICKED, "North", "gene_C"), a.share(CLASS_2_TICKED, "North", "gene_C")
-    assert false != true == right and {c for _s, g, c, _i in GENES if g == "gene_C"} == {"class_2"}
-    assert unticked[1:] == [f"gene_C in North: {false}", true, f"tick the box: {right}"]
+    def truth(figure, steps, *place):
+        return next(line[-1] for line in true_figures(steps)[figure] if line[:-1] == place)
 
-    [false] = a.classes(CLASS_2_TICKED, "North")
-    assert answer[1:3] == [f"North: {false}", true_classes(GENES, "North")] and false != true_classes(GENES, "North") == a.classes((), "North")[0]
+    without = [(LIST_T1, "sample_id", "ne", "S1")]
+    false, true = said("gene_share", [(GENES_T1, "sample_id", "ne", "S1")], "South", "gene_A"), truth("gene_share", without, "South", "gene_A")
+    assert sample[:2] == [f"gene_A in South: {false}", true] and false != true == said("gene_share", without, "South", "gene_A")
+    assert sample[2].endswith(f"{true}, and R {said('test_results', without, 'R')}")
+
+    false, true = said("test_results", [("T1:samples_with_tests", "result", "eq", "R")], "R"), truth("test_results", [], "R")
+    assert result[:2] == [f"share of R: {false}", true] and false != true == said("test_results", [ONLY_R], "R")
+    assert result[2].endswith(f": {true}")
+
+    true = truth("many_classes", [], "North")
+    for row, steps in ((answer, [("T1:samples_with_genes", "classes", "ge", 3)]), (one_class, [ONLY_CLASS_2])):
+        false = said("many_classes", steps, "North")
+        assert row[:2] == [f"North: {false}", true] and false != true == said("many_classes", [], "North")
+    assert any("left" in remark for remark in a.plots["many_classes"]["figure_remarks"])
 
 
 # -- the page shows the files that are run ------------------------------------------------------------------------------------
