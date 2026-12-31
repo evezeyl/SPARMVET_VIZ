@@ -4,6 +4,8 @@
 
 The sort was made from a check of each task by agents and a second reading by the review session. A line can still turn out to be done or outdated: check it before building. Engines, code simplification and splitting the libraries belong to the app refactoring.
 
+**Order (Eve, 2026-12-31):** security (R3) as soon as possible; clean repository and documentation (R7) along with the development; install and release (R2) only when she says the app is good enough.
+
 ## Rules for this file
 
 - A task is one line (or one short block) with its id and `[model/effort]` tag; context goes in the design files.
@@ -48,7 +50,7 @@ The sort was made from a check of each task by agents and a second reading by th
   - **Waits for (wave 2):** what the preview shows in Exploration when no plot is open. (checked 2026-12-17: not settled: `_resolve_active_spec` still falls back to the first plot; D-1413 to D-1416 set a new pick model; re-read before keeping)
 - [ ] **ANCHOR-READ-WITHOUT-KEY** `[sonnet/low]` — `app/src/server.py:182-189` (`tier1_anchor`) scans `anchor_path` with no key, so old rows are possible when a spec names no table and an old stored table could not be removed (read in the code, not reproduced).
 
-## R2. Install and release build
+## R2. Install and release build (waits: starts when Eve says the app is good enough)
 
 - [ ] **RELEASE-PROFILE-AGENTS-CONFIG** `[sonnet/low]` (2026-12-12): the release profile (`release/profile.toml`) leaves out `config/ui/agents`. The slice that puts BLUEPRINT into the release (D-1166) owns it: add the folder, then check the zip and the image with the smoke tests. Source: the combined-4 check.
 - [ ] **RELEASE-FLAGS** `[haiku/low]` (D-1166, D-1185): `release/app_features_release.yaml` has BLUEPRINT and TEST_LAB off, the decisions say on. Change it when a release is prepared.
@@ -92,11 +94,28 @@ The sort was made from a check of each task by agents and a second reading by th
   - **Traced 2026-12-23 (questions round 1223, reading of the questions session, PROVISIONAL):** already answered (D-1669); waits for her action: private vulnerability reporting was still off on 2026-12-23, and there is no `SECURITY.md`.
 - [ ] **CODEQL-TRIAGE** `[sonnet/low]` (491, D-1906; trigger: each hygiene pass): read the code scanning and Dependabot alerts; a real one becomes a task; nothing usable against a running app is written in a public place.
 
-## R4. BLUEPRINT, first version
+## R4. BLUEPRINT, with saved sessions and the recipe helper
 
 - [ ] **BLUEPRINT-HELPER-GUIDE-TEST** `[sonnet/low]` (open choice): the BLUEPRINT helper (`config/ui/agents/recipe_agent.md`) is not told the test procedure of a recipe guide (`docs/user_guide/good_practice_recipes.qmd`, "Test your recipe before you write Do and Do not do"). Whether it should be told is for Eve.
 - [ ] **BP-BROWSER-REBUILD** `[sonnet/high]` (D-1393; after BP-MAP-CENTRE, BP-ADD-TABLE and the BLUEPRINT build): an agent builds recipes through the BROWSER as a user would, with no Claude helper: (1) the most complex independent graph of `1_test_data_ST22_dummy`; (2) the cgMLST recipe (the shipped example data only, not USER_DIRECTORY). Everything that cannot be done through the screen is a missing part: identify it AND fix it, then run the rebuild again until the recipes can be made. Editing the recipe text does not count. A gap that needs a design choice goes to Eve; the rest does not wait. Judge by comparing the rebuilt tables and plots with the originals. Decisions: D-1393.
 - [ ] **BP-S17** `[Eve]` step 9: Eve reads the words of design section 8.2 and the curated agent instructions (7.1) on the built screen and corrects them there; the screen does not wait for this (Eve, 2026-12-16). After: BP-S18 (screen words), BP-S20 (helper). Proof: her corrections written into 8.2 and the curated file. No code. Decisions: D-1141.
+- [ ] **BLUEPRINT-SESSIONS** `[opus/high plan, sonnet/medium build]` (390 to 392, 395, D-1783 to D-1786, D-1392; one package, a short plan to her first): the conversation saved in the session and gone with it; the session export always holds it whole; an 'Import session' button (the library has the import, no button calls it: read, not run); at Export for HOME the user chooses the demo data and sees the files (check that a template without data is accepted). With the study BP-AGENT-SESSION-MEMORY-STUDY (the report of the conversation is decided there). Point for the study: D-1392 speaks of compacting and of what the user can delete, D-1785 of the whole conversation.
+  - **2026-12-24 (records pass c):** the plan is accepted (D-1847); also: a readable page of the whole conversation in the export (D-1849), no removal of single messages (D-1851), a session with a cut-off history opens read-only (D-1852), the export refuses a data file name the import cannot take (D-1853). Plan: `tmpAI/briefs/blueprint_sessions_plan.md`. Not built; starts after closing and hygiene.
+  - Carried from EXPORT-SAYS-WHAT-IT-HOLDS (item 684): BLUEPRINT's line beside its export says that the conversation is included (395, D-1792).
+- [ ] **HELPER-COMPONENT-SUMMARIES** `[opus/high design]` (idea): the helper's list of components could carry short descriptions; a longer text costs more for each question.
+- [ ] **HELPER-ANSWERS-535-556** `[sonnet/high]` (535, 537 to 541, 555; with HELPER-WAY-B-498; brief `helper_build_498.md`): what the answers ask of the helper. Model choice and the preselected model (542, 556): HELPER-MODEL-AND-FAULTS-442.
+- [ ] **CHAINS-OF-CONSEQUENCES-536** `[opus/high plan]` (535, 536, 554; `tmpAI/reports/chains_design_536.md`): what of the design is not built yet; the "used in" lists are built.
+- [ ] **HELPER-OLD-MODEL-NAME** `[haiku/low]`: `config/app_features/developer.yaml` and `qa.yaml` name an old Claude model. Goes with HELPER-MODEL-AND-FAULTS-442.
+- [ ] **HELPER-WAY-B-498** `[opus/high plan, sonnet/medium build]` (498, 501, 502, D-1913, D-1916, D-1917): the list of allowed steps and the test results first, then the sheet; counts only after the question; no data value is ever sent. Next: the half-page design. Brief `tmpAI/briefs/helper_build_498.md`.
+  - **2026-12-25:** first part merged into dev with merge 10 (991be7fe4, d6d35fb20, 78d4e7152, d32a1aa73, 54659cdd7). See also 534 and 535 (D-1949, D-1950).
+- [ ] **HELPER-FIRST-MEASURE-509** `[sonnet/medium]` (509, 510, D-1924, D-1925): the first measurement, about 42 calls under 10 dollars; the later comparisons wait. Brief `tmpAI/briefs/helper_measure_509.md`. No real call without Eve's yes at the start of the run.
+- [ ] **HELPER-EXTRA-INSTRUCTIONS** `[sonnet/low]` (D-1143, D-1150): `build_request` takes additions and no caller passes them; the app's own rules stay whatever is added. With HELPER-WAY-B-498 (what a deployment or person may add is not decided).
+- [ ] **HELPER-MODEL-AND-FAULTS-442** `[opus/high plan]` (442, 443; D-1856, D-1857): the model is chosen in the app; dummy data is offered for what is sent; the faults found by the study are fixed (for example no list of actions is sent without a place, `app/blueprint/helper_tab.py`). Goes with the choice of HELPER-WAY-OF-WORKING-434.
+  - **2026-12-25 (542, 556):** the choice of the model is built now with the rest of the helper, saying that larger models cost more; the middle model (Sonnet) is preselected.
+- [ ] **GUIDE-HELPER-TWO-PASSES** `[opus/high]` (286 N1.4, D-1659): the Claude helper part of BLUEPRINT writes the guide in two passes: scientist pass (facts and thresholds read from the recipe by the app, questions to the author for each reason, "no justification given" when none), then a plain-words rewrite by a user-viewpoint pass with the meaning kept; draft and rewrite side by side; the app checks that thresholds, names, numbers and direction words are equal; a last user reading lists what is unclear and the author answers; the text stays marked until a person confirms it; the helper writes the version line only when told the version. The design says that the app cannot check the whole meaning of a sentence. The manual part of BLUEPRINT cannot write a guide. Gate: after RECIPE-GUIDE-BUILD. Done when: output of the helper on the demo recipe passes the acceptance test and the equality check fails when a number is changed. Unchanged, and after the guide template of item 671.
+  - **Changed 2026-12-24 (D-1917):** the helper drafts the guide text and the user pastes it in; the app writes nothing into the guide.**
+- [ ] **BP-AGENT-SESSION-MEMORY-STUDY** `[sonnet/high]`: (D-1392, D-1784, D-1785) decided: a BLUEPRINT session keeps the conversation, exported whole. Study only: how to do it efficiently and how to compact it; goes with BLUEPRINT-SESSIONS.
+  - Order (D-1392): study first, then options with pro and con to her, then build. The study covers: a memory per BLUEPRINT session, Claude's own session memory against the app's kept conversation, how to compact it (cost, what is lost, effect on reproducibility and on the instructions' length, D-1204), what the user sees and can delete, and maybe some knowledge context. Model for the study: `[opus/high]`.
 
 ## R5. TEST_LAB
 
