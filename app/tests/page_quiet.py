@@ -1,7 +1,7 @@
 """page_quiet.py - the one wait of the browser tests for "the app has answered".
 
 # @deps
-# consumed_by: assets/scripts/smoke_portable_release.py (wait_quiet, for the release scripts), app/tests/browser_view.py (wait_shiny), app/tests/test_shiny_smoke.py (_wait_shiny), the browser tests that had a copy of the wait, app/tests/test_page_quiet_browser.py
+# consumed_by: assets/scripts/smoke_portable_release.py (wait_quiet, for the release scripts), app/tests/example_data_page.py (watch, wait_quiet), app/tests/browser_view.py (wait_shiny), app/tests/test_shiny_smoke.py (_wait_shiny), the browser tests that had a copy of the wait, app/tests/test_page_quiet_browser.py
 # @end_deps
 
 "Not busy" alone is not enough: Shiny puts the mark `shiny-busy` on the page only when the server's message arrives, about 13 ms
@@ -79,11 +79,16 @@ _QUIET = """([called, quiet, typed, noAnswer]) => {
 }"""
 
 
+def watch(page: Page) -> float:
+    """Start to count the messages of the page (again: nothing). Call it before the first click of a page whose answer `wait_quiet` must wait for."""
+    return page.evaluate(_WATCH)
+
+
 def wait_quiet(page: Page, timeout: int = 10_000) -> None:
     """Wait until the app has answered (see the module text). A page that lost its connection keeps the busy mark for ever:
     that is said at once, as what it is, and not after the whole wait as if the app were slow."""
     timeout = max(timeout, MIN_TIMEOUT_MS)
-    called = page.evaluate(_WATCH)
+    called = watch(page)
     try:
         state = page.wait_for_function(_QUIET, arg=[called, QUIET_MS, TYPED_MS, NO_ANSWER_MS], polling=20, timeout=timeout).json_value()
     except TimeoutError as exc:
