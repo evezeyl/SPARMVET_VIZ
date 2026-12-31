@@ -556,6 +556,8 @@ def app_version(root: Path = ROOT) -> str:
 
 # rsconnect's own record of the content it deployed (it holds the app's id, so that the next deployment updates the same content). rsconnect never uploads this folder.
 CONNECT_RECORD = "rsconnect-python"
+# PROVISIONAL words: added to the commit and the release name in VERSION.txt when the bundle was made from a folder with changes that the commit does not hold.
+CONNECT_UNCOMMITTED_WORDS = ", with changes that are not committed"
 
 
 def git_names(root: Path, *options: str) -> List[str]:
@@ -574,6 +576,8 @@ def copy_tracked(root: Path, dest: Path) -> None:
         if source.is_symlink():
             raise BuildError(f"{name} is a tracked symbolic link: it could bring a file git does not track into the bundle. Nothing was built.")
         if source.is_file():                              # a tracked file that was removed in the working folder is not sent
+            if source.resolve() != root.resolve() / name:     # a folder of its path is a link now: the content lies somewhere else, outside the project or among the files git does not track
+                raise BuildError(f"{name} is reached through a symbolic link: its real place is {source.resolve()}. Nothing was built.")
             (dest / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, dest / name)
 
@@ -584,6 +588,15 @@ def left_out_of_the_list(root: Path, profile: dict) -> List[str]:
     folders += [item["src"] for item in profile.get("copy", [])]
     folders += [item["src"] for item in profile.get("file", []) if ships_in(item, "connect")]
     return git_names(root, "--others", "--exclude-standard", "--", *folders)
+
+
+def changed_since_commit(root: Path) -> List[str]:
+    """The tracked files that differ from the last commit, staged or not, new staged files included."""
+    try:
+        done = subprocess.run(["git", "diff", "--name-only", "-z", "HEAD"], cwd=root, capture_output=True, check=True)
+    except (OSError, subprocess.CalledProcessError) as error:
+        raise BuildError(f"git cannot compare {root} with its last commit, so the bundle cannot say what it holds. Nothing was built.") from error
+    return [name for name in done.stdout.decode("utf-8").split("\0") if name]
 
 
 def refuse_unlisted_files(bundle: Path, listed: Iterable[Path]) -> None:
@@ -631,22 +644,23 @@ def build_connect_bundle(profile: dict, bundle: Path, deployment: str, root: Pat
 def write_connect_version_file(bundle: Path, root: Path = ROOT) -> None:
     """VERSION.txt of a Posit Connect bundle: the folder on the server has no git history, so it says its release and commit like a zip does."""
     commit = git_short(root)
-    write_version_file(bundle, release=f"sparmvet-connect-{app_version(root)}-{commit}", app_version=app_version(root), git_commit=commit,
+    changed = CONNECT_UNCOMMITTED_WORDS if changed_since_commit(root) else ""     # an export made on the server copies both values
+    write_version_file(bundle, release=f"sparmvet-connect-{app_version(root)}-{commit}{changed}", app_version=app_version(root), git_commit=commit + changed,
                        python="chosen by Posit Connect", platform="Posit Connect (libraries from requirements-connect.txt)")
 
 
 def connect(args: argparse.Namespace, profile: dict) -> Path:
     """The connect flavour: not a zip, a folder for rsconnect. Prints every file it holds."""
     bundle = args.out.resolve() / "connect" / profile["release"]["folder"]
-    paths = build_connect_bundle(profile, bundle, args.connect_deployment)
+    paths = build_connect_bundle(profile, bundle, args.connect_deployment, root=ROOT)
     print(f"The Connect bundle holds these {len(paths)} files:")
     for path in paths:
         print(f"  {path}")
     for path in left_out_of_the_list(ROOT, profile):
         print(f"Left out, git does not track it: {path}")
-    changed = git_names(ROOT, "--modified")
+    changed = changed_since_commit(ROOT)
     if changed:
-        print(f"Note: {len(changed)} tracked file(s) differ from commit {git_short()}; the bundle takes them as they are now.")
+        print(f"Note: {len(changed)} tracked file(s) differ from commit {git_short(ROOT)}; the bundle takes them as they are now.")
     print(f"bundle folder: {bundle}")
     return bundle
 

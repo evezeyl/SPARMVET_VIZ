@@ -125,6 +125,54 @@ def test_a_tracked_symbolic_link_stops_the_bundle(tmp_path):
         build.copy_tracked(tmp_path, tmp_path / "out")
 
 
+def test_a_site_entry_for_connect_reaches_no_other_flavour(checkout, tmp_path):
+    """The form the deployment page names for a site's own files: a [[file]] entry with flavour = "connect"."""
+    profile = build.load_profile()
+    profile["file"].append({"src": "release/profile.toml", "dest": "site/our_recipe.yaml", "flavour": "connect"})
+    for flavour in build.FLAVOURS:
+        stage = tmp_path / flavour
+        build.stage_files(profile, flavour, stage, root=checkout)
+        assert (stage / "site/our_recipe.yaml").exists() == (flavour == "connect"), flavour
+    guide = (ROOT / "docs/deployment/deployment_guide.qmd").read_text(encoding="utf-8")
+    section = guide.split("## 7.2", 1)[1].split("\n# ", 1)[0]
+    assert '`[[file]]` entry with `flavour = "connect"`' in section and "[[copy]]" not in section
+
+
+@pytest.mark.parametrize("change", ["unstaged", "staged", "new_staged", "none"])
+def test_changes_that_are_not_committed_are_told(tmp_path, monkeypatch, capsys, change):
+    tree = _checkout(tmp_path / "app_checkout")
+    if change in ("unstaged", "staged"):
+        (tree / "app/src/main.py").write_text((tree / "app/src/main.py").read_text(encoding="utf-8") + "\n# changed\n", encoding="utf-8")
+    if change == "new_staged":
+        _plant(tree, ["app/new_file.py"])
+    if change in ("staged", "new_staged"):
+        subprocess.run(GIT + ["add", "app"], cwd=tree, check=True)
+    monkeypatch.setattr(build, "uv_run", _fake_wheels)
+    monkeypatch.setattr(build, "ROOT", tree)
+    bundle = build.connect(build.parse_args(["--flavour", "connect", "--out", str(tmp_path / "out")]), build.load_profile())
+    version = (bundle / "VERSION.txt").read_text(encoding="utf-8")
+    told = build.CONNECT_UNCOMMITTED_WORDS
+    assert ("tracked file(s) differ from commit" in capsys.readouterr().out) == (change != "none")
+    for key in ("release", "git_commit"):
+        line = next(l for l in version.splitlines() if l.startswith(f"{key}: "))
+        assert line.endswith(told) == (change != "none"), line
+
+
+@pytest.mark.skipif(os.name == "nt", reason="symbolic links")
+@pytest.mark.parametrize("target", ["elsewhere", "app_checkout/tmpAI/data"])
+def test_a_folder_replaced_by_a_link_stops_the_bundle(tmp_path, target):
+    tree = tmp_path / "app_checkout"
+    _plant(tree, ["data/table.tsv"])
+    subprocess.run(["git", "init", "-q"], cwd=tree, check=True)
+    subprocess.run(GIT + ["add", "data"], cwd=tree, check=True)
+    shutil.rmtree(tree / "data")
+    _plant(tmp_path / target, ["table.tsv"])
+    (tree / "data").symlink_to(tmp_path / target)
+    with pytest.raises(build.BuildError, match="data/table.tsv is reached through a symbolic link") as refused:
+        build.copy_tracked(tree, tmp_path / "out")
+    assert "\n" not in str(refused.value) and not (tmp_path / "out/data/table.tsv").exists()
+
+
 def test_the_app_starts_from_the_bundle_folder_alone(tmp_path, monkeypatch):
     """Nothing the app needs at start is missing from the list: it is imported with the bundle folder as the only source of the app."""
     monkeypatch.setattr(build, "uv_run", _fake_wheels)
@@ -137,7 +185,9 @@ def test_the_app_starts_from_the_bundle_folder_alone(tmp_path, monkeypatch):
     env = {k: v for k, v in os.environ.items() if not k.startswith("SPARMVET_")}
     env.update(SPARMVET_DEPLOYMENT=str(settings), SPARMVET_APP_FEATURES="pipeline-static", PYTHONDONTWRITEBYTECODE="1",
                PYTHONPATH=os.pathsep.join([str(bundle), *(str(p) for p in sorted(bundle.glob("libs/*/src")))]))
-    code = "import app.src.main, app.src.bootloader as b, utils; print(b.__file__); print(utils.__file__)"
+    own = sorted(p.parent.name for p in ROOT.glob("libs/*/pyproject.toml")) + ["app"]        # every library of the checkout, not only those of the list
+    code = f"import importlib, app.src.main\nfor n in {own}: print(n, importlib.import_module(n).__path__[0])"
     done = subprocess.run([sys.executable, "-c", code], cwd=bundle, env=env, capture_output=True, text=True, timeout=300)
     assert done.returncode == 0, done.stdout + done.stderr
-    assert all(line.startswith(str(bundle)) for line in done.stdout.splitlines()[-2:]), done.stdout
+    found = dict(line.split(" ", 1) for line in done.stdout.splitlines()[-len(own):])
+    assert set(found) == set(own) and not {n: p for n, p in found.items() if not p.startswith(str(bundle))}, found
