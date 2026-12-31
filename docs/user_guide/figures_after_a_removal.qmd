@@ -154,12 +154,14 @@ A question does not replace a test. Run the test in [Test your recipe](good_prac
 
 ## What this example does not prevent
 
-The corrected recipe can still give a false figure. These four uses were found by running steps on it; there can be others. They belong in the guide, under "Do not do". A way that gave the right numbers goes under "Do".
+The corrected recipe can still give a false figure. These six uses were found by running steps on it; there can be others. They belong in the guide, under "Do not do". A way that gave the right numbers goes under "Do".
 
 | Do not | What the figure says | True | Do this instead | What the maker of a recipe can do |
 |---|---|---|---|---|
 | remove sample S1 at Genes (T1) | gene_A in South: 2 of 6 | 2 of 5 | remove it at List of samples (T1): 2 of 5, and R 3 of 9 | have one list of samples that all figures start from, and name it in the guide |
+| remove sample S1 at Tests (T1) | share of R: 3 of 10 | 3 of 9 | remove it at List of samples (T1): R 3 of 9 | name in the guide the list where a sample is removed |
 | keep only the result R at Samples with their tests (T1) | share of R: 4 of 4 | 4 of 10 | keep it at Tests (T1): 4 of 10 | name in the guide the table where each thing is removed |
+| keep only the rows where `genes` equals "gene_A" at Samples with their genes (T1) | gene_A in North: 1 of 1 | 2 of 4 | keep the gene at Genes (T1): 2 of 4 | say in the guide that `genes` holds all genes of a sample in one cell, so "equals" drops a sample that has another gene too |
 | keep only the samples with `classes` of 3 or more at Samples with their genes (T1), then read the share | North: 1 of 1 | 1 of 4 | read the share without this step | warn in the guide: a share of samples chosen by the answer is always 100 % |
 | keep only the gene class class_2 at Genes (T1), then read the figure about three or more classes | North: 0 of 4 | 1 of 4 | read that figure without this step | say beside the figure that it counts the genes that are left; this example has that remark |
 

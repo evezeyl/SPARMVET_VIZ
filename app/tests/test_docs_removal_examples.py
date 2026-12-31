@@ -257,7 +257,7 @@ def test_case_6_only_one_value_is_kept(app):
 
 def test_each_row_of_do_not_do_is_false_and_its_other_way_is_true(app):
     a = app["corrected"]
-    sample, result, answer, one_class = [row[1:4] for row in table_under("What this example does not prevent")]
+    sample, tested, result, one_gene, answer, one_class = [row[1:4] for row in table_under("What this example does not prevent")]
 
     def said(figure, steps, *place):
         both = {a.cell(figure, with_box(steps, state), *place) for state in (True, False)}
@@ -271,6 +271,15 @@ def test_each_row_of_do_not_do_is_false_and_its_other_way_is_true(app):
     false, true = said("gene_share", [(GENES_T1, "sample_id", "ne", "S1")], "South", "gene_A"), truth("gene_share", without, "South", "gene_A")
     assert sample[:2] == [f"gene_A in South: {false}", true] and false != true == said("gene_share", without, "South", "gene_A")
     assert sample[2].endswith(f"{true}, and R {said('test_results', without, 'R')}")
+
+    false, true = said("test_results", [(TESTS_T1, "sample_id", "ne", "S1")], "R"), truth("test_results", without, "R")
+    assert tested[:2] == [f"share of R: {false}", true] and false != true == said("test_results", without, "R")
+    assert tested[2].endswith(f"R {true}")
+
+    at_genes = [(GENES_T1, "gene", "eq", "gene_A")]
+    false, true = said("gene_share", [("T1:samples_with_genes", "genes", "eq", "gene_A")], "North", "gene_A"), truth("gene_share", at_genes, "North", "gene_A")
+    assert one_gene[:2] == [f"gene_A in North: {false}", true] and false != true == said("gene_share", at_genes, "North", "gene_A")
+    assert one_gene[2].endswith(f": {true}")
 
     false, true = said("test_results", [("T1:samples_with_tests", "result", "eq", "R")], "R"), truth("test_results", [], "R")
     assert result[:2] == [f"share of R: {false}", true] and false != true == said("test_results", [ONLY_R], "R")
