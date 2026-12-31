@@ -300,7 +300,7 @@ size_limits:
 
 A missing block or key uses the default. A value that is not a whole number above 0, or an unknown key, stops the app at start with a message that names the key. A larger number needs more memory: raise it only when the computer has it.
 
-**One user folder, one copy of the app, one user.** Two copies of the app on one user folder empty each other's trial folders at start, and the app cannot know that several people share a deployment: the audit log and the logs of ids are in the app folder. Give each user a folder of their own.
+**One user folder, one copy of the app, one user.** Two people must not share one user folder: they would share one audit log and one log of ids, and two running copies of the app empty each other's trial folders. The app cannot see that this happens. Give each person a folder of their own.
 
 **Older user folders.** The folders `anchors/`, `_sessions/`, `audit_anchors/`, `_id_logs/`, `_imports/` and `_blueprint_drafts/` of an earlier version are not read, moved or deleted. What they hold does not appear; delete them by hand when you no longer need them.
 

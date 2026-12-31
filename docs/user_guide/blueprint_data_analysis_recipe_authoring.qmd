@@ -416,11 +416,11 @@ When a step is stored in a file that other places read too, BLUEPRINT asks befor
 
 **Column names while you write a formula.** In a step form, type `pl.col('` and a list shows the columns of the table as it is before that step. Type a part of the name to shorten the list. To take a name, click it, or choose it with an arrow key and press Enter or Tab; Escape closes the list. Without the arrow key, Enter and Tab do what they always do. Nothing is written until you choose, and Ctrl+Z takes it back. A name that begins with `^` and ends with `$` is not taken: `pl.col` reads it as a pattern.
 
-BLUEPRINT checks that HOME would open the recipe, but it draws no figure for that check: a recipe whose figure cannot be drawn still reads "HOME would open this recipe". Look at each plot in its tab.
+The check line at the top says whether HOME would open the recipe, but it draws no figure for that: a recipe whose figure cannot be drawn still reads "HOME would open this recipe". Press **See why**: it draws every figure and names those that fail. Then look at each plot in its tab.
 
 While BLUEPRINT is busy, a choice made in a list of a form can be lost without a line that says so, and "Undo" or "Redo" can take back one change more than the screen showed. Wait until the app is idle; "Redo" brings a step back.
 
-The list of texts that may be old (guide, names, categories) is not complete: it does not search a one-digit number, a name that stands elsewhere in the recipe, or comments, and it may miss a change under a heading. Read the guide again after you change a step.
+The list of texts that may be old (guide, names, categories) is not complete: it does not search a one-digit number in the guide, a name that stands elsewhere in the recipe, or comments, and it may miss a change under a heading. A number in a layer setting (for example a threshold line) is never listed: a figure can still draw the old limit. Read the guide again after you change a step.
 
 ## Branching — when to split a dataset
 
@@ -458,11 +458,12 @@ Common problems and how to fix them:
 Test a recipe on values you know before you trust it. The app does not warn about these.
 
 - In a formula, `str.to_datetime(..., time_unit='ns')` turns a date before 1677 or after 2262 into another date. Declare the column as a date in `input_fields` instead, which refuses it.
-- In a formula, a cast to a whole number or to a Decimal, and `str.to_decimal`, round or cut: `1.9` cast to `Int64` gives 1. Write the rounding you mean as a step.
-- A number too large for its type, made by a formula or a cast, is `inf`. A value `inf`, `Infinity` or `NaN` written in a Float column is read as that value. A number too small for a Float column (`1e-400`) is read as 0.
+- In a formula, a cast to a whole number cuts (`1.9` cast to `Int64` gives 1) and a cast to a Decimal rounds. Write the rounding you mean as a step before the cast.
+- A calculation with whole numbers that passes the limit of the type gives a wrong number without any message: when `x` is `2**62`, `pl.col('x') * 4` gives 0. Make one side a number with decimals first (`pl.col('x').cast(pl.Float64) * 4`); very large results are then approximate.
+- A number with decimals that is too large for a `Float` column, made by a formula or a cast, becomes `inf`. A value `inf`, `Infinity` or `NaN` written in a Float column is read as that value. A number too small for a Float column (`1e-400`) is read as 0.
 - A column declared `Float32` keeps fewer digits.
 - In a Parquet file, a text listed in `null_values` empties every value equal to it as a number (`-99.90` also empties -99.9). A listed clock time that occurs twice (the end of summer time, in a column with a time zone) empties no cell and the value stays.
-- A year below 1000 that is not written with four digits is refused with `%Y`, except inside `list.eval`.
+- Inside `list.eval` in a formula, `%Y` reads a year written with two digits (`24`) as the year 24, without a message. Elsewhere this is refused.
 - A formula that writes another quantity under an old column name keeps the old explanation of the column, marked as changed. Give the new quantity its own name.
 - Text is sorted by code order, so Å comes before Æ and Ø, not in the order of the Norwegian alphabet. To set an order, declare the column as `Enum` with `categories`.
 
