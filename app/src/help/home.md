@@ -28,7 +28,9 @@ The badge next to the table says which table it is and when two tables are the s
 - Under each filter the box **Keep the rows with no value in this column** says what happens to rows that are empty in that column, with the number of such rows. It starts ticked for "not equal" and "none of" and unticked for the others. Check it before you add the step.
 
 ### Adding an audit step (Audit mode)
-A step is added in this order, one step at a time.
+The audit is for small changes that make plots ready for publication, not for exploring data. Advice: add and check one step at a time.
+
+A step is added in this order.
 
 1. **Show** a table or a plot from **Path of the data**.
 2. Build the step. For a condition on rows, fill in a row in the **Filters** panel and press "+ Add". To drop columns, show a table and deselect the columns in the column chooser.

@@ -15,7 +15,7 @@ first place of the decision is written (the same comment at every place); that n
 Consumed by: app/handlers/trial_handlers.py, app/handlers/audit_stack.py (the card), app/modules/audit_places.py (the export's records), app/handlers/export_handlers.py. If deleted: HOME's Audit mode cannot add a tried step.
 
 # @deps
-# provides: function:decisions (S7: places set aside, rows measured again), constant:ADD_LABEL, constant:REASON_LABEL, function:can_add, function:reason_tags, constant:TAGS_LEAD, function:stamp_added, function:added_notice, function:verified_card_line, function:coverage_sentences, function:decisions, function:counter_line, function:written_places, function:pending_places, function:leave_question, function:several_places_line, function:note_line, constant:NOTE_LABEL, function:removal_notice, function:decision_ids
+# provides: constant:ADD_ADVICE, function:decisions (S7: places set aside, rows measured again), constant:ADD_LABEL, constant:REASON_LABEL, function:can_add, function:reason_tags, constant:TAGS_LEAD, function:stamp_added, function:added_notice, function:verified_card_line, function:coverage_sentences, function:decisions, function:counter_line, function:written_places, function:pending_places, function:leave_question, function:several_places_line, function:note_line, constant:NOTE_LABEL, function:removal_notice, function:decision_ids
 # consumes: nothing (pure)
 # consumed_by: app/handlers/trial_handlers.py, app/handlers/audit_stack.py, app/modules/audit_places.py, app/handlers/export_handlers.py, app/tests/test_audit_add.py
 # doc: .claude/design/spaces/HOME.md sections 2 to 14, .claude/rules/ui_implementation_contract.md#the-audit-gatekeeper, .claude/knowledge/decision_ledger.md (D-0778 to D-0783, D-0790)
@@ -29,6 +29,8 @@ from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Seque
 
 from app.modules.button_words import ADD_LABEL
 
+ADD_ADVICE = ("The audit is for small changes that make plots ready for publication, not for exploring data. "
+              "Advice: add and check one step at a time.")      # D-0094; PROVISIONAL words; advice only, nothing is blocked
 RECIPE_STAYS = "The recipe and its criteria stay as written."       # D-1995; PROVISIONAL words
 REASON_LABEL = "Reason for this step (required, one for all places)"   # PROVISIONAL
 REASON_PLACEHOLDER = "Why is this step needed?"          # PROVISIONAL
