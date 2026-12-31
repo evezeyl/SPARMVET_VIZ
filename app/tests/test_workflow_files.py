@@ -64,7 +64,7 @@ def test_the_rule_accepts_a_full_number_with_its_version(text):
     assert _not_pinned(text) == []
 
 
-@pytest.mark.parametrize("path", [p for p in FILES if p.read_text(encoding="utf-8").strip()], ids=lambda p: p.name)
+@pytest.mark.parametrize("path", FILES, ids=lambda p: p.name)
 def test_a_workflow_as_a_whole_only_reads(path):
     assert yaml.safe_load(path.read_text(encoding="utf-8"))["permissions"] == {"contents": "read"}
 
