@@ -258,6 +258,12 @@ When you open a data analysis recipe, the app checks that every table names the 
 
 > ResFinder: 4 entities missing in original table. The recipe says: *the sentence the recipe maker wrote for that table*.
 
+For ids that the metadata lacks, the warning names them for each table (the first 12, the log of the ids lists them all), for example:
+
+> ResFinder: 2 entities are not in the metadata: `ID-07`, `ID-12`.
+
+These entities get no value from the metadata, so a figure that uses a metadata column shows them as missing or leaves them out. The warning names what you can do in your setup: upload the complete metadata again, or remove the ids with audit steps at their tables. The warning is about the files you gave, so it stays after audit steps.
+
 The warning gives the place of the log of the ids (the file in your user folder) and lets you read it on the spot. The button **I have read this** blocks nothing: the app works before and after you click, and the lines are added either way. The click is written in the log with its date. The warning then becomes a quiet line ("Id warnings read on ...") that you can open again with "Show again". It comes back in red when the recipe or the data change.
 
 Every export holds the log (`id_log.yaml`). The README and the report say whether the warning was read in the app, or whether the log was only written automatically ("automatic, no user"). The export is never refused because a warning was not read. In a deployment that nobody opens (a static one) only a person who reads the logs can act on a mismatch of the ids.

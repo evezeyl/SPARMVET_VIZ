@@ -1192,7 +1192,7 @@ body:has(#home_opening_cover) #session_management_ui { visibility: hidden; }
    after "I have read this". Error colours of rules_css_style_spec.md section 1e; the button is Type 1 (primary, section 4). PROVISIONAL look: the owner judges it. */
 .spv-id-warning { background-color: #ffe0e0; color: #d62828; border: 1px solid #d62828; border-radius: 8px; padding: 8px 12px; margin: 0 0 10px 0; font-size: 0.8rem; }
 .spv-id-title { font-size: 0.85rem; font-weight: 700; margin-bottom: 4px; }
-.spv-id-lines { margin: 0 0 4px 0; padding-left: 18px; color: #1a1a1a; font-weight: 400; }
+.spv-id-lines { margin: 0 0 4px 0; padding-left: 18px; color: #1a1a1a; font-weight: 400; overflow-wrap: anywhere; }
 .spv-id-place, .spv-id-problem { color: #1a1a1a; font-size: 0.8rem; font-weight: 400; margin-bottom: 4px; }
 .spv-id-problem { color: #d62828; font-weight: 600; }
 .spv-id-detail { margin-bottom: 6px; }
