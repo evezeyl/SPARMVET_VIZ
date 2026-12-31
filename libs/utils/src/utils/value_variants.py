@@ -284,12 +284,17 @@ def numbers_typing_error(first: str, second: str) -> bool:
 def numbers_pair_suggested(first: str, second: str, first_in: Collection[str], second_in: Collection[str]) -> bool:
     """The one rule for a pair that differs only in its numbers, used by TEST_LAB and HOME's warning: it is suggested, as a guess, only when neither id has a match (each is
     in one table only, and not in the same one) and the numbers look like a typing error (`numbers_typing_error`)."""
+    return _each_alone(first_in, second_in) and numbers_typing_error(first, second)
+
+
+def _each_alone(first_in: Collection[str], second_in: Collection[str]) -> bool:
+    """True when each of the two ids is in one table only, and the two tables are not the same one."""
     a, b = frozenset(first_in), frozenset(second_in)
-    return len(a) == 1 and len(b) == 1 and a != b and numbers_typing_error(first, second)
+    return len(a) == 1 and len(b) == 1 and a != b
 
 
 def similar_pairs(found_in: Mapping[str, Collection[str]], universe: Collection[str], group_of: Optional[Mapping[str, Collection[str]]] = None,
-                  threshold: Optional[float] = None, cap: Optional[int] = None, numbers_check: bool = True) -> SimilarResult:
+                  threshold: Optional[float] = None, cap: Optional[int] = None, numbers_check: bool = True, memo: Optional[dict] = None) -> SimilarResult:
     """The similar spellings: ids that are missing from at least one file (table) of the set, against the ids of the other files; the measure is `difflib`'s ratio of
     the cleaned forms and of the same forms with their words sorted, whichever is higher; `threshold` (0.75) and above. A pair that meets `numbers_pair_suggested` is offered whatever
     the threshold, when `numbers_check` is on. A pair of two ids that are both present in
@@ -299,7 +304,10 @@ def similar_pairs(found_in: Mapping[str, Collection[str]], universe: Collection[
     with no match in another file are candidates (D-1287). Never merges; the order of the input changes nothing (the values are sorted).
 
     `found_in` maps each value to the files (tables) it is in; `universe` is every file of the set. With fewer than two files nothing is compared. This is the one
-    definition of the kind: TEST_LAB (`test_lab.cleaning`) and HOME's id warning both call it (D-1161)."""
+    definition of the kind: TEST_LAB (`test_lab.cleaning`) and HOME's id warning both call it (D-1161).
+
+    `memo`: a dict of the caller, filled with what depends only on the written values of a pair (and on `threshold`), so that a caller that checks almost the same ids again
+    does not measure the same pair twice. It never changes the result. It lives as long as the caller keeps it; nothing is kept here."""
     threshold = SIMILAR_THRESHOLD if threshold is None else threshold
     cap = SIMILAR_CAP if cap is None else cap
     universe = frozenset(universe)
@@ -313,41 +321,60 @@ def similar_pairs(found_in: Mapping[str, Collection[str]], universe: Collection[
         return SimilarResult(skipped=f"{len(candidates)} ids are missing from a file and there are {len(values)} ids in all, which is more than the {cap:,} pairs this check looks at: "
                                      "similar spellings were not looked for. Check that the id columns are the right ones.")
     group_of = group_of or {}
-    key1 = {v: cleaned(v) for v in values}
-    key2 = {v: " ".join(sorted(k.split())) for v, k in key1.items()}
+    memo = {} if memo is None else memo
+    forms: dict = memo.setdefault("forms", {})                       # value -> (cleaned, its words sorted, its text apart from the numbers)
+    in_numbers: dict = memo.setdefault("numbers", {})                # (c, o) -> (differ only in numbers, look like a typing error)
+    ratios: dict = memo.setdefault(("ratios", threshold), {})        # (c, o, typing error) -> the ratio; (c, o) in this order: difflib's ratio is not symmetric
+    for v in values:
+        if v not in forms:
+            k = cleaned(v)
+            forms[v] = (k, " ".join(sorted(k.split())), _DIGIT_RUN.sub("\0", _ascii_digits(k)))
+    key1 = {v: forms[v][0] for v in values}
+    key2 = {v: forms[v][1] for v in values}
     cand_set = set(candidates)
     # two ids can differ only in their numbers only when they are the same text apart from the numbers: a cheap test before the rule
-    shape = {v: _DIGIT_RUN.sub("\0", _ascii_digits(k)) for v, k in key1.items()}
+    shape = {v: forms[v][2] for v in values}
+    missing = {v: universe - seen_in[v] for v in values}            # once for each id, not once for each pair
     out, compared, numbers_only = [], 0, []
     for c in candidates:
-        sm = difflib.SequenceMatcher(None, autojunk=False)
-        sm.set_seq2(key1[c])
+        sm: Optional[difflib.SequenceMatcher] = None
         tok: Optional[difflib.SequenceMatcher] = None
-        miss_c = universe - seen_in[c]
+        miss_c = missing[c]
+        groups_c = set(group_of.get(c, ()))
         for o in values:
             if o == c or (o in cand_set and o < c):
                 continue                                     # a pair of two candidates is looked at once, from the smaller
-            if not (seen_in[o] & miss_c or seen_in[c] & (universe - seen_in[o])):
+            if seen_in[o].isdisjoint(miss_c) and seen_in[c].isdisjoint(missing[o]):
                 continue                                     # neither is missing from a file that the other is in
-            if set(group_of.get(c, ())) & set(group_of.get(o, ())):
+            if groups_c and not groups_c.isdisjoint(group_of.get(o, ())):
                 continue                                     # already offered as a group
             compared += 1
             typo = False
-            if shape[c] == shape[o] and differ_only_in_numbers(c, o):
-                typo = numbers_check and numbers_pair_suggested(c, o, seen_in[c], seen_in[o])
-                if not typo:
-                    numbers_only.append(tuple(sorted((c, o))))       # before the value is looked at: every left-out pair is counted
-                    continue
-            ratio = 0.0
-            sm.set_seq1(key1[o])
-            if typo or (sm.real_quick_ratio() >= threshold and sm.quick_ratio() >= threshold):
-                ratio = sm.ratio()
-            if " " in key1[c] or " " in key1[o]:             # rearranged words: the same ratio on the words sorted
-                if tok is None:
-                    tok = difflib.SequenceMatcher(None, autojunk=False)
-                    tok.set_seq2(key2[c])
-                tok.set_seq1(key2[o])
-                ratio = max(ratio, tok.ratio())
+            if shape[c] == shape[o]:
+                found = in_numbers.get((c, o))
+                if found is None:
+                    found = in_numbers[(c, o)] = (differ_only_in_numbers(c, o), numbers_typing_error(c, o))
+                if found[0]:
+                    typo = numbers_check and found[1] and _each_alone(seen_in[c], seen_in[o])      # the rule of `numbers_pair_suggested`
+                    if not typo:
+                        numbers_only.append(tuple(sorted((c, o))))       # before the value is looked at: every left-out pair is counted
+                        continue
+            ratio = ratios.get((c, o, typo))
+            if ratio is None:
+                ratio = 0.0
+                if sm is None:
+                    sm = difflib.SequenceMatcher(None, autojunk=False)
+                    sm.set_seq2(key1[c])
+                sm.set_seq1(key1[o])
+                if typo or (sm.real_quick_ratio() >= threshold and sm.quick_ratio() >= threshold):
+                    ratio = sm.ratio()
+                if " " in key1[c] or " " in key1[o]:             # rearranged words: the same ratio on the words sorted
+                    if tok is None:
+                        tok = difflib.SequenceMatcher(None, autojunk=False)
+                        tok.set_seq2(key2[c])
+                    tok.set_seq1(key2[o])
+                    ratio = max(ratio, tok.ratio())
+                ratios[(c, o, typo)] = ratio
             if typo or ratio >= threshold:
                 first, second = sorted((c, o))
                 out.append((ratio, first, second))

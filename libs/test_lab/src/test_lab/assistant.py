@@ -684,6 +684,7 @@ class Run:
         self._befores: dict = {}                 # (the value of the similar spellings, the choices about characters, the endings taken out) -> `_Before`; shared with the forks
         self._asked: dict = {}                   # (another value, the choices, the decisions that change values) -> the questions there are at it (`_asked_at_its_value`)
         self._seen: dict = {}                    # (the fixes, the decisions) -> what there was after them (`steps`); shared with the forks
+        self._memo: dict = {}                    # what depends only on a pair of written ids (`cleaning.findings`), so that no check measures it again; shared with the forks
         self._previous: Optional[tuple] = None   # ((the fixes, the decisions), `_State`) before the last decision: an Undo of it goes back there without a new check
 
     # -- forks (the reuse plan works on a copy) --
@@ -744,7 +745,7 @@ class Run:
         left = [e for e in self.active_decisions() if e.kind == "LostPartner"]
         asked = {i.id: _signature(i.payload) for i in self.items if isinstance(i.payload, LostPartner)} if left else {}
         pairs = [e.number for e in self.active_decisions()
-                 if e.kind == "SimilarPair" and ((not e.why and cleaning.pair_ratio(e.names[0][0], e.names[1][0]) < self._threshold
+                 if e.kind == "SimilarPair" and ((not e.why and cleaning.pair_ratio(e.names[0][0], e.names[1][0], self._memo) < self._threshold
                                                   and not (self._numbers_check and vv.numbers_typing_error(e.names[0][0], e.names[1][0])))
                                                  or (not self._numbers_check and vv.differ_only_in_numbers(e.names[0][0], e.names[1][0])))]
         return frozenset(pairs + [e.number for e in left if asked.get(e.item) != e.signature])
@@ -1321,7 +1322,7 @@ class Run:
                 for _item_id, eff in e.effects:
                     self._apply(tabs, eff, e.number, record, check_only=False)
         findings = cleaning.findings(self._recheck_tables(tabs), ticked=frozenset(), what=self._what, similar_cap=self._similar_cap, similar_threshold=self._threshold,
-                                     numbers_check=self._numbers_check)
+                                     numbers_check=self._numbers_check, memo=self._memo)
         findings = replace(findings, items=tuple(self._repeat_causes(i, tabs, changes) for i in findings.items))
         failed_numbers = {n for n, _ in failed}
         in_force = [e for e in self._log if e.action in ("decide", "bulk", "affix") and e.number not in undone and e.number not in failed_numbers]

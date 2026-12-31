@@ -470,3 +470,23 @@ def test_capitals_rule_uses_lower_not_casefold_d1201():
 def test_a_near_miss_is_capitals_and_spaces_only(name, value, near):
     """Item 610: the names of a legend that are almost a value of the data."""
     assert near_miss(name, value) is near and near_miss(value, name) is near
+
+
+def test_similar_pairs_with_a_memo_of_the_caller_gives_what_it_gives_without():
+    """A caller that checks almost the same ids again keeps a memo: every answer must be the one of a check with none, when ids come and go, move to another
+    table (which changes whether a pair that differs only in its numbers is offered), and the value and the numbers check change."""
+    rng = random.Random(7)
+    pool = ["SAMPLE_001", "SAMPLE_010", "SAMPLE_100", "SAMPLE_012", "SAMPLE_021", "sample 012", "012 sample", "lab A7", "A7 lab", "SAMPLE_0O1", "VET101",
+            "VET110", "S1" + ZW, "S1", "S01", ""]
+    tables = ("a", "b", "c")
+    memo: dict = {}
+    offered = left_out = 0
+    for _ in range(300):
+        found_in = {v: set(rng.sample(tables, rng.choice((1, 1, 2, 3)))) for v in rng.sample(pool, rng.randint(2, len(pool)))}
+        threshold = rng.choice((0.0, 0.6, 0.75, 0.9))
+        on = rng.random() < 0.7
+        plain = vv.similar_pairs(found_in, tables, None, threshold, None, on)
+        assert vv.similar_pairs(found_in, tables, None, threshold, None, on, memo=memo) == plain
+        offered += len(plain.pairs)
+        left_out += len(plain.numbers_only)
+    assert offered > 100 and left_out > 100 and memo          # the sets did ask both rules, and the memo was used
