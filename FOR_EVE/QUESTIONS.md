@@ -1816,3 +1816,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **726 (2026-12-31) The wait after Continue on example data (coordinator question 203).** Her answer: A, the app shows at once that it is opening and takes the question away; if the data are then refused, the line gives way to the refusal.
 
 **727 (2026-12-31) The order of the boxes in the audit panel (coordinator question 210).** Her answer: A, the box of a table joined in from the side stands before the first table that reads it, with a line that says where it goes. She adds that the long blue heading of the panel is unclear; asked separately.
+
+**728 (2026-12-31) The heading of the audit panel (her own question, follows 727).** Her answer: A, two short lines: "Steps that lead to what is shown", then the name of the table shown; the internal name of the collection goes. READING, flagged: words as proposed; the counts on each box stay.
