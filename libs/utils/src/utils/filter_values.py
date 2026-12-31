@@ -18,7 +18,7 @@ libs/utils/src/utils/recipe_check.py, app/handlers/filter_and_audit_handlers.py.
 If deleted: the table, the plot and the action do not filter, and the export cannot type an old value.
 """
 # @deps
-# provides: function:kind_of, function:is_decimal, function:type_words, function:read_filter_value, function:check_filter_value, function:filter_condition, function:check_filter, function:unit_and_zone, function:duration_ns, constant:UNIT_NS, class:FilterValueError
+# provides: function:kind_of, function:is_decimal, function:type_words, function:read_filter_value, function:check_filter_value, function:filter_condition, function:check_filter, function:reversed_range, function:unit_and_zone, function:duration_ns, constant:UNIT_NS, class:FilterValueError
 # consumes: polars
 # consumed_by: app/modules/t3_audit_engine.py, libs/viz_factory/src/viz_factory/viz_factory.py, libs/transformer/src/transformer/actions/modified.py, libs/utils/src/utils/t3_translator.py, libs/utils/src/utils/recipe_check.py, app/handlers/filter_and_audit_handlers.py, libs/utils/tests/test_filter_values.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-104
@@ -77,6 +77,57 @@ def duration_ns(text: str) -> Decimal | None:
     """The nanoseconds of a duration written as text (exact, a Decimal), or None when it is not a number and a unit."""
     m = _DURATION_TEXT.match(text)
     return Decimal(m.group(1)) * UNIT_NS[m.group(2)] if m else None
+
+
+def _ordering_key(value: Any, text_numbers: bool):
+    """(family, key) of one end of a range as a recipe writes it: numbers, dates, dates and times, times of day, durations; None for anything else."""
+    if isinstance(value, bool) or value is None:
+        return None
+    if isinstance(value, (int, float, Decimal)):
+        number = Decimal(repr(value)) if isinstance(value, float) else Decimal(value)
+        return None if number.is_nan() else ("number", number)
+    if isinstance(value, datetime.datetime):
+        return ("datetime" if value.tzinfo is None else "instant"), (value, 0)
+    if isinstance(value, datetime.date):
+        return "date", value
+    if isinstance(value, datetime.time):
+        return "time", _time_ns(value.isoformat())
+    if isinstance(value, datetime.timedelta):
+        return "duration", Decimal(value // datetime.timedelta(microseconds=1)) * UNIT_NS["us"]
+    if not isinstance(value, str):
+        return None
+    text = value.strip()
+    if _is_datetime_text(text):
+        fraction = _FRACTION.search(text)
+        below_us = int(fraction.group(1).ljust(9, "0")[6:9]) if fraction else 0
+        read = datetime.datetime.fromisoformat(_FRACTION.sub(lambda m: "." + m.group(1)[:6], text))
+        return ("datetime" if read.tzinfo is None else "instant"), (read, below_us)
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+        try:
+            return "date", datetime.date.fromisoformat(text)
+        except ValueError:
+            return None
+    if _time_ns(text) is not None:
+        return "time", _time_ns(text)
+    if duration_ns(text) is not None:
+        return "duration", duration_ns(text)
+    if text_numbers:
+        try:
+            number = Decimal(text)
+        except ArithmeticError:
+            return None
+        return None if number.is_nan() else ("number", number)
+    return None
+
+
+def reversed_range(low: Any, high: Any, *, text_numbers: bool = True) -> bool:
+    """True when both ends of a range are numbers, dates or times of one kind and the first is larger than the second (equal ends are a range).
+
+    `text_numbers` False leaves a number written as text alone (a formula compares a text column as text). Ends that cannot be put in order
+    without the column (a time with an offset and one without, two kinds, other values) are False: the check of the types speaks for them.
+    """
+    first, second = _ordering_key(low, text_numbers), _ordering_key(high, text_numbers)
+    return first is not None and second is not None and first[0] == second[0] and first[1] > second[1]
 
 
 def _duration_text(value: Any) -> str:

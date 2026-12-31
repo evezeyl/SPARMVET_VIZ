@@ -53,9 +53,9 @@ from utils.random_layers import SEED_WORDS, is_random_layer, is_seed_value, posi
 from utils.weight_use import ignored_weights, statistic_of
 from utils.smooth_weight import draws_quantile, draws_smooth, ignored_weight_words, quantile_weight_words
 from utils.engines import ENGINES
-from utils.filter_values import FilterValueError, check_filter
+from utils.filter_values import FilterValueError, check_filter, reversed_range
 from utils.fix_text import split_fix, with_fix
-from utils.formula_check import LOOSE_CHANGE_FIX, LOOSE_CHANGE_WHAT, cast_problems, exponent_columns, formula_problems, integer_casts, quantiles_without_interpolation, text_cast_message
+from utils.formula_check import LOOSE_CHANGE_FIX, LOOSE_CHANGE_WHAT, cast_problems, exponent_columns, formula_problems, integer_casts, quantiles_without_interpolation, text_cast_message, written_ranges
 from utils.plot_text_check import facet_variable_problems, layer_text_problems
 from utils import audit_place_id, id_completion, join_keys, key_drop, portable_names
 from utils.action_names import AUDIT_ACTIONS
@@ -1418,6 +1418,7 @@ class _Check:
             compared = filter_formula_text(step)
             if compared:
                 self.add("ST23", f"{where}.value", compared, "Suggestion: keep it if the cells hold these letters. A filter cannot compare with another column.", "A")
+            self.filter_range_order(name, step, where)
             if actions is None:
                 continue
             if name not in actions:
@@ -1446,7 +1447,25 @@ class _Check:
                 # ST20: what `strict: false` empties is named nowhere (FOR_EVE item 558; PROVISIONAL words)
                 self.add("ST20", f"{where}.strict", f"With strict not true, {LOOSE_CHANGE_WHAT}.", f"Suggestion: {LOOSE_CHANGE_FIX}.")
             self.formulas(step, schema, where)
+            self.formula_range_order(name, step, schema, where)
             self.quantile_advice(name, step, where)
+
+    def filter_range_order(self, name: str, step: dict, where: str) -> None:
+        """ST31 (FOR_EVE item 704; words PROVISIONAL): a range whose first value is larger than the second keeps no row. Judged from what is written, so it needs no column type."""
+        value = step.get("value")
+        if name == action_names.FILTER and step.get("op") == "between" and isinstance(value, (list, tuple)) and len(value) == 2 and reversed_range(*value):
+            named = f" [audit step {step.get('id')}]" if recipe_tiers.is_audit_step(step) else ""
+            self.add("ST31", f"{where}.value", f"the step {name} on column {step.get('column')!r} has its range written the wrong way round: "
+                     f"the first value {value[0]} is larger than the second {value[1]}{named}", "Suggestion: write the smaller value first, [low, high].")
+
+    def formula_range_order(self, name: str, step: dict, schema: dict, where: str) -> None:
+        """ST31 for an `is_between` of a formula whose two ends are written out."""
+        for param, texts in _formula_texts(step, schema):
+            for text in texts:
+                for first, second, low, high in written_ranges(text):
+                    if reversed_range(low, high, text_numbers=False):
+                        self.add("ST31", f"{where}.{param}", f"the step {name} has a range written the wrong way round in its formula: "
+                                 f"the first value {first} of is_between is larger than the second {second}", "Suggestion: write the smaller value first.")
 
     def quantile_advice(self, name: str, step: dict, where: str) -> None:
         """ST30 (advice, never blocks, D-0278, D-0279): a quantile or percentile step that does not say its `interpolation`. A formula is judged in `formulas`."""

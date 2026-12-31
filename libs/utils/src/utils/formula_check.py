@@ -36,13 +36,14 @@ MAX_EXPONENT, a power of constants may not make a number of more than MAX_CONSTA
 list built from constants is never repeated or formatted with `*` or `%` and has no method called on it. Heavy work on columns is not limited (spec section 15, D-0064).
 
 # @deps
-# provides: function:formula_problems, function:evaluate_formula, function:cast_problems, function:text_cast_message, function:exponent_columns, function:function_string_problems, function:smoother_formula_problems, constant:SMOOTHER_FUNCTIONS, function:denied_methods, function:member_refusal, function:refused_members, constant:REFUSED_BY_NAME, constant:REFUSED_BY_NAME_SUGGESTION, constant:RANDOM_REFUSAL, constant:REFUSED_DTYPES, constant:MODULE_FUNCTIONS, constant:MATH_FUNCTIONS, constant:PLOT_FUNCTION_MODULES, constant:PLOT_FUNCTION_NAMES, constant:PYTHON_MATH_FUNCTIONS, constant:MATH_CONSTANTS, constant:LOOSE_CHANGE_WHAT, constant:LOOSE_CHANGE_FIX, class:FormulaError, function:parse_formula, function:quantiles_without_interpolation
+# provides: function:formula_problems, function:evaluate_formula, function:cast_problems, function:text_cast_message, function:exponent_columns, function:function_string_problems, function:smoother_formula_problems, constant:SMOOTHER_FUNCTIONS, function:denied_methods, function:member_refusal, function:refused_members, constant:REFUSED_BY_NAME, constant:REFUSED_BY_NAME_SUGGESTION, constant:RANDOM_REFUSAL, constant:REFUSED_DTYPES, constant:MODULE_FUNCTIONS, constant:MATH_FUNCTIONS, constant:PLOT_FUNCTION_MODULES, constant:PLOT_FUNCTION_NAMES, constant:PYTHON_MATH_FUNCTIONS, constant:MATH_CONSTANTS, constant:LOOSE_CHANGE_WHAT, constant:LOOSE_CHANGE_FIX, class:FormulaError, function:parse_formula, function:quantiles_without_interpolation, function:written_ranges
 # consumed_by: libs/utils/tests/test_recipe_check_quantile.py, libs/utils/tests/test_formula_check.py, libs/utils/tests/test_formula_element_field.py, libs/utils/tests/test_formula_refuses_object.py, libs/utils/tests/test_formula_reads_no_outside_data.py, libs/utils/tests/test_plot_text_check.py, libs/utils/tests/test_stat_function_names.py, libs/utils/src/utils/plot_text_check.py, libs/utils/src/utils/recipe_check.py, libs/viz_factory/src/viz_factory/checked_plot.py, libs/viz_factory/src/viz_factory/geoms/core.py, libs/transformer/src/transformer/actions/polars_calls.py
 # doc: .claude/design/recipe_format_spec.md (section 15; check ST06)
 # @end_deps
 """
 import ast
 import copy
+import datetime
 import inspect
 import re
 from functools import lru_cache
@@ -455,6 +456,48 @@ def quantiles_without_interpolation(text) -> List[str]:
         if not any(not (isinstance(v, ast.Constant) and v.value is None) for v in written):
             found.append((node.func.end_lineno, node.func.end_col_offset, node.func.attr))
     return list(dict.fromkeys(name for _line, _column, name in sorted(found)))
+
+
+_RANGE_CONSTRUCTORS = {("pl", "date"): datetime.date, ("pl", "datetime"): datetime.datetime, ("pl", "time"): datetime.time,
+                       ("datetime", "date"): datetime.date, ("datetime", "datetime"): datetime.datetime, ("datetime", "time"): datetime.time}
+
+
+def _literal_end(node: ast.AST):
+    """The value of one end of a range that is written out (a number, a text, `pl.lit` of one, a date or time built from numbers), else None."""
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Name) and not node.keywords:
+        called = (node.func.value.id, node.func.attr)
+        if called == ("pl", "lit") and len(node.args) == 1:
+            return _literal_end(node.args[0])
+        build = _RANGE_CONSTRUCTORS.get(called)
+        parts = [_literal_end(arg) for arg in node.args]
+        if build is None or not parts or not all(isinstance(part, int) for part in parts):
+            return None
+        try:
+            return build(*parts)
+        except (ValueError, TypeError, OverflowError):
+            return None
+    try:
+        return ast.literal_eval(node)
+    except (ValueError, TypeError, SyntaxError):
+        return None
+
+
+def written_ranges(text) -> List[tuple]:
+    """(first end as written, second end as written, first value, second value) of each `is_between` of a formula whose two ends are written out."""
+    tree = parse_formula(text)
+    if not isinstance(tree, ast.Expression):
+        return []
+    found = []
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "is_between"):
+            continue
+        ends = [_argument(node, name, position) for position, name in enumerate(("lower_bound", "upper_bound"))]
+        if None in ends:
+            continue
+        values = [_literal_end(end) for end in ends]
+        if None not in values:
+            found.append((ast.unparse(ends[0]), ast.unparse(ends[1]), values[0], values[1]))
+    return found
 
 
 def _cast_target(node: ast.AST) -> str:

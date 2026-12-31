@@ -164,6 +164,7 @@ Keeps rows by a comparison on one column. The rule for missing values (`na`) is 
   value: [90, 100]
   na: remove
 ```
+For `between` write the smaller value first. The recipe check refuses a range whose first value is larger than the second (numbers, dates and times, here and in `is_between` in a formula); two equal values are allowed. Nothing is turned round.
 
 ### `polars_drop`
 Removes columns from the dataframe (a column that is not there stops the step).
