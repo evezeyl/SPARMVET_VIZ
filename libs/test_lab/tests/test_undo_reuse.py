@@ -136,8 +136,27 @@ def test_what_was_measured_stays_with_the_run(tmp_path):
     sources = _sources(tmp_path, {"meta": ["SAMPLE_001"], "data": ["SAMPLE_001x"]})
     first = Run(sources, clock=CLOCK)
     first.items
-    assert first._memo and first._fork()._memo is first._memo
+    assert first._memo == {}                                            # the first check keeps nothing
+    first.decide(first.open_items()[0].id, assistant.NOT_SAME)
+    first.items
+    assert first._memo["ratios"] and first._fork()._memo is first._memo
     assert Run(sources, clock=CLOCK)._memo == {}
+
+
+def test_a_full_memo_keeps_no_more_and_changes_nothing(tmp_path, monkeypatch):
+    kept = _walk(tmp_path, 1)
+    monkeypatch.setattr(vv, "MEMO_LIMIT", 5)
+    sizes = []
+    findings = cleaning.findings
+
+    def watched(*args, memo=None, **named):
+        out = findings(*args, memo=memo, **named)
+        sizes.extend(len(held) for held in (memo or {}).values())
+        return out
+
+    monkeypatch.setattr(cleaning, "findings", watched)
+    assert _walk(tmp_path, 1) == kept
+    assert max(sizes) == 5
 
 
 def test_the_count_of_ids_with_a_shared_text_is_the_count_of_looking_at_every_id():

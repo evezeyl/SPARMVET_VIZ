@@ -293,6 +293,15 @@ def _each_alone(first_in: Collection[str], second_in: Collection[str]) -> bool:
     return len(a) == 1 and len(b) == 1 and a != b
 
 
+MEMO_LIMIT = 500_000            # PROVISIONAL: the entries kept in one dict of a memo; beyond it a pair is measured again, the result is the same
+
+
+def keep(held: dict, key, value) -> None:
+    """Put `value` in a dict of a memo of `similar_pairs`, unless the dict is full (`MEMO_LIMIT`)."""
+    if len(held) < MEMO_LIMIT:
+        held[key] = value
+
+
 def similar_pairs(found_in: Mapping[str, Collection[str]], universe: Collection[str], group_of: Optional[Mapping[str, Collection[str]]] = None,
                   threshold: Optional[float] = None, cap: Optional[int] = None, numbers_check: bool = True, memo: Optional[dict] = None) -> SimilarResult:
     """The similar spellings: ids that are missing from at least one file (table) of the set, against the ids of the other files; the measure is `difflib`'s ratio of
@@ -307,7 +316,8 @@ def similar_pairs(found_in: Mapping[str, Collection[str]], universe: Collection[
     definition of the kind: TEST_LAB (`test_lab.cleaning`) and HOME's id warning both call it (D-1161).
 
     `memo`: a dict of the caller, filled with what depends only on the written values of a pair (and on `threshold`), so that a caller that checks almost the same ids again
-    does not measure the same pair twice. It never changes the result. It lives as long as the caller keeps it; nothing is kept here."""
+    does not measure the same pair twice. It never changes the result. It lives as long as the caller keeps it, each dict of it holds at most `MEMO_LIMIT` entries, and with
+    no memo no pair is kept at all."""
     threshold = SIMILAR_THRESHOLD if threshold is None else threshold
     cap = SIMILAR_CAP if cap is None else cap
     universe = frozenset(universe)
@@ -321,19 +331,15 @@ def similar_pairs(found_in: Mapping[str, Collection[str]], universe: Collection[
         return SimilarResult(skipped=f"{len(candidates)} ids are missing from a file and there are {len(values)} ids in all, which is more than the {cap:,} pairs this check looks at: "
                                      "similar spellings were not looked for. Check that the id columns are the right ones.")
     group_of = group_of or {}
-    memo = {} if memo is None else memo
-    forms: dict = memo.setdefault("forms", {})                       # value -> (cleaned, its words sorted, its text apart from the numbers)
-    in_numbers: dict = memo.setdefault("numbers", {})                # (c, o) -> (differ only in numbers, look like a typing error)
-    ratios: dict = memo.setdefault(("ratios", threshold), {})        # (c, o, typing error) -> the ratio; (c, o) in this order: difflib's ratio is not symmetric
-    for v in values:
-        if v not in forms:
-            k = cleaned(v)
-            forms[v] = (k, " ".join(sorted(k.split())), _DIGIT_RUN.sub("\0", _ascii_digits(k)))
-    key1 = {v: forms[v][0] for v in values}
-    key2 = {v: forms[v][1] for v in values}
+    # what a memo holds, by dict; (c, o) in this order: difflib's ratio is not symmetric
+    differs_held: Optional[dict] = None if memo is None else memo.setdefault("differ_only_in_numbers", {})      # (c, o) -> bool
+    typing_held: Optional[dict] = None if memo is None else memo.setdefault("typing_error", {})                 # (c, o) -> bool
+    ratios_held: Optional[dict] = None if memo is None else memo.setdefault("ratios", {})                       # (c, o, typing error, threshold) -> the ratio
+    key1 = {v: cleaned(v) for v in values}
+    key2 = {v: " ".join(sorted(k.split())) for v, k in key1.items()}
     cand_set = set(candidates)
     # two ids can differ only in their numbers only when they are the same text apart from the numbers: a cheap test before the rule
-    shape = {v: forms[v][2] for v in values}
+    shape = {v: _DIGIT_RUN.sub("\0", _ascii_digits(k)) for v, k in key1.items()}
     missing = {v: universe - seen_in[v] for v in values}            # once for each id, not once for each pair
     out, compared, numbers_only = [], 0, []
     for c in candidates:
@@ -351,15 +357,23 @@ def similar_pairs(found_in: Mapping[str, Collection[str]], universe: Collection[
             compared += 1
             typo = False
             if shape[c] == shape[o]:
-                found = in_numbers.get((c, o))
-                if found is None:
-                    found = in_numbers[(c, o)] = (differ_only_in_numbers(c, o), numbers_typing_error(c, o))
-                if found[0]:
-                    typo = numbers_check and found[1] and _each_alone(seen_in[c], seen_in[o])      # the rule of `numbers_pair_suggested`
+                differs = None if differs_held is None else differs_held.get((c, o))
+                if differs is None:
+                    differs = differ_only_in_numbers(c, o)
+                    if differs_held is not None:
+                        keep(differs_held, (c, o), differs)
+                if differs:
+                    # the rule of `numbers_pair_suggested`, in its order: the typing error is looked for only when it can decide
+                    if numbers_check and _each_alone(seen_in[c], seen_in[o]):
+                        typo = None if typing_held is None else typing_held.get((c, o))
+                        if typo is None:
+                            typo = numbers_typing_error(c, o)
+                            if typing_held is not None:
+                                keep(typing_held, (c, o), typo)
                     if not typo:
                         numbers_only.append(tuple(sorted((c, o))))       # before the value is looked at: every left-out pair is counted
                         continue
-            ratio = ratios.get((c, o, typo))
+            ratio = None if ratios_held is None else ratios_held.get((c, o, typo, threshold))
             if ratio is None:
                 ratio = 0.0
                 if sm is None:
@@ -374,7 +388,8 @@ def similar_pairs(found_in: Mapping[str, Collection[str]], universe: Collection[
                         tok.set_seq2(key2[c])
                     tok.set_seq1(key2[o])
                     ratio = max(ratio, tok.ratio())
-                ratios[(c, o, typo)] = ratio
+                if ratios_held is not None:
+                    keep(ratios_held, (c, o, typo, threshold), ratio)
             if typo or ratio >= threshold:
                 first, second = sorted((c, o))
                 out.append((ratio, first, second))

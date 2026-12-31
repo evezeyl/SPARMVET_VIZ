@@ -1322,7 +1322,8 @@ class Run:
                 for _item_id, eff in e.effects:
                     self._apply(tabs, eff, e.number, record, check_only=False)
         findings = cleaning.findings(self._recheck_tables(tabs), ticked=frozenset(), what=self._what, similar_cap=self._similar_cap, similar_threshold=self._threshold,
-                                     numbers_check=self._numbers_check, memo=self._memo)
+                                     numbers_check=self._numbers_check,
+                                     memo=self._memo if self._log else None)      # the first check keeps nothing: no memory is spent before a decision
         findings = replace(findings, items=tuple(self._repeat_causes(i, tabs, changes) for i in findings.items))
         failed_numbers = {n for n, _ in failed}
         in_force = [e for e in self._log if e.action in ("decide", "bulk", "affix") and e.number not in undone and e.number not in failed_numbers]

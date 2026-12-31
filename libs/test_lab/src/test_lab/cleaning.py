@@ -683,8 +683,10 @@ def pair_ratio(first: str, second: str, memo: Optional[dict] = None) -> float:
     """How alike two spellings are (0 to 1), by the measure of the similar spellings (`utils.value_variants.similar_pairs`), whatever the value the user asks from."""
     held = {} if memo is None else memo.setdefault("pair_ratio", {})
     if (first, second) not in held:
-        found = vv.similar_pairs({first: {"1"}, second: {"2"}}, {"1", "2"}, None, 0.0, 1 << 62, memo=memo).pairs
-        held[(first, second)] = found[0].ratio if found else 0.0
+        found = vv.similar_pairs({first: {"1"}, second: {"2"}}, {"1", "2"}, None, 0.0, 1 << 62).pairs
+        ratio = found[0].ratio if found else 0.0
+        vv.keep(held, (first, second), ratio)
+        return ratio
     return held[(first, second)]
 
 
@@ -693,7 +695,6 @@ def _similar(ids: Mapping[str, list], all_tables: Collection[str], group_of: Map
     """The similar spellings (5.9): ids that are missing from at least one file of the set, against the ids of the other files. The rule is the one function
     `utils.value_variants.similar_pairs` (D-1287: HOME's id warning calls it too, so both find the same things); this wraps its answer with the files of each id. The
     pairs of `test_lab.mismatches` come with them (lab only); `ids_by_table` says which endings and beginnings are offered for a whole table instead. `memo`: see `findings`."""
-    memo = {} if memo is None else memo
     found_in = {v: frozenset(p[0] for p in places) for v, places in ids.items()}
     cap = SIMILAR_CAP if cap is None else cap
     result = vv.similar_pairs(found_in, all_tables, group_of, SIMILAR_THRESHOLD if threshold is None else threshold, cap, numbers_check, memo)
@@ -704,7 +705,7 @@ def _similar(ids: Mapping[str, list], all_tables: Collection[str], group_of: Map
         return Similar(skipped=result.skipped, cap=cap, unmatched=unmatched, ids=len(found_in), candidates=len(missing_somewhere))
 
     members: dict = {}                               # one for each id, not one for each pair it is in
-    hashes: dict = memo.setdefault("pair_id", {})
+    hashes: dict = {} if memo is None else memo.setdefault("pair_id", {})
 
     def member(v):
         if v not in members:
@@ -712,9 +713,11 @@ def _similar(ids: Mapping[str, list], all_tables: Collection[str], group_of: Map
         return members[v]
 
     def pair_id(first, second):
-        if (first, second) not in hashes:
-            hashes[(first, second)] = _hash("similar", first, second)
-        return hashes[(first, second)]
+        found = hashes.get((first, second))
+        if found is None:
+            found = _hash("similar", first, second)
+            vv.keep(hashes, (first, second), found)
+        return found
     offered = {(a.table, a.side, a.text) for a in affixes.find(ids_by_table or {}) if not a.blocked}
     pairs = {(p.first, p.second): SimilarPair(pair_id(p.first, p.second), member(p.first), member(p.second), p.ratio, p.differ_by_one) for p in result.pairs}
     numbers_only = set(result.numbers_only)

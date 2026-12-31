@@ -9,6 +9,7 @@ set is checked against Polars, which is what HOME's `strip` calls. Every rule wa
 # doc: .claude/design/studies/testlab_2026-12/round4/design.md (6.1, 13)
 # @end_deps
 """
+import difflib
 import random
 import unicodedata
 
@@ -490,3 +491,44 @@ def test_similar_pairs_with_a_memo_of_the_caller_gives_what_it_gives_without():
         offered += len(plain.pairs)
         left_out += len(plain.numbers_only)
     assert offered > 100 and left_out > 100 and memo          # the sets did ask both rules, and the memo was used
+
+# the comparisons of `_counted_call`, as the code before the memo made them (read on a17c27d4b)
+ON = {"differ_only_in_numbers": 3400, "numbers_typing_error": 200, "real_quick_ratio": 330, "quick_ratio": 330, "ratio": 225}
+OFF = {"differ_only_in_numbers": 3200, "numbers_typing_error": 0, "real_quick_ratio": 330, "quick_ratio": 330, "ratio": 220}
+
+
+def _counted_call(monkeypatch, numbers_check: bool) -> dict:
+    """The comparisons one call of `similar_pairs` with no memo makes, by kind, on numbered ids (most differ only in numbers) and some words."""
+    ids = [f"SAMPLE_{n:03d}" for n in range(1, 121)]
+    found_in = {v: {"a", "b"} for v in ids}
+    for v in ids[::6]:
+        found_in[v] = {"a"}
+    for n in range(121, 131):
+        found_in[f"SAMPLE_{n:03d}"] = {"b"}
+    for v in ("lab A7", "A7 lab", "VET101"):
+        found_in[v] = {"a"}
+    calls: dict = {}
+
+    def counted(holder, name):
+        real = getattr(holder, name)
+        calls[name] = 0
+
+        def call(*args):
+            calls[name] += 1
+            return real(*args)
+        monkeypatch.setattr(holder, name, call)
+
+    for name in ("differ_only_in_numbers", "numbers_typing_error"):
+        counted(vv, name)
+    for name in ("real_quick_ratio", "quick_ratio", "ratio"):
+        counted(difflib.SequenceMatcher, name)
+    vv.similar_pairs(found_in, ("a", "b"), numbers_check=numbers_check)
+    monkeypatch.undo()
+    return calls
+
+
+def test_a_call_without_a_memo_makes_the_comparisons_it_needs_and_no_more(monkeypatch):
+    """HOME's warning keeps no memo: the typing-error rule runs only for two ids that are each alone in one table and only with the check on. The counts are the ones of
+    the code before the memo (commit a17c27d4b), read by running it on these ids."""
+    assert _counted_call(monkeypatch, True) == ON
+    assert _counted_call(monkeypatch, False) == OFF
