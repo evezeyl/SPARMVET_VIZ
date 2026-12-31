@@ -22,7 +22,7 @@ from shiny.run import ShinyAppProc
 from app.tests.conftest import shiny_app  # noqa: F401 - re-exports fixture
 from app.tests.browser_view import RECORD_NOTICES, show_place
 from app.tests.test_audit_try_browser import HEATMAP_PLACE, _open_panel, build_condition, press_try
-from app.tests.test_shiny_session_restore import OPEN_RECIPE, _seed
+from app.tests.test_shiny_session_restore import OPEN_RECIPE, _seed, _show_card
 from app.tests.test_shiny_smoke import _open_filters_panel, _wait_shiny
 
 pytestmark = pytest.mark.usefixtures("no_stored_sessions")
@@ -77,9 +77,7 @@ def _session_panel_restore(page: Page, session_id: str) -> None:
     if button.count() == 0 or not button.is_visible():
         page.locator("#nav_accordion .accordion-button").filter(has_text="Session").first.click()
         _wait_shiny(page)
-    group = page.locator("#session_groups_accordion .accordion-item").filter(has=button).first.locator(".accordion-button")
-    if group.count() and group.get_attribute("aria-expanded") != "true":
-        group.click()
+    _show_card(page, "restore", f"#session_restore_{session_id}")      # opened and still: a press during the fold reaches no button
     button.click()
     _wait_shiny(page, 120_000)
 
