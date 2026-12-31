@@ -42,7 +42,7 @@ import io
 from collections import Counter
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any, Callable, Iterable, Mapping
+from typing import Any, Iterable, Mapping
 
 from app.modules import metadata_link, session_data
 from app.modules.orchestrator import StoredFileMissing
@@ -420,8 +420,8 @@ def apply_import(orchestrator: Any, recipe_id: str, candidates: Iterable[Candida
     return ImportOutcome(verdicts, kept, tables, "")
 
 
-def refresh_replaced(outcome: ImportOutcome, recipe_id: str, anchor_dir: Path, set_cached_asset: Callable[..., Any]) -> tuple[bool, list[tuple[str, Path, str]]]:
-    """Drop what the app kept of every table that now reads a new copy (its stored anchor, its cached table). Returns (True when anything was kept, i.e. when the
+def refresh_replaced(outcome: ImportOutcome, recipe_id: str, anchor_dir: Path) -> tuple[bool, list[tuple[str, Path, str]]]:
+    """Drop what the app kept of every table that now reads a new copy (its stored anchor). Returns (True when anything was kept, i.e. when the
     plots must be refreshed; the stored files that could not be removed, as (table, file, reason)).
 
     A file that cannot be removed (in use, no right to write) does not stop the Apply and never reaches the page's connection: the new copy is kept already. The old table is
@@ -433,7 +433,6 @@ def refresh_replaced(outcome: ImportOutcome, recipe_id: str, anchor_dir: Path, s
             stored.unlink(missing_ok=True)
         except OSError as exc:
             left.append((ds_id, stored, exc.strerror or str(exc)))
-        set_cached_asset(recipe_id, ds_id, "anchor", "lf", None)
     return bool(outcome.written), left
 
 

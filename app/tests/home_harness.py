@@ -188,7 +188,7 @@ class Home:
             input_ if input_ is not None else mock.MagicMock(), output, mock.MagicMock(),
             bootloader=bootloader, dev_studio=mock.MagicMock(),
             orchestrator=world.orch, viz_factory=factory, gallery_viewer=mock.MagicMock(),
-            current_app_features=mock.MagicMock(), anchor_path=mock.MagicMock(), tier1_anchor=lambda: pl.DataFrame().lazy(),
+            current_app_features=mock.MagicMock(),
             active_cfg=lambda: self.cfg, active_collection_id=lambda: "J",
             safe_input=lambda i, k, d: self.inputs.get(k, recipe if k == "data_analysis_recipe_id" else d),
             chosen_recipe=lambda: self.inputs.get("data_analysis_recipe_id", recipe) or None,      # server.py's value: what the selector reports, the deployment's recipe until it does

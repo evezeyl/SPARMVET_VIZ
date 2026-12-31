@@ -103,7 +103,7 @@ def test_the_panel_shows_svg_and_html_selected_and_no_scope_choice(tmp_path, mon
     export_handlers.define_export_server(
         SimpleNamespace(import_bundle_upload=None, export_field_change=None), lambda fn: fn, mock.MagicMock(),
         bootloader=_Bootloader(world, ("export_enabled",)), orchestrator=world.orch, viz_factory=None,
-        current_app_features=SimpleNamespace(get=lambda: "qa"), active_cfg=lambda: None, tier1_anchor=None,
+        current_app_features=SimpleNamespace(get=lambda: "qa"), active_cfg=lambda: None,
         home_state=None, safe_input=lambda _i, key, default: default, view_keys=lambda: None, chosen_recipe=lambda: None)
     html = str(shown["system_tools_ui"]())
     assert re.search(r'name="export_plot_format"[^>]*value="svg"[^>]*checked', html)

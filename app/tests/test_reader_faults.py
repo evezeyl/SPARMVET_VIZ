@@ -217,17 +217,6 @@ def test_the_audit_view_is_none_for_a_recipe_that_cannot_be_read_and_a_fault_is_
 
 # ---- effects and renders of HOME
 
-def test_the_anchor_effect_does_not_end_the_session_and_tells_a_fault(tmp_path, monkeypatch, reports):
-    home = _home(tmp_path, monkeypatch)
-    effect = home.effects["_sync_anchor_path"]
-    for make, told in ((THE_RECIPE, 0), (A_FAULT, 1)):
-        reports.clear()
-        home.bootloader.get_app_folder.side_effect = lambda key, make=make: (_ for _ in ()).throw(make())
-        with reactive.isolate():
-            effect()
-        assert len(reports) == told, (make, reports)
-
-
 def test_the_info_panel_says_that_the_info_cannot_be_shown_for_a_fault_and_never_no_info(tmp_path, monkeypatch, reports):
     home = _home(tmp_path, monkeypatch)
     render = home.outputs["data_analysis_recipe_info_ui"]
@@ -661,7 +650,6 @@ SITES = {      # (file, the `where` of the call, the `expected` written there): 
     ('home_theater.py', '_rows_key', 'TOLD_BY_THE_TABLE'): 1,
     ('home_theater.py', '_shown_columns', 'TOLD_BY_THE_TABLE'): 1,
     ('home_theater.py', '_shown_column_notes', 'RECIPE_CANNOT_OPEN'): 1,
-    ('home_theater.py', '_sync_anchor_path', 'RECIPE_CANNOT_OPEN'): 1,
     ('home_theater.py', '_sync_session_provenance', 'TOLD_BY_THE_TABLE'): 1,
     ('home_theater.py', '_track_held_plot', 'RECIPE_CANNOT_OPEN'): 1,
     ('home_theater.py', '_track_table_pick', 'RECIPE_CANNOT_OPEN'): 1,

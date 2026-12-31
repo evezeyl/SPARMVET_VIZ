@@ -6,7 +6,7 @@ Entry point:
     define_server(input, output, session, *,
                   bootloader, dev_studio,
                   orchestrator, viz_factory, gallery_viewer,
-                  current_app_features, anchor_path, tier1_anchor,
+                  current_app_features,
                   active_cfg,
                   active_collection_id, safe_input, active_home_subtab, home_mode, data_view, source_table,
                   home_state=None, session_manager=None)
@@ -260,7 +260,7 @@ def define_server(input, output, session, *,
                   chosen_recipe,
                   bootloader, dev_studio,
                   orchestrator, viz_factory, gallery_viewer,
-                  current_app_features, anchor_path, tier1_anchor,
+                  current_app_features,
                   active_cfg,
                   active_collection_id, safe_input,
                   active_home_subtab, home_mode, data_view, source_table,
@@ -286,10 +286,6 @@ def define_server(input, output, session, *,
         Gallery explorer module.
     current_app_features : reactive.Value[str]
         Active app features (ADR-030).
-    anchor_path : reactive.Value[str | None]
-        Path to active Parquet anchor.
-    tier1_anchor : reactive.Calc
-        Tier 1 LazyFrame.
     active_cfg : reactive.Calc
         Active ConfigManager.
     active_collection_id : reactive.Calc
@@ -459,8 +455,6 @@ def define_server(input, output, session, *,
         # Subscribe to data_refresh_trigger so imports invalidate this computation.
         if data_refresh_trigger is not None:
             data_refresh_trigger.get()
-        if spec is None:
-            return tier1_anchor()
         target_ds = _spec_table(spec)
         if target_ds:
             anchor_dir = bootloader.get_app_folder("tables")
@@ -475,7 +469,8 @@ def define_server(input, output, session, *,
                 keys=_data_analysis_recipe_keys(),
                 on_inputs_changed=_tell_inputs_changed,
             )
-        return tier1_anchor()
+        # no plot and no table: a recipe HOME reads has a plot (T09), so none is open. No stored table is read without its key (ADR-089)
+        raise NoRecipeChosen("No plot or table is open, so no table can be read.")
 
     def _plot_id_of(spec: dict | None) -> str | None:
         """The id of the plot entry `spec` is (the very entry of the open recipe), or None when it is no entry of it."""
@@ -1286,7 +1281,7 @@ def define_server(input, output, session, *,
             return [("?", "error")]
 
     def _resolve_active_lf(spec: dict | None, tier: str | None = None, original: bool = False, with_trial: bool = False):
-        """Return a LazyFrame for the table the data choice names, for the plot of `spec` (or tier1_anchor).
+        """Return a LazyFrame for the table the data choice names, for the plot of `spec`.
 
         In Audit mode the T3 table is the AUDITED one when an audit step is written at the plot's own tier 3 or at a place upstream of it (`_audited_t3_lf`: the table of the audit
         copy, the same for the plot, the table, the dialog and the export); `original=True` asks for the plot's own table whatever the mode (the "Original" pane of Compare).
@@ -3075,22 +3070,6 @@ def define_server(input, output, session, *,
             class_="spv-compare-line",
         )
 
-    # ADR-045 R1: anchor_path.set() must not live inside dynamic_tabs render.
-    # This effect reacts to the same inputs and writes with an idempotent guard.
-    @reactive.Effect
-    def _sync_anchor_path():
-        opening_state.get()   # the opening stores the first table: look again when it finished
-        try:
-            coll_id = active_collection_id()
-            anchor_dir = bootloader.get_app_folder("tables")
-            out_path = tier1_path_for(anchor_dir, _open_recipe_id(), coll_id)
-            if out_path.exists():
-                new_val = str(out_path)
-                if anchor_path.get() != new_val:
-                    anchor_path.set(new_val)
-        except Exception as exc:
-            _reader_fault(exc, "_sync_anchor_path", "the first table of the recipe is not followed")
-
     # Data change detection — runs as a side-effect separate from dynamic_tabs render.
     # Reads data_analysis_recipe_id to react when the user switches data analysis recipes; computes source file
     # hashes, compares to stored data_batch_hash, warns if changed, and always writes
@@ -4307,7 +4286,6 @@ def define_server(input, output, session, *,
         viz_factory=viz_factory,
         current_app_features=current_app_features,
         active_cfg=active_cfg,
-        tier1_anchor=tier1_anchor,
         home_state=home_state,
         safe_input=safe_input, chosen_recipe=chosen_recipe,
         notification_log=notification_log,

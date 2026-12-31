@@ -16,15 +16,14 @@ app/
 │   ├── bootloader.py           ← Path authority & app features bootstrap (ADR-031)
 │   ├── ui.py                   ← Static HTML/CSS shell — no reactive logic
 │   └── server.py               ← Thin orchestrator (~240 lines, ADR-045)
-│                                  Shared state: anchor_path,
-│                                  snapshot_steps,
+│                                  Shared state: snapshot_steps,
 │                                  data_refresh_trigger, notification_log,
 │                                  session_processing_issues, home_state,
 │                                  active_home_subtab, home_mode, data_view,
 │                                  source_table,
 │                                  current_app_features
 │                                  Shared calcs: active_collection_id,
-│                                  active_cfg, tier1_anchor
+│                                  active_cfg
 │
 ├── modules/                    ← Importable, testable, Shiny-free
 │   ├── orchestrator.py         ← Tier 1/2 assembly bridge, cache keys
