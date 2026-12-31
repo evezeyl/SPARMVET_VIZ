@@ -1800,3 +1800,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **718 (2026-12-31) The version of the label package in the export (coordinator question 171, part 4).** Her answer: A, its version is written in the export, as for the other plot packages.
 
 **719 (2026-12-31) A .tsv file without tabs in BLUEPRINT (coordinator question 195).** Her answer: C, BLUEPRINT refuses it, as HOME does; only tabs separate columns. READING, flagged: refused only when the read gives one column and its name holds commas or semicolons; a file with really one column is accepted. This changes, for this one case, the earlier answer that the content is not checked (284.3).
+
+**720 (2026-12-31) A polygon with a corner that has no value (coordinator question 202).** Her answer: A, the figure is refused and the rows are named, as for the other false shapes (D-1859). READING, flagged: also when a corner cannot be placed (0 on a log axis), and the button that prepares a step removing those rows is not offered for polygons.
