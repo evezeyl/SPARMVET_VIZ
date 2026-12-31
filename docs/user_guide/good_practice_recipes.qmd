@@ -273,6 +273,22 @@ This is about the numbers that the steps of a recipe make. A figure that works o
 
 A user can remove lines at any table of your recipe, and the figures are still drawn. A figure can then say something false: a smaller total, an answer that did not change, a zero where a count was removed. The app cannot know this; you can, while you write the steps. [Figures That Stay True After a Removal](figures_after_a_removal.qmd) shows six faults with their corrections, five questions to ask of each step, and what a recipe does not prevent.
 
+## State the intended use
+
+A recipe and its guide have an intended use. Say what it is, how much data it is made for, and where it will likely not work: figures that can no longer be read, too many labels or categories, a long wait. Small and large data are different problems. Make the figures readable at the intended size, or say in the guide where they stop being readable. The app sets no limit on the number of labels and cannot handle every case of a figure.
+
+For example, `testing/recipes/1_test_data_ST22_dummy/plots/VirulenceFinder_counts_bar.yaml` gives colours for a number of genes and says that with more genes than colours the figure is refused. Such a limit belongs in the guide too.
+
+## Missing values, and codes such as -999
+
+A source may write a code for "no value", such as `-999`, or hold a value that cannot be true, such as a percentage of 250. The app does not know this: it reads them as numbers and draws them. Think about how your results are written, and declare each such code in `null_values`, as it stands in the file. In `testing/recipes/1_test_data_ST22_dummy/input_fields/MLST_input_fields.yaml` the line `null_values: ["", "N/A"]` declares an empty cell and `N/A` as missing. An impossible value that is not a code is not found by the app: check it where the data are made, or remove it with a visible step.
+
+When a recipe leaves missing values out, say why in the guide. `na_rm: true` on a layer says that this is on purpose, so the app does not report them under the figure. The plot file of the demo named above gives its reason beside it: a row with no gene has no height, so it is left out of the bars, and its sample stays on the axis.
+
+## Who is responsible for what
+
+The app does what the recipe says. It warns about some errors and poor practice, but it cannot warn about every unusual choice. The author checks that the delivered figures say what they claim. The user chooses the audit steps and checks what they do to the figures. So the guide says what the user is responsible for, and lists under "Do not do" the changes that make a result false, for example removing a bad sample at one table only, so that other figures and their totals keep it (the demo guide, `testing/recipes/1_test_data_ST22_dummy_guide.md`). When a result turns out wrong, either the recipe is wrong and is corrected, or a step of the user causes it and is added to "Do not do".
+
 ## Think about the limits of your recipe
 
 The app cannot block every problem that new data can bring. Thinking about them is part of building a recipe that others use.
@@ -325,15 +341,15 @@ This guide describes the recipe as its author wrote it. It does not describe the
 |---|---|---|---|
 | First line | the version of the recipe, exactly as `info.version` writes it | quick | always |
 | Second paragraph | the same in every guide; copy it as it is | quick | always |
-| The question this recipe answers | the goal; what the recipe is not for; up to 3 lines to read before concluding anything | quick | always |
-| Do not do | before its table: explain the words of the app at their first use (Audit mode steps, where to choose the table, what a box or a tier name means). Then: a mistake and the place where it is one, what goes wrong, what to do instead. Only mistakes you ran; the most common first; at most 10 rows. If you found none, say so | quick | always |
-| Do | the uses the recipe was meant for, with the step to take, for example how to remove a sample. Only steps you ran and checked | quick | always |
+| The question this recipe answers | the goal and intended use, with the size of data it is made for and where it will likely not work; what the recipe is not for; up to 3 lines to read before concluding anything | quick | always |
+| Do not do | before its table: explain the words of the app at their first use (Audit mode steps, where to choose the table, what a box or a tier name means). Then: a mistake and the place where it is one, what goes wrong, what to do instead, the changes a user can make that give a false result among them. Only mistakes you ran; the most common first; at most 10 rows. If you found none, say so | quick | always |
+| Do | the uses the recipe was meant for, with the step to take, for example how to remove a sample, and how the reader sees that it worked (which counts change and which stay). Only steps you ran and checked | quick | always |
 | Warning | the sentence above, the same in every guide | quick | always |
 | What each figure counts | one line per figure: what is counted, out of what | quick | always |
 | Where to read more | what the details hold | quick | when there are details |
 | The data it expects | what the entities are; each file and what one line is; what links them; what a missing line or value means; where example data come from | details | if needed |
 | Your metadata | the format of the metadata, for a person who is not a developer: each column (name as in the file, type in plain words, whether the column must be there, whether a cell may be empty, what it is, the allowed values when the recipe limits them); which column links to the data; whether one line per entity is needed; what an empty cell means; what the app refuses, what it only warns about or asks (try it, do not write it from memory); an example of three invented lines. Keep the table and the file in step with the recipe | details | when the recipe has a metadata table |
-| The steps and places, and what happens there | what is left out or worked out, and why; each limit with its reason, or "no justification given" | details | if needed |
+| The steps and places, and what happens there | what is left out or worked out, and why (missing values too); each limit with its reason, or "no justification given" | details | if needed |
 | What each figure shows and does not show | what is not in the figure; what is easy to misread; a colour tied to a category name, only when the recipe needs one, with its purpose | details | if needed |
 | What was tried | the data you tested with and the steps you ran | details only | if needed |
 

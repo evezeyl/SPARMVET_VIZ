@@ -58,6 +58,8 @@ users: many
 # branding.show_recipe_name: optional, true or false (true when absent). false hides the banner of the open recipe in HOME
 #   (the recipe's info.ui_label).
 # branding.theme_css: optional path to a CSS file loaded after the default stylesheet.
+# Write FULL paths for theme_css, banner.logo_url, tab_icon and the file named by pipeline_data (optional, top level: the file a
+# pipeline writes to hand its data to the app): a short path there starts at the folder the app is started from, not at project_root.
 branding:
   contact: "team@example.org"   # email, issue tracker URL, or any short contact string
 

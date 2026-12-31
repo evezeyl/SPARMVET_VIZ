@@ -91,6 +91,8 @@ For IRIDA, the app downloads files from the IRIDA REST API into `local_cache` be
 | `branding.show_recipe_name` | `true` | `false` hides the banner of the open recipe in HOME (its `info.ui_label`) |
 | `branding.contact`, `branding.theme_css` | none, the default stylesheet | the contact shown when a recipe has a bug (it is then not in the list) or when a data file of the chosen recipe is missing or refused, if the recipe has no `info.contact` of its own; a stylesheet layered over the default one |
 
+Write full paths for `branding.theme_css`, `branding.banner.logo_url`, `branding.tab_icon` and `pipeline_data`: a short path there starts at the folder the app is started from, not at `project_root`.
+
 There is no `deployment_name` key: a deployment has no name of its own (the banner's `ui_label` is what the user sees). The old key is refused at start with a message that says so. Describe the file in a comment at the top of it.
 | `irida` block | — | Required only when `deployment_type: irida` |
 
