@@ -14,7 +14,7 @@ The application is split into distinct layers:
 | Term | Architectural Term | Responsibility |
 |------------------------|------------------------|------------------------|
 | Connection to External World | Data **Connector** (BioBlend/API) | The "Bridge." It handles authentication and fetches raw data. **It maintains Path Authority**, resolving all system/hardware endpoints via the active deployment file (`config/deployment/*.yaml`). |
-| **Ingestion Layer** | Data Ingress | The "Gatekeeper." It reads TSV/YAML/VCF and ensures the file isn't corrupted. Uses paths resolved by the Connector layer. |
+| **Ingestion Layer** | Data Ingress | The "Gatekeeper." It reads TSV, Parquet and YAML files and ensures the file isn't corrupted. Uses paths resolved by the Connector layer. |
 | Data Wrangling | **Transformer** (Tidy Layer) | The "Cleaner." Converts raw data and metadata into a tidy format following a data contract. Uses **Polars** and executes declarative rules validated by the **Action Registry**. Manages the **3-Tier Data Lifecycle**. |
 | **Configuration Layer** | Configuration YAMLs | The "Brain." A file that tells the dashboard: "For this data/species, look at column X." **Contains the data contract**, data wrangling rules, and plotting defaults. |
 | Orchestrator Logic | _The Controller_ (app server)| This is the shiny server logic that **reacts** to user input and calls the right functions. |
@@ -35,7 +35,7 @@ The `app/` package is split into three tiers with a hard boundary between them:
 
 | File | Role |
 |---|---|
-| `server.py` | Thin orchestrator (228 lines). Owns shared reactive state, shared calcs, and delegates to handlers via `define_server(...)`. No business logic. |
+| `server.py` | Thin orchestrator. Owns shared reactive state, shared calcs, and delegates to handlers via `define_server(...)`. No business logic. |
 | `ui.py` | Static Shiny HTML/CSS shell. No reactive logic. |
 | `bootloader.py` | Path Authority & App features bootstrap (ADR-031). |
 
@@ -71,7 +71,7 @@ Contains `@render.*` and `@reactive.*` decorators only. Each module exposes `def
 
 <u>Workflow example:</u>
 
-- Ingestion: Reads raw .csv files (output from a pipeline and associated metadata uploaded by user as csv).
+- Ingestion: Reads tab-separated (.tsv) or Parquet files (output from a pipeline and the metadata a user uploads).
 - Transformer (The Heavy Lifter): Merges data from analysis results and Metadata once, and returns a tidy dataset.  
 - The Controler/Orchestrator: Holds that Master tidy table in a Reactive Value. When the user filters the "Year" column in Exploration, the Orchestrator creates a "Filtered View" (a temporary subset) in memory. This allows data exploration; it changes only the table that is shown
 - The visualisation factory (Viz Factory): Draws each plot from the table of the place it reads; a Filtered View never changes a plot. A plot changes only by an audit step added with a reason.

@@ -89,7 +89,7 @@ locations:
 default_data_analysis_recipe: amr   # file name without .yaml in the data analysis recipes location (SPARMVET_DATA_ANALYSIS_RECIPE overrides it)
 
 # App features to activate at startup
-# If ABSENT → app features selector shown (developer app features only) or falls back to pipeline-static
+# If ABSENT → SPARMVET_APP_FEATURES must name one, else the app does not start
 # If PRESENT → app features is locked for this deployment
 default_app_features: pipeline-static
 
@@ -100,11 +100,13 @@ runtime:
 
 ## IRIDA-specific block (required when `deployment_type: irida`)
 
+> **Not built yet.** A deployment with `deployment_type: irida` does not start: the download from IRIDA is not written.
+
 <!-- example: not a recipe -->
 ```yaml
 irida:
   base_url: "https://irida.myinstitution.ca"
-  data_analysis_recipe_id: 42
+  project_id: 42
   auth: oauth2        # token ALWAYS passed via SPARMVET_IRIDA_TOKEN env var — never here
   local_cache: "/tmp/sparmvet_cache/inputs/"   # where fetched files land before app reads them
 ```
@@ -126,7 +128,7 @@ Every deployment defines the same three named locations (the location `raw_data`
 
 | Key | Name | Written by | Read by | Notes |
 |---|---|---|---|---|
-| `data_analysis_recipes` | Location 2 | Admin / developer | DataOrchestrator, DataAnalysisRecipeNavigator | Contains master YAML and all `!include` fragments |
+| `data_analysis_recipes` | Location 2 | Admin / developer | DataOrchestrator | Contains master YAML and all `!include` fragments |
 | `user_data` | Location 4 | App (exports, saves) + user | Session restore, bundle download | Must be writable by app process; user has access to this location in Galaxy/IRIDA |
 | `gallery` | Location 5 | Admin / `refresh_gallery.py` | GalleryViewer | Read-only from app; indexed by `gallery_index.json` |
 
@@ -153,7 +155,7 @@ As of 2026-05-02, the bootloader wires the full connector lifecycle at startup. 
 
 ```
 get_connector(deployment)
-  └─► connector.fetch_data()        # no-op for filesystem; OAuth2 download for IRIDA
+  └─► connector.fetch_data()        # no-op for filesystem; not built for IRIDA (the app stops)
         └─► connector.resolve_paths()   # returns the three location paths
 ```
 
@@ -211,7 +213,9 @@ Galaxy-specific env vars (e.g., `GALAXY_URL`, `HISTORY_ID`, `API_KEY`) are avail
 
 ## `deployment_type: irida`
 
-IRIDA provides data via REST API only — no mounted volumes. At startup:
+> **Not built yet.** The app does not start with this type. The steps below are the intended design.
+
+IRIDA provides data via REST API only — no mounted volumes. The design is, at startup:
 
 1. `IridaConnector` reads `SPARMVET_IRIDA_TOKEN` from the environment (injected by IRIDA at launch — **never** stored in the deployment).
 2. Authenticates with the IRIDA REST API at `irida.base_url`.
@@ -249,7 +253,7 @@ When `false`: no data table can be uploaded, whatever the app features file says
 | `Bootloader (bootloader.py)` | Deployment resolution chain, path authority, app features loading | `app/src/bootloader.py` |
 | `Bootloader` | Reads app features file, exposes feature flags via `bootloader.is_enabled()` | `app/src/bootloader.py` |
 | `FilesystemConnector` | Resolves filesystem deployment paths | `libs/connector/src/connector/filesystem.py` |
-| `IridaConnector` | OAuth2 fetch → local cache (Phase 23-D) | `libs/connector/src/connector/irida.py` |
+| `IridaConnector` | Not built yet: fetching raises `NotImplementedError` | `libs/connector/src/connector/irida.py` |
 | `GalaxyConnector` | Galaxy job dir env var mapping | `libs/connector/src/connector/galaxy.py` |
 | `get_connector(deployment)` | Factory — routes `deployment_type` to class | `libs/connector/src/connector/__init__.py` |
 

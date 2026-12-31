@@ -2,7 +2,7 @@
 
 This guide serves as a central reference (or "Cookbook") for authoring Data Contracts and Configuration YAMLs in the SPARMVET project (data analysis recipe format version 1).
 
-If you need a transformation or feature that is **not** on this list, it currently does not exist. The complete list of actions, with one example each, is in `docs/appendix/transformer_actions.qmd`.
+The complete list of actions, with one example each, is in [Transformer actions](transformer_actions.qmd). An action that is not on that list does not exist.
 
 ---
 

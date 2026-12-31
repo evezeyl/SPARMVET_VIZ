@@ -29,7 +29,7 @@ The audit is for small changes that make your plots ready for publication, for e
 
 Add and check **one step at a time**. After each step, look at the tables and figures it reaches before you add the next one. Then you know which step made which change. This is advice only: the app does not make you work this way.
 
-## Original recipe and audit recipe (confirmed by Eve, 2026-11-15)
+## Original recipe and audit recipe
 
 1. HOME opens the original recipe. It is the reference. HOME never changes it.
 2. Only Blueprint can edit a recipe.
@@ -206,8 +206,6 @@ The panel of the trial says that the step targets a join key, and a ⚠️ **Pri
 
 If your intent is *exclusion* ("remove S2 from everything"), use `ne` or `not_in` directly — the audit will then read as "rows removed where `sample_id == S2`" which is exactly the right framing for a methods section.
 
-> Earlier behaviour (pre-2026-04-30) silently converted `eq`/`in` on a PK to `ne`/`not_in` — that turned "select X" into "remove X" without a clear UI cue and was confusing. The current rule is: **the operator is the truth**; the warning is the safety rail.
-
 ### The primary-key warning stays on the card
 
 Every added step that targeted a primary key carries a `⚠️ Primary key — Primary ID/Key alignment` line on its card in the right panel. The exported report does not repeat this line.
@@ -337,11 +335,3 @@ A value held as text for a number, date or true/false column (for example a step
 ### Rows with no value
 
 Under each filter the box **Keep the rows with no value in this column** says what happens to rows that are empty in that column, with the number of such rows. It starts ticked for "not equal" and "none of" and unticked for the others. Check it before you add the step.
-
-### Regression test
-
-The end-to-end operator contract is locked down by `app/tests/test_filter_operators.py` (21 cases covering every op × value-shape × dtype combination). Run from the repo root:
-
-```bash
-pytest app/tests/test_filter_operators.py -v
-```

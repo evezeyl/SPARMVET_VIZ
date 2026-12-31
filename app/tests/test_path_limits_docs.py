@@ -55,12 +55,14 @@ def test_the_check_can_fail_a_changed_constant_is_seen(monkeypatch):
 
 
 def test_the_pages_that_explain_the_limits_link_to_the_section_and_do_not_copy_the_numbers():
-    deployment = [ROOT / "docs" / "deployment" / "release_howto.qmd", ROOT / "docs" / "deployment" / "_tester_guide.md"]
+    deployment = [ROOT / "docs" / "deployment" / "release_howto.qmd"]
+    tester = ROOT / "docs" / "deployment" / "_tester_guide.md"       # the README of the release zip: the page of the limits is not in the zip
     user = ROOT / "docs" / "user_guide" / "good_practice_recipes.qmd"
     numbers = {f"{n} characters" for n in (path_length.USER_DATA_RELATIVE_BUDGET, path_length.APP_FOLDER_RELATIVE_BUDGET, path_length.USER_DATA_RELATIVE_BUDGET)}
     for page in deployment:
         text = page.read_text(encoding="utf-8")
         assert "current_limits.md" in text and "Length of names and folders" in text, page
-    for page in [*deployment, user]:
+    for page in [*deployment, tester, user]:
         assert not [n for n in numbers if n in page.read_text(encoding="utf-8")], (page, "a number of the budget is copied here: link to the section instead")
     assert "current_limits" not in user.read_text(encoding="utf-8"), "a user page sends the reader to a page written for agents"
+    assert "current_limits" not in tester.read_text(encoding="utf-8"), "the release zip does not hold that page"

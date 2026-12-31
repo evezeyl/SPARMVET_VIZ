@@ -27,8 +27,8 @@ blockers, each with its own tool, each independent of the others:
 2. **A first recipe from data files** is not a tool of TEST_LAB: BLUEPRINT makes it ("New recipe from
    data files").
 3. **Checking ids across files** is part of Prepare and check files (tool 5): it lists ids that look alike or are
-   missing from a file, and you decide. Joining on several columns belongs to BLUEPRINT's Join Designer.
-4. **Anonymiser** — strips identifying columns and replaces an ID column with a sequential, hash-based, or
+   missing from a file, and you decide. Joining on several columns is done in a join step in BLUEPRINT.
+4. **Anonymiser** — takes out the columns you tick as personal and replaces an ID column with a sequential, hash-based, or
    custom-prefix anonymous id, writing an original-id-to-anon-id mapping alongside so the substitution can
    be traced (but not reversed by a reader who only has the anonymised file).
 5. **Prepare and check files / Extractor** — reads text files and the tabs you tick of an Excel workbook (each tab its own table, written as `<book>_<tab>.tsv`), checks the ids across all of them and writes corrected copies — the practical first step for data that arrives in spreadsheet form.

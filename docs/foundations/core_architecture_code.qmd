@@ -4,12 +4,12 @@
 | --- | --- | --- | --- |
 | config | [**Configuration Layer**](./data_contracts_adr.qmd) | **Contains the data contract** for data AND metadata, app features files, deployments, plotting defaults. | YAML |
 | libs/utils | [**Utilities — Base Layer**](#library-dependency-model) | Shared utilities (config loading, hashing, error types). The only library that other domain libraries may import from. Must be declared as an explicit dependency. | Python |
-| libs/connector | [**Data Connector**](../workflows/connector.qmd) | Deployment resolution and data-source adapters. Handles authentication and fetches raw data for different deployment contexts (local, Galaxy, IRIDA). | BioBlend/API |
-| libs/ingestion | [**Data Ingestion**](../workflows/ingestion.qmd) | The "Gatekeeper." Reads TSV/Excel/YAML, validates against the data contract, runs defensive checks. | Polars |
+| libs/connector | [**Data Connector**](../workflows/connector.qmd) | Deployment resolution and data-source adapters. Handles authentication and fetches raw data for different deployment contexts (local, Galaxy; IRIDA is not built yet). | BioBlend/API |
+| libs/ingestion | [**Data Ingestion**](../workflows/ingestion.qmd) | The "Gatekeeper." Reads TSV/Parquet/YAML, validates against the data contract, runs defensive checks. | Polars |
 | libs/transformer | [**Data Wrangling**](../workflows/wrangling.qmd) | The "Cleaner". Applies the 3-Tier lifecycle, contains the **Action Registry** for declarative YAML rules, merges data into tidy Polars DataFrames. | Polars |
 | libs/viz_factory | [**Visualization Factory**](../workflows/visualisation_factory.qmd) | Plotnine plot composition from data analysis recipe specs. Data-agnostic: receives a DataFrame and a plot spec, returns a figure. | Plotnine |
 | libs/viz_gallery | [**Gallery**](../workflows/ui_app_features.qmd) | Gallery bundle persistence — index, example governance, preview generation. | Python |
-| libs/blueprint_arch | [**Blueprint Architecture**](../workflows/ui_app_features.qmd) | Pure data analysis recipe introspection and DAG mapping. Headless-safe: usable in CLI tools and export handlers without Shiny. | Python |
+| libs/blueprint_arch | [**Blueprint Architecture**](../workflows/ui_app_features.qmd) | BLUEPRINT's headless core: draft sessions, a new recipe from data files, the Claude helper. Usable without Shiny. | Python |
 | libs/test_lab | [**Test Lab**](../workflows/ui_app_features.qmd) | The preparing and checking of files, Dummy data, anonymisation. | Python |
 | app/src/server.py | [**Orchestration Layer**](../workflows/dashboard_app.qmd) | Thin Shiny server that wires libraries together and reacts to user input. The only layer that imports from multiple `libs/`. | Shiny for Python |
 | app/src/ui.py | [**Display & Interaction**](../workflows/dashboard_app.qmd) | Static HTML/CSS shell and widget layout. No data logic. | Shiny for Python |
@@ -40,14 +40,14 @@ The repository is structured around **Separation of Concerns** to ensure long-te
 
 To preserve independent reusability, a strict two-tier import rule applies to all `libs/`:
 
-**Tier 1 — Base layer (`libs/utils/`):** Shared utilities (config loading, hashing, error types). Contains only stdlib and Polars dependencies. Any domain library that needs these utilities may import from `libs/utils/`, but must declare it as an **explicit dependency in its own `pyproject.toml`**.
+**Tier 1 — Base layer (`libs/utils/`):** Shared utilities (config loading, hashing, error types). Its dependencies are the standard library, Polars, pyarrow and PyYAML. Any domain library that needs these utilities may import from `libs/utils/`, but must declare it as an **explicit dependency in its own `pyproject.toml`**.
 
 **Tier 2 — Domain layers (all other `libs/`):** No cross-library imports between domain libraries. `libs/transformer/` does not import from `libs/ingestion/`; `libs/viz_factory/` does not import from `libs/transformer/`. Each domain library knows only its own concern. The only permitted cross-lib import is from `libs/utils/` (Tier 1), and only when declared explicitly.
 
 **Tier 3 — Orchestration (`app/` and `assets/scripts/`):** The only code that imports from multiple libraries. Coordination and sequencing of the full pipeline lives here.
 
 ```
-libs/utils/          ← base tier   (stdlib + polars only)
+libs/utils/          ← base tier   (no peer imports)
      ↑
 libs/ingestion/      ← domain tier (no peer imports)
 libs/transformer/    ← domain tier (no peer imports)

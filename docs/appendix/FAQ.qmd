@@ -53,13 +53,13 @@ This FAQ captures the strategic "Whys" and "How-To" patterns discovered during t
 
 ## 🔍 2b. Filtering & Exploration
 
-### How do I filter what is shown in the plots?
+### How do I filter the rows of the table I view?
 
 Use the **Filters** panel in the left sidebar (Home mode). Add one or more filter rows: choose a column, an operator (`∈ any of`, `=`, `>`, etc.), and a value. Click **Apply** (in Exploration) — the filter is a temporary preview: it changes the data table you view (Source, T1, T2 or T3) and never a plot (never written to the data, never exported; only a step you Try and then add with **Confirm and add** at each place, in Audit mode, makes a step permanent). Changing the table you view removes the filters, with a notice. Click **Reset** to clear.
 
 Multiple rows on the same column use **AND logic** (both conditions must be true). Multiple rows on different columns also use AND logic.
 
-Filters do not modify your underlying data — they are applied at render time via Polars predicate pushdown.
+Filters do not change your data and never change a plot. To change a plot, add a step in Audit mode.
 
 ### How do I show or hide columns in the data preview?
 
@@ -69,7 +69,7 @@ Use the column selector (selectize multi-select) above the **Data Preview** tabl
 
 | | Filter panel (left sidebar) | Column selector (above data preview) |
 |---|---|---|
-| Affects plots? | Yes | No |
+| Affects plots? | No | No |
 | Affects data preview? | Yes | Yes |
 | Purpose | Subset rows | Subset visible columns |
 
@@ -79,7 +79,7 @@ In Audit mode, show the table the plot reads, build the condition and press **Tr
 
 ### How do I export my results?
 
-Use the **Export Bundle** button in the **Export** panel (left sidebar). Enter a label (no spaces), choose a preset, and click the button. The download contains: plots (SVG or high-DPI PNG), data as TSV (one folder per table: `T1.tsv`, and a file `T2_<id>.tsv` or `T3_<id>.tsv` for each named place that has steps; beside a file, `..._audited.tsv` when an audit step changes it), YAML step lists, a Quarto `.qmd` report, and a README that records the fingerprints and keys of the data analysis recipe and data used.
+Open the **Reproducibility bundle** panel (left sidebar). Write a label ("Bundle label / name": a space becomes `_`, at most 40 characters are used), choose the quality (Web, or Publication at 600 DPI or more) and the plot format (PNG, SVG or PDF), and click **Export Bundle**. The download contains: the plots, data as TSV (one folder per table: `T1.tsv`, and a file `T2_<id>.tsv` or `T3_<id>.tsv` for each named place that has steps; beside a file, `..._audited.tsv` when an audit step changes it), YAML step lists, a Quarto `.qmd` report, and a README that records the fingerprints and keys of the data analysis recipe and data used.
 
 The export shows what you see: the plots are the Result. Audit steps you added are always applied (and the table they change is saved beside the original as `..._audited.tsv`). Filters you only tried while exploring are never exported.
 

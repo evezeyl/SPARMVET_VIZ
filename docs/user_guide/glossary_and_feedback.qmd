@@ -6,9 +6,9 @@ When navigating the documentation or talking to developers, learning the SPARMVE
 
 ## The SPARMVET Glossary
 
-Here are the core terms you will encounter. If you ever see these words highlighted in the documentation, you can hover over them for a quick definition!
+Here are the core terms you will encounter.
 
-*   **Data analysis recipe**: A YAML file containing the blueprints for your data. It explicitly lists where your data lives, how to clean it, and what plots to build. "Recipe" is the short form of "data analysis recipe".
+*   **Data analysis recipe**: A YAML file containing the blueprints for your data. It says how to read your data, how to clean it, and what plots to build. It names no data file. "Recipe" is the short form of "data analysis recipe".
 *   **Anchor**: The central piece of data — the Tier 1 trunk, shared by every plot in your data analysis recipe. If you are studying *E. coli* infections in pigs, the spreadsheet listing the pigs is your Anchor.
 *   **Ingredient**: Supplemental data joined onto the Anchor (the recipe lists the tables of a join in its `from:`; the join step names the table it adds with `right_ingredient`). Continuing the example, if you have a separate spreadsheet defining the weather in the cities where those pigs live, that is an Ingredient. We attach (join) Ingredients to the Anchor.
 *   **Tier 1**: The initial stage. It takes your tab-separated (.tsv) data and stores it in a fast format (Parquet).
@@ -20,7 +20,7 @@ Here are the core terms you will encounter. If you ever see these words highligh
 
 ## Terms of the audit mode
 
-These terms describe the audit mode (`.claude/design/spaces/HOME.md`). Each entry gives the general meaning and, as an example, how it reads in the bioinformatics test recipe. The attrition table, the content hash and the step compiler are planned and not built.
+These terms describe the audit mode. Each entry gives the general meaning and, as an example, how it reads in the bioinformatics test recipe. The attrition table, the content hash and the step compiler are planned and not built.
 
 *   **Entity**: the unit that a key identifies, the thing whose rows you count: a sample, a patient, a site, a sensor. *Example (bioinformatics): a sequenced sample; "n = 38 samples".*
 *   **Key**: the column that identifies the entity. It repeats in long tables (one entity, many rows), so "rows" and "entities" are counted separately. *Example: `sample_id`.*

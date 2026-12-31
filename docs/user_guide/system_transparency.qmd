@@ -44,13 +44,13 @@ Understanding these mechanics ensures you spend less time panicking, and more ti
 
 ---
 
-## 4. The Unified Home Theater (v2.0 — Phase 21)
+## 4. The Home view
 
-SPARMVET's main results area — the **Home** view — is organized entirely by your data analysis recipe's data analysis recipe. There is no separate "Analysis Theater" mode; all analytical navigation happens in one place.
+SPARMVET's main results area — the **Home** view — is organized entirely by your data analysis recipe. There is no separate "Analysis Theater" mode; all analytical navigation happens in one place.
 
 ### How tabs are built
 
-Your data analysis recipe defines **Analysis Groups** (e.g., "Quality Control", "AMR Analysis"). Each group becomes a top-level tab. Within each tab, individual plots become **sub-tabs**. Everything is auto-generated from your YAML — if you add a new plot to your data analysis recipe, it appears immediately without changing any application code.
+Your data analysis recipe defines **Analysis Groups** (e.g., "Quality Control", "AMR Analysis"). Each group becomes a top-level tab. Within each tab, individual plots become **sub-tabs**. Everything is auto-generated from your YAML — if you add a new plot to your data analysis recipe, it appears in a new session, without changing any application code (a session runs its own copy of the recipe).
 
 ### What you are looking at: the mode and the table to view
 
@@ -163,4 +163,4 @@ Click it to expand and see a timestamped list of recent system messages — newe
 
 The log holds the **last 20 messages** from your current session. It is useful when a toast notification disappeared before you could read it, or when you want to review a sequence of audit actions.
 
-> **Note:** The log is in-memory only — it clears if you refresh the page. Session-persistent logging is planned for a future release.
+> **Note:** A reload of the page clears the Alerts. A saved session keeps HOME's Alerts, and Restore brings them back.

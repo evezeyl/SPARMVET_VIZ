@@ -57,6 +57,8 @@ A path under `locations` is relative to `project_root`, or absolute (an absolute
 
 ## 1.2 IRIDA example
 
+> **Not built yet.** The app does not start with `deployment_type: irida` (see section 3.2). This is the intended form of the file.
+
 <!-- example: not a recipe -->
 ```yaml
 # AMR Pipeline - IRIDA (a comment: a deployment has no name key)
@@ -74,12 +76,12 @@ locations:
 
 irida:
   base_url: "https://irida.myinstitution.ca"
-  data_analysis_recipe_id: 42
+  project_id: 42
   auth: oauth2          # token is read from SPARMVET_IRIDA_TOKEN env var — never put it in this file
   local_cache: "/tmp/sparmvet_irida_cache/inputs/"
 ```
 
-For IRIDA, the app downloads files from the IRIDA REST API into `local_cache` before starting. After that, data handling is identical to a filesystem deployment.
+When it is built, the app is to download files from the IRIDA REST API into `local_cache` before starting. After that, data handling is identical to a filesystem deployment.
 
 ## 1.3 Optional fields
 
@@ -170,7 +172,7 @@ An admin deploys the Docker image once (or as a Docker Compose service) and plac
 # Docker Compose — two separate services, one image
 services:
   sparmvet-amr:
-    image: sparmvet:latest
+    image: sparmvet:latest        # the name you gave the image when you built it
     environment:
       SPARMVET_DEPLOYMENT: /deployments/amr.yaml
     volumes:
@@ -186,7 +188,7 @@ services:
       - ./deployments:/deployments:ro
 ```
 
-**One deployment, multiple pipelines** (single entry point, data analysis recipe selector shown): Set `default_data_analysis_recipe` absent from the deployment, point `locations.data_analysis_recipes` at a directory containing multiple pipeline data analysis recipes, and assign an app features that allows data analysis recipe selection (≥ `standalone`). Scientists pick their pipeline from a dropdown in the UI.
+**One deployment, multiple pipelines** (single entry point, data analysis recipe selector shown): Set `default_data_analysis_recipe` absent from the deployment, point `locations.data_analysis_recipes` at a directory containing multiple pipeline data analysis recipes, and assign an app features that allows data analysis recipe selection (`pipeline-exploration-advanced`, `standalone`, `developer` and `qa` show the selector). Scientists pick their pipeline from a dropdown in the UI.
 
 ## 3.4 Local Machine
 

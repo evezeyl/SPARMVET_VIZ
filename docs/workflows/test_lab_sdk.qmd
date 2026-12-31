@@ -24,6 +24,8 @@ Each stage can be used on its own:
 - **What the checks do not ask**: no pair is suggested when the parts of one id are only some of the parts of the other (`NO_07` and `NO_2020_farm_07`): both stand in the list of missing ids. The same happens when one id has more text with no separator (`LABS1` and `S1`). A column of decimal commas is changed only when every value in it has a decimal comma. With very many ids missing from a file, the similar spellings cannot be compared: the screen says "Stopped", and nothing can be written until you add other files (use "Change the files").
 - **Old Excel files**: an `.xls` file does not say how Excel showed a number (an id shown as `001` is read as `1`), and a line number can be lower than the row in Excel when the sheet does not start at row 1. In an `.xlsx`, only common number and date formats are read as shown. Look at the first lines.
 
+To combine several batch runs: first convert the files to tab-separated text, then stack the batches. The tool that stacks batches is not on the Test Lab screen yet.
+
 To correct a file, add it again under the same name: the new file replaces the old one, and the line under the button names any choice that no longer fits it. The screen may still use the file uploaded before: reload the page and start again before you rely on a result.
 
 ### Stage B: Dummy data with shared ids (`test_lab.dummy`)
