@@ -2116,9 +2116,9 @@ def define_server(input, output, session, *,
             val = accordion_values(input, _acc_id)
             if home_state is None or val is None:      # None: the page has not told the app yet. A folded panel is an answer ([])
                 return
-            with reactive.isolate():      # only a report of the page is followed: a change of mode or recipe must not write the old fold under the new key
+            with reactive.isolate():      # only a report of the page runs this: the key and the state are read without being followed, or a change of mode or recipe would write the old fold under the new key
                 key = _collapse_key(p_id)
-            _hs = home_state.get()
+                _hs = home_state.get()
             _state = dict(_hs.get("plot_collapse_state", {}))
             _now_open = bool(val)
             if _state.get(key) != _now_open:  # idempotent guard (Rule R3)
