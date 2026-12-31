@@ -1840,3 +1840,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **737 (2026-12-31) The script that picks browser tests (coordinator question 206).** Her answer: B, stop here until the release: the basic set before a merge and the whole list after it, as now.
 
 **738 (2026-12-31) The five questions and the BLUEPRINT helper (coordinator question 208).** Her answer: A, the helper asks them. It also says clearly to the user what was done and what was not done, and recommends testing the recipe.
+
+**Note (2026-12-31) The complete sort of the task file.** She asks for a complete sort: done lines are removed; the unsure ones are found out; old tasks and many of those that can wait are probably outdated because there are better solutions now; contradictions between old tasks, new tasks and how the app works now must be found, so that what is outdated is identified. READING, flagged: a line counts as done only with proof; outdated and replaced lines are shown to her before they are removed. Question 739 (what belongs to the release) is not answered yet.
