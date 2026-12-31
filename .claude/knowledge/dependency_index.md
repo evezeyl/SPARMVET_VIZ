@@ -517,7 +517,7 @@
 
 ## `app/modules/audit_add.py`
 - **Role:** `ref`
-- **provides:** `function:decisions (S7: places set aside`, `rows measured again)`, `constant:ADD_LABEL`, `constant:REASON_LABEL`, `function:can_add`, `function:reason_tags`, `constant:TAGS_LEAD`, `function:stamp_added`, `function:added_notice`, `function:verified_card_line`, `function:coverage_sentences`, `function:decisions`, `function:counter_line`, `function:written_places`, `function:pending_places`, `function:leave_question`, `function:several_places_line`, `function:note_line`, `constant:NOTE_LABEL`, `function:removal_notice`, `function:decision_ids`
+- **provides:** `constant:ADD_ADVICE`, `function:decisions (S7: places set aside`, `rows measured again)`, `constant:ADD_LABEL`, `constant:REASON_LABEL`, `function:can_add`, `function:reason_tags`, `constant:TAGS_LEAD`, `function:stamp_added`, `function:added_notice`, `function:verified_card_line`, `function:coverage_sentences`, `function:decisions`, `function:counter_line`, `function:written_places`, `function:pending_places`, `function:leave_question`, `function:several_places_line`, `function:note_line`, `constant:NOTE_LABEL`, `function:removal_notice`, `function:decision_ids`
 - **consumes:** `nothing (pure)`
 - **consumed_by:** `app/handlers/trial_handlers.py`, `app/handlers/audit_stack.py`, `app/modules/audit_places.py`, `app/handlers/export_handlers.py`, `app/tests/test_audit_add.py`
 - **doc:** `.claude/design/spaces/HOME.md sections 2 to 14`, `.claude/rules/ui_implementation_contract.md#the-audit-gatekeeper`, `.claude/knowledge/decision_ledger.md (D-0778 to D-0783`, `D-0790)`
@@ -667,7 +667,7 @@
 
 ## `app/modules/data_import_check.py`
 - **Role:** `ref`
-- **provides:** `function:missing_copies (the copies of the session that are gone)`, `function:same_file_tables`, `function:identical_metadata_refusal`, `function:apply_import`, `function:check_candidates`, `function:keep_all`, `function:refresh_replaced`, `class:Candidate`, `class:Verdict`, `class:ImportOutcome`, `class:DataImportWriteError`
+- **provides:** `function:missing_copies (the copies of the session that are gone)`, `function:same_file_tables`, `function:identical_metadata_refusal`, `function:apply_import`, `function:check_candidates`, `function:keep_all`, `function:refresh_replaced`, `function:left_over_words`, `class:Candidate`, `class:Verdict`, `class:ImportOutcome`, `class:DataImportWriteError`
 - **consumes:** `app/modules/orchestrator.py (StoredFileMissing: the reason while a copy is gone)`, `app/shared/file_check.py (check_file`, `reason`, `say: the check of one file as the data of a table`, `shared with TEST_LAB; TL6)`, `libs/utils/src/utils/errors.py (SPARMVET_Error)`, `app/modules/metadata_update.py (check_id_set`, `id_set_refusal`, `not_complete_words: S7`, `the ids of a metadata update)`, `app/modules/metadata_link.py (link_checks`, `words`, `refusal: the linking column where no data table names an id)`, `libs/utils/src/utils/recipe_guide.py (find_guide)`, `app/modules/orchestrator.py (ids_as_read`, `get_source_files: S7)`, `app/modules/orchestrator.py (dataset_schemas`, `get_source_files`, `session_files`, `set_session_files)`, `app/modules/session_data.py (put`, `SessionFile)`, `app/shared/build.py (tier1_path_for)`
 - **consumed_by:** `app/handlers/data_import_handlers.py`, `app/tests/test_data_import_check.py`, `app/tests/test_session_sandbox.py`
 - **doc:** `.claude/design/spaces/HOME.md section 16`, `.claude/design/session_register.md#5`, `.claude/design/recipe_format_spec.md (DEC24`, `DEC25)`, `D-0034`, `D-0050`, `D-0720`, `D-0744`, `D-0746`, `D-1034`
@@ -1378,7 +1378,7 @@
 ## `app/src/main.py`
 - **Role:** `ref`
 - **provides:** `app (Shiny App instance`, `entry point)`, `docs_available (bool flag for conditional docs link)`
-- **consumes:** `shiny`, `app.src.ui`, `app.src.server`, `app.src.bootloader`, `app.modules.page_connection`
+- **consumes:** `matplotlib (the backend)`, `shiny`, `app.src.ui`, `app.src.server`, `app.src.bootloader`, `app.modules.page_connection`
 - **consumed_by:** `Shiny runner (uvicorn/shiny run)`, `__main__`, `help modal handlers`
 
 ## `app/src/render/pipeline_error_renderers.py`
@@ -1506,8 +1506,8 @@
 
 ## `app/tests/example_data_page.py`
 - **Role:** `info`
-- **consumes:** `app/handlers/example_data_handlers.py (the ids of the question and its buttons)`
-- **consumed_by:** `app/tests/conftest.py`, `app/tests/test_example_data_browser.py`, `app/tests/test_demo_walk_audit.py`, `and every browser test that makes its own page`
+- **consumes:** `app/handlers/example_data_handlers.py (the ids of the question and its buttons)`, `app/tests/page_quiet.py (watch`, `wait_quiet)`
+- **consumed_by:** `app/tests/conftest.py`, `app/tests/test_example_data_browser.py`, `app/tests/test_demo_walk_audit.py`, `app/tests/test_page_quiet_browser.py`, `and every browser test that makes its own page`
 
 ## `app/tests/from_s5_world.py`
 - **Role:** `info`
@@ -1526,7 +1526,7 @@
 
 ## `app/tests/page_quiet.py`
 - **Role:** `info`
-- **consumed_by:** `assets/scripts/smoke_portable_release.py (wait_quiet`, `for the release scripts)`, `app/tests/browser_view.py (wait_shiny)`, `app/tests/test_shiny_smoke.py (_wait_shiny)`, `the browser tests that had a copy of the wait`, `app/tests/test_page_quiet_browser.py`
+- **consumed_by:** `assets/scripts/smoke_portable_release.py (wait_quiet`, `for the release scripts)`, `app/tests/example_data_page.py (watch`, `wait_quiet)`, `app/tests/browser_view.py (wait_shiny)`, `app/tests/test_shiny_smoke.py (_wait_shiny)`, `the browser tests that had a copy of the wait`, `app/tests/test_page_quiet_browser.py`
 
 ## `app/tests/plot_table_world.py`
 - **Role:** `info`
@@ -1537,6 +1537,11 @@
 ## `app/tests/server_messages.py`
 - **Role:** `info`
 - **consumed_by:** `app/tests/test_mode_row_redraw_browser.py`, `app/tests/test_home_strip_click_browser.py`, `app/tests/test_server_messages.py`
+
+## `app/tests/style_file_probe.py`
+- **Role:** `info`
+- **consumes:** `app/shared/build.py (draw_plot)`, `app/tests/test_export_download_path.py (the headless export download)`, `app/modules/orchestrator.py`
+- **consumed_by:** `app/tests/test_style_file_changes_no_figure.py`
 
 ## `app/tests/test_advice_names_no_refused_key.py`
 - **Role:** `info`
@@ -2455,6 +2460,10 @@
 - **consumes:** `app/modules/plot_error_figure.py (readable_error`, `error_figure)`, `libs/utils/src/utils/build_failure.py (engine_text_without_plan)`
 - **consumed_by:** `-`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-0766)`, `.claude/rules/rules_data_engine.md#1`
+
+## `app/tests/test_plot_fold_kept_apart.py`
+- **Role:** `info`
+- **consumes:** `app/handlers/home_theater.py (the plot cell`, `_track_plot_collapse)`, `app/tests/home_harness.py`
 
 ## `app/tests/test_plot_issue_reporter.py`
 - **Role:** `info`
@@ -4318,6 +4327,13 @@
 - **Role:** `plot`
 - **provides:** `function:install_owned_defaults`
 - **consumed_by:** `libs/viz_factory/src/viz_factory/viz_factory.py`, `libs/viz_factory/tests/test_default_leak.py`
+
+## `libs/viz_factory/src/viz_factory/own_style.py`
+- **Role:** `plot`
+- **provides:** `function:use_matplotlib_defaults`
+- **consumes:** `matplotlib.rcParams`, `matplotlib.rcParamsDefault`
+- **consumed_by:** `libs/viz_factory/src/viz_factory/__init__.py`
+- **doc:** `.claude/rules/rules_viz_factory.md`, `.claude/knowledge/architecture_decisions.md (ADR-090)`
 
 ## `libs/viz_factory/src/viz_factory/palettes.py`
 - **Role:** `plot`
