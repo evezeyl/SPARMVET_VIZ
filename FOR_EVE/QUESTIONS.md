@@ -1832,3 +1832,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **734 (2026-12-31) 'Show' or 'Try' on a figure that is folded (coordinator question 204).** Her answer: A, both open the figure. READING, flagged: the same for the figure links of the box about removed samples (732, 733).
 
 **735 (2026-12-31) The file of colour palettes is missing (coordinator question 200).** Her answer: A, keep as it is: the warning at start, and the warning of the plot itself under each figure affected.
+
+**Note (2026-12-31) Old tasks.** She asks that the old lines of the task file are sorted by an agent and reviewed, and that no old task is built before it has been reviewed. The sorting only recommends; she reviews it.
