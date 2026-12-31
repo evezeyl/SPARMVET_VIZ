@@ -6,6 +6,7 @@ the user folder), README.txt says in one line what it is, and the export writes 
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_export_id_log.py -q
 """
+import textwrap
 from types import SimpleNamespace
 
 import pytest
@@ -15,7 +16,7 @@ from dataclasses import replace
 from utils.table_keys import clear_data_analysis_recipe_cache
 from app.handlers import export_handlers
 from app.modules.id_check_run import id_log_folder
-from app.tests.test_export_unread_tables import Wide, _export, _members, _zip, bump
+from app.tests.test_export_unread_tables import Wide, _export, _members, _source, _zip, bump
 
 
 @pytest.fixture(autouse=True)
@@ -152,3 +153,28 @@ def test_the_readme_line_says_equal_only_of_the_tables_that_were_compared(tmp_pa
     line = _readme_line(_members(_zip(_export(Wide(tmp_path), monkeypatch)[0])))
     said = "every table that was compared" if left_out else "every table"
     assert f"(the ids are equal in {said})" in line
+
+
+class WithMetadata(Wide):
+    """`Wide` with a metadata table that holds none of the ids of the data tables."""
+
+    top_blocks = textwrap.dedent(_source("metadata_schema", "country", file="meta"))
+
+    def write_data_analysis_recipe(self, **kwargs) -> None:
+        (self.data_dir / "meta.tsv").write_text("sample_id\tcountry\nm1\tNO\n")
+        super().write_data_analysis_recipe(**kwargs)
+
+
+@pytest.mark.parametrize("flags, said, not_said", [
+    (("metadata_ingestion_enabled", "t3_sandbox_enabled", "interactivity_enabled"),
+     ("upload the complete metadata again in Data Import", "audit steps at every table that holds them"), "ask the person who runs the app"),
+    ((), ("ask the person who runs the app",), "upload the complete metadata again"),
+], ids=["upload-and-audit", "neither"])
+def test_the_readme_and_the_report_name_the_remedies_of_this_setup(tmp_path, monkeypatch, flags, said, not_said):
+    members = _members(_zip(_export(WithMetadata(tmp_path), monkeypatch, flags=flags)[0]))
+    for name in ("README.txt", "report.qmd"):
+        text = members[name].decode()
+        assert "not in the metadata" in text, name
+        for words in said:
+            assert words in text, (name, words)
+        assert not_said not in text, name

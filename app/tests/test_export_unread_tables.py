@@ -68,6 +68,7 @@ class Wide(World):
     """T (read by the join C, plotted), U (linked to nothing), V (read by the join D) and D (a join no plot reads). One plot reads C."""
 
     extra_sources = ""
+    top_blocks = ""      # keys of the recipe written before `data_schemas:` (a metadata table)
     plot_target = "C"
 
     def write_data_analysis_recipe(self, **_ignored) -> None:
@@ -79,7 +80,7 @@ spec_version: 1
 info: {ui_label: Tiny}
 data_engine: python-polars
 plot_engine: python-plotnine
-data_schemas:
+""" + self.top_blocks + """data_schemas:
 """ + _source("T", "group")
                           + _source("U", "weight", "Float64") + _source("V", "color") + self.extra_sources
                           + f"""joins:

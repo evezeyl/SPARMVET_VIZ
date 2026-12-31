@@ -93,9 +93,9 @@ STAYS = " This warning is about the files, so it stays after audit steps."
 
 
 @pytest.mark.parametrize("remedies, todo", [
-    (BOTH, "To fix it, upload the complete metadata again in Data Import, or remove these entities with audit steps at their tables." + STAYS),
+    (BOTH, "To fix it, upload the complete metadata again in Data Import, or remove these entities with audit steps at every table that holds them, also where the app added a line for them." + STAYS),
     (Remedies(uploads=True, audit=False), "To fix it, upload the complete metadata again in Data Import."),
-    (Remedies(uploads=False, audit=True), "To fix it, remove these entities with audit steps at their tables." + STAYS),
+    (Remedies(uploads=False, audit=True), "To fix it, remove these entities with audit steps at every table that holds them, also where the app added a line for them." + STAYS),
     (Remedies(), "To fix it, ask the person who runs the app to add these entities to the metadata."),
 ], ids=["both", "upload", "audit", "neither"])
 def test_the_line_names_the_ids_and_the_advice_names_only_the_remedies_this_setup_offers(tmp_path, remedies, todo):
@@ -121,7 +121,7 @@ def test_one_id_is_singular_with_the_recipes_own_word(tmp_path):
     run = quiet(run_id_checks, orchestrator, "w", recipe, keys, tmp_path / "user", WHEN)
     lines = warning_lines(run, remedies=BOTH)
     assert "A: 1 farm is not in the metadata: `s9`." in lines
-    assert advice_line(run, BOTH).startswith("The farm that is not in the metadata gets no value from it") and "remove this farm with audit steps" in advice_line(run, BOTH)
+    assert advice_line(run, BOTH).startswith("The farm that is not in the metadata gets no value from it") and "remove this farm with audit steps at every table that holds it, also where the app added a line for it." in advice_line(run, BOTH)
     assert "A: 1 farm is not in the metadata: `s9`." in run.log_text and "A: 1 farm is not in the metadata: `s9`." in run.lines
 
 

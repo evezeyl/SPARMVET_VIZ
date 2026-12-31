@@ -262,7 +262,7 @@ For ids that the metadata lacks, the warning names them for each table (the firs
 
 > ResFinder: 2 entities are not in the metadata: `ID-07`, `ID-12`.
 
-These entities get no value from the metadata, so a figure that uses a metadata column shows them as missing or leaves them out. The warning names what you can do in your setup: upload the complete metadata again, or remove the ids with audit steps at their tables. The warning is about the files you gave, so it stays after audit steps.
+These entities get no value from the metadata, so a figure that uses a metadata column shows them as missing or leaves them out. The warning names what you can do in your setup: upload the complete metadata again, or remove the ids with audit steps at every table that holds them, also where the app added a line for them ("Show the log of the ids" in HOME lists those lines for each table). The warning is about the files you gave, so it stays after audit steps.
 
 The warning gives the place of the log of the ids (the file in your user folder) and lets you read it on the spot. The button **I have read this** blocks nothing: the app works before and after you click, and the lines are added either way. The click is written in the log with its date. The warning then becomes a quiet line ("Id warnings read on ...") that you can open again with "Show again". It comes back in red when the recipe or the data change.
 

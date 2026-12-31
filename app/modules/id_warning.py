@@ -78,7 +78,10 @@ def advice_line(run: Optional[IdCheckRun], remedies: Remedies = Remedies()) -> O
     effect = (f"The {words.noun} that is not in the metadata gets no value from it, so a figure or table that uses a metadata column shows it as missing or leaves it out." if one else
               f"The {words.plural} that are not in the metadata get no value from it, so a figure or table that uses a metadata column shows them as missing or leaves them out.")
     these = f"this {words.noun}" if one else f"these {words.plural}"
-    ways = (["upload the complete metadata again in Data Import"] if remedies.uploads else []) + ([f"remove {these} with audit steps at their tables"] if remedies.audit else [])
+    it = "it" if one else "them"
+    ways = (["upload the complete metadata again in Data Import"] if remedies.uploads else []) + (
+        # every table: the completion adds a line for the entity to the other tables, and the line above names it only at the table that had it
+        [f"remove {these} with audit steps at every table that holds {it}, also where the app added a line for {it}"] if remedies.audit else [])
     todo = f"To fix it, {', or '.join(ways)}." if ways else f"To fix it, ask the person who runs the app to add {these} to the metadata."
     # the check compares the files as they are read: an audit step does not take the ids out of them
     stays = " This warning is about the files, so it stays after audit steps." if remedies.audit else ""
