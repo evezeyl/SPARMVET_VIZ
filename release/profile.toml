@@ -107,7 +107,20 @@ replace = [
 ]
 
 # Files of the release that come from release/ (the file name in release/, the place in the release; `flavour` = one name or a list of names: full, source, container;
-# no `flavour` = every flavour). The container flavour is the build context of the image (assets/containers/Dockerfile): the same files and its own few ones below.
+# no `flavour` = every flavour; connect = the folder bundle_connect.sh uploads to Posit Connect). The container flavour is the build context of the image (assets/containers/Dockerfile): the same files and its own few ones below.
+# What a Posit Connect bundle needs beside the files above. A deployment's own files that are to be sent (its filled deployment file, its recipes) are added here, with flavour = "connect".
+[[file]]
+src = "requirements-connect.txt"
+dest = "requirements-connect.txt"
+flavour = "connect"
+[[file]]
+src = "config/deployment/connect/connect_template.yaml"
+dest = "config/deployment/connect/connect_template.yaml"
+flavour = "connect"
+[[file]]
+src = "config/app_features/pipeline-static.yaml"
+dest = "config/app_features/pipeline-static.yaml"
+flavour = "connect"
 [[file]]
 src = "release/launch.py"
 dest = "launch.py"

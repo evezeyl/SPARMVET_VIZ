@@ -326,6 +326,22 @@ On a server whose connection has no `ping_timeout` setting (gunicorn and hyperco
 
 To avoid this, run the app under uvicorn, as `shiny run` does, for example `./.venv/bin/python -m shiny run app/src/main.py --port 8001`.
 
+## 7.2 Posit Connect: what is sent to the server
+
+`bash assets/scripts/bundle_connect.sh` makes the folder `dist/release/connect/sparmvet/` and lists every file of it. Nothing is sent. With `--deploy` it then uploads that folder, and only that folder. It runs in a git checkout and needs `uv`; the upload needs `rsconnect-python`, `CONNECT_SERVER` and `CONNECT_API_KEY`. No upload to a Connect server has been tested.
+
+The folder holds:
+
+- the files listed in `release/profile.toml` (the same list as a release, plus the entries with `flavour = "connect"`), taken from the files git tracks, as they are in your working folder;
+- the libraries as wheels in `pkgs/`;
+- `VERSION.txt`, with the version and the commit.
+
+It holds no file that git does not track, so nothing from `USER_DIRECTORY/`, `tmp/` or your other local folders. The script names the untracked files that lie in a listed folder, and stops if the folder holds any file that the list did not put there. It does not send the documentation.
+
+**Your own deployment file and recipes** are sent only when they are in the list. Commit them and add one `[[file]]` or `[[copy]]` entry each to `release/profile.toml` (a `[[file]]` entry takes `flavour = "connect"`). `SPARMVET_DEPLOYMENT_PATH` names the deployment file the server reads: a path inside the bundle, or the full path of a file that is on the server already.
+
+Do not run `rsconnect deploy shiny .` in the checkout: `rsconnect` uploads every file of the folder it is given and does not read `.gitignore`.
+
 ---
 
 # 8. Security Notes

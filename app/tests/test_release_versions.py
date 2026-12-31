@@ -204,52 +204,6 @@ def test_the_smoke_test_of_an_export_runs_the_check():
 
 # ---- Posit Connect ----------------------------------------------------------------------------------------------------------------------------------------------
 
-def _connect_tree(tmp_path: Path) -> Path:
-    """A copy of what bundle_connect.sh needs, with a stand-in interpreter: no wheel is built and nothing is uploaded; the upload step keeps the VERSION.txt it saw."""
-    tree = tmp_path / "app"
-    (tree / "assets" / "scripts").mkdir(parents=True)
-    shutil.copy(ROOT / "assets" / "scripts" / "bundle_connect.sh", tree / "assets" / "scripts")
-    shutil.copy(ROOT / "pyproject.toml", tree)
-    (tree / "requirements-connect.txt").write_text("app\n", encoding="utf-8")
-    script = (tree / "assets" / "scripts" / "bundle_connect.sh").read_text(encoding="utf-8")
-    stub = tree / re.search(r'^PYTHON="\./(.+)"$', script, re.M).group(1)      # the interpreter the script names, inside this copy
-    stub.parent.mkdir(parents=True)
-    stub.write_text('#!/bin/sh\ncase "$*" in\n  *"pip wheel"*) touch pkgs/x.whl ;;\n  *app.src.main*) : ;;\n  *rsconnect*) cp VERSION.txt ../uploaded.txt ;;\n'
-                    f'  *) PYTHONPATH="{ROOT / "assets" / "scripts"}" exec "{sys.executable}" "$@" ;;\nesac\n', encoding="utf-8")
-    stub.chmod(0o755)
-    return tree
-
-
-def _deploy(tree: Path):
-    env = {**os.environ, "CONNECT_SERVER": "https://example.invalid", "CONNECT_API_KEY": "<key>"}
-    return subprocess.run(["bash", "assets/scripts/bundle_connect.sh", "--deploy"], cwd=tree, env=env, capture_output=True, text=True, timeout=120)
-
-
-@pytest.mark.skipif(os.name == "nt", reason="a bash script")
-def test_the_connect_bundle_uploads_a_version_file_and_removes_it(tmp_path, monkeypatch):
-    tree = _repo_with_tag(tmp_path / "repo", "t")
-    tree = _connect_tree(tree)
-    subprocess.run(["git", "init", "-q"], cwd=tree, check=True)
-    git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.org", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"]
-    subprocess.run(git + ["commit", "-q", "--allow-empty", "-m", "one"], cwd=tree, check=True)
-    commit = build.git_short(tree)
-    (tree / "VERSION.txt").write_text("git_commit: left-over\n", encoding="utf-8")      # an interrupted run left it
-    done = _deploy(tree)
-    assert done.returncode == 0, done.stdout + done.stderr
-    uploaded = (tree.parent / "uploaded.txt").read_text(encoding="utf-8")
-    assert f"git_commit: {commit}\n" in uploaded and f"release: sparmvet-connect-{build.app_version()}-{commit}\n" in uploaded
-    assert not (tree / "VERSION.txt").exists(), "a VERSION.txt left in a checkout would be taken for the commit of later code"
-
-
-def test_a_connect_bundle_of_a_folder_without_git_keeps_its_version_file_or_says_nogit(tmp_path):
-    shutil.copy(ROOT / "pyproject.toml", tmp_path)
-    build.write_connect_version_file(tmp_path)
-    assert "git_commit: nogit\n" in (tmp_path / "VERSION.txt").read_text(encoding="utf-8")
-    (tmp_path / "VERSION.txt").write_text("git_commit: kept\n", encoding="utf-8")
-    build.write_connect_version_file(tmp_path)
-    assert (tmp_path / "VERSION.txt").read_text(encoding="utf-8") == "git_commit: kept\n"
-
-
 # ---- Apptainer --------------------------------------------------------------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("variable", ["APPTAINER_CONTAINER", "SINGULARITY_CONTAINER"])
@@ -401,16 +355,3 @@ def test_a_release_with_a_git_history_of_somebody_else_stays_the_release(checkou
     (checkout / "app" / "a.py").write_text("two\n", encoding="utf-8")      # against their own commit: not known against the release, so nothing is said
     prov = _prov()
     assert prov["git_commit"] == "abc1234" and prov["release_version"] == "app-1" and prov["not_recorded"] == []
-
-
-@pytest.mark.skipif(os.name == "nt", reason="a bash script")
-def test_the_connect_bundle_neither_writes_over_nor_removes_the_version_file_of_a_release(tmp_path):
-    tree = _connect_tree(tmp_path)
-    subprocess.run(["git", "init", "-q"], cwd=tree, check=True)
-    own = "release: app-1\nflavour: source\ngit_commit: abc1234\n"
-    (tree / "VERSION.txt").write_text(own, encoding="utf-8")
-    done = _deploy(tree)
-    assert done.returncode == 0, done.stdout + done.stderr
-    assert (tree.parent / "uploaded.txt").read_text(encoding="utf-8") == own and (tree / "VERSION.txt").read_text(encoding="utf-8") == own
-    build.write_connect_version_file(tree)
-    assert (tree / "VERSION.txt").read_text(encoding="utf-8") == own

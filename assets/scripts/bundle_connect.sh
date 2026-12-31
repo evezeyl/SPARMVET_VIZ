@@ -4,25 +4,27 @@
 # Posit Connect bundle preparation (DEPLOY-CONNECT-1, ADR-048).
 #
 # Why this exists:
-#   Posit Connect cannot install editable local packages (-e ./libs/...).
-#   This script builds wheels for all local libs into pkgs/, which
-#   requirements-connect.txt then references via --find-links pkgs/.
+#   Posit Connect cannot install editable local packages (-e ./libs/...), and rsconnect uploads every file of the folder it is
+#   given (it does not read .gitignore). So the upload is a folder of its own, dist/release/connect/sparmvet/: the files of
+#   release/profile.toml taken from the files git tracks, the libraries as wheels in pkgs/ (requirements-connect.txt installs
+#   them with --find-links pkgs/) and VERSION.txt. The script prints every file of it and stops when it holds any other file.
 #
 # Usage:
-#   bash assets/scripts/bundle_connect.sh            # build + deploy dry-run
+#   bash assets/scripts/bundle_connect.sh            # build the folder and list it, nothing is sent
 #   bash assets/scripts/bundle_connect.sh --deploy   # build + rsconnect deploy
+#   SPARMVET_DEPLOYMENT_PATH: the deployment file the server reads (default: config/deployment/connect/connect_template.yaml).
+#     A relative path must be in the bundle (add the file to release/profile.toml); an absolute path is a file on the server.
 #
 # Requirements:
-#   - ./.venv/bin/python (project venv)
+#   - a git checkout of the app, ./.venv/bin/python (project venv), uv on the PATH
 #   - rsconnect-python installed: pip install rsconnect-python
 #   - CONNECT_SERVER and CONNECT_API_KEY env vars set (for --deploy)
-#
-# The rsconnect deploy step bundles app/, config/, assets/, libs/, and pkgs/
-# together and uploads them to the Connect server.
 
 set -euo pipefail
 
 PYTHON="./.venv/bin/python"
+OUT="dist/release"
+BUNDLE="$OUT/connect/sparmvet"      # the folder name is release.folder of release/profile.toml
 DEPLOY=0
 
 for arg in "$@"; do
@@ -35,46 +37,8 @@ done
 echo "=== SPARMVET Connect Bundle Preparation ==="
 echo ""
 
-# ── Step 1: Build wheels for all local libs ───────────────────────────────────
-echo "Step 1: Building wheels for local libraries..."
-mkdir -p pkgs/
-
-$PYTHON -m pip wheel \
-    libs/utils \
-    libs/ingestion \
-    libs/transformer \
-    libs/connector \
-    libs/viz_factory \
-    libs/viz_gallery \
-    libs/blueprint_arch \
-    libs/test_lab \
-    app \
-    --no-deps \
-    --wheel-dir pkgs/ \
-    --quiet
-
-echo "  Wheels written to pkgs/:"
-ls pkgs/*.whl | while read f; do echo "    $(basename $f)"; done
-echo ""
-
-# ── Step 2: Verify requirements-connect.txt references all libs ───────────────
-echo "Step 2: Verifying requirements-connect.txt..."
-MISSING=""
-for lib in utils ingestion transformer connector viz_factory viz_gallery blueprint_arch test_lab app; do
-    if ! grep -q "^$lib$" requirements-connect.txt; then
-        MISSING="$MISSING $lib"
-    fi
-done
-if [ -n "$MISSING" ]; then
-    echo "  WARNING: These libs are not listed in requirements-connect.txt:$MISSING"
-    echo "  Add them and re-run."
-else
-    echo "  All local libs present in requirements-connect.txt"
-fi
-echo ""
-
-# ── Step 3: Sanity-check the app entry point ──────────────────────────────────
-echo "Step 3: Checking app entry point (app/src/main.py)..."
+# ── Step 1: Sanity-check the app entry point ──────────────────────────────────
+echo "Step 1: Checking app entry point (app/src/main.py)..."
 if $PYTHON -c "from app.src.main import app; print('  Entry point OK')" 2>&1; then
     :
 else
@@ -83,9 +47,15 @@ else
 fi
 echo ""
 
-# ── Step 4 (optional): Deploy to Connect ─────────────────────────────────────
+# ── Step 2: Make the folder that is sent ──────────────────────────────────────
+echo "Step 2: Making the bundle folder $BUNDLE..."
+SPARMVET_DEPLOYMENT_PATH="${SPARMVET_DEPLOYMENT_PATH:-config/deployment/connect/connect_template.yaml}"
+$PYTHON assets/scripts/build_portable_release.py --flavour connect --out "$OUT" --connect-deployment "$SPARMVET_DEPLOYMENT_PATH"
+echo ""
+
+# ── Step 3 (optional): Deploy to Connect ─────────────────────────────────────
 if [ "$DEPLOY" -eq 1 ]; then
-    echo "Step 4: Deploying to Posit Connect..."
+    echo "Step 3: Deploying to Posit Connect..."
 
     if [ -z "${CONNECT_SERVER:-}" ] || [ -z "${CONNECT_API_KEY:-}" ]; then
         echo "  ERROR: CONNECT_SERVER and CONNECT_API_KEY must be set."
@@ -94,29 +64,19 @@ if [ "$DEPLOY" -eq 1 ]; then
         exit 1
     fi
 
-    # Set SPARMVET_DEPLOYMENT to the Connect deployment path on the server.
-    # Replace PLACEHOLDER_APP_GUID with the actual app GUID after first deploy.
-    SPARMVET_DEPLOYMENT_PATH="${SPARMVET_DEPLOYMENT_PATH:-config/deployment/connect/connect_template.yaml}"
-
-    # The uploaded folder has no git history: VERSION.txt says the release and the commit, as in a release zip (an export records them). It is removed again; the app never reads it in a git checkout.
-    # The VERSION.txt of a release build (it names a flavour) is the release's own: neither written over nor removed.
-    if [ ! -e VERSION.txt ] || { [ -e .git ] && ! grep -qE '^flavour: (full|source|container)' VERSION.txt; }; then
-        trap 'rm -f VERSION.txt' EXIT
-    fi
-    PYTHONPATH=assets/scripts $PYTHON -c "from pathlib import Path; import build_portable_release as b; b.write_connect_version_file(Path('.'))"
-
-    $PYTHON -m rsconnect deploy shiny . \
+    # Only $BUNDLE is given to rsconnect, never "." (the checkout holds files that must not leave this computer).
+    $PYTHON -m rsconnect deploy shiny "$BUNDLE" \
         --server "$CONNECT_SERVER" \
         --api-key "$CONNECT_API_KEY" \
         --entrypoint "app/src/main:app" \
-        --requirements requirements-connect.txt \
+        --requirements-file requirements-connect.txt \
         --environment "SPARMVET_DEPLOYMENT=$SPARMVET_DEPLOYMENT_PATH" \
         --environment "SPARMVET_APP_FEATURES=pipeline-static" \
         --title "SPARMVET_VIZ"
 
     echo "  Deployment complete."
 else
-    echo "Step 4 (deploy) skipped — run with --deploy to upload to Connect."
+    echo "Step 3 (deploy) skipped — run with --deploy to upload $BUNDLE to Connect."
 fi
 
 echo ""

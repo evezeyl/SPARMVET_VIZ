@@ -101,11 +101,8 @@ Run the baseline unit test suite to catch regressions:
 ### Posit Connect
 
 1. Run all steps above.
-2. Update `requirements.txt` to include editable lib installs (see `DEPLOY-CONNECT-1` in `.claude/tasks/tasks.md`).
-3. Deploy using `rsconnect-python`:
-   ```bash
-   rsconnect deploy shiny . --entrypoint app/src/main.py
-   ```
+2. Run `bash assets/scripts/bundle_connect.sh --deploy`. It uploads a folder of its own with the listed files only (`docs/deployment/deployment_guide.qmd` section 7.2).
+   Never run `rsconnect deploy shiny .` in the checkout: it uploads every file of the folder.
 
 ### Local Server
 
