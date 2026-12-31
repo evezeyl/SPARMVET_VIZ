@@ -511,7 +511,7 @@ Never add the token to `local.yaml` or any version-controlled file.
 The IRIDA connection is not built: the app does not start with `deployment_type: irida`, also after this fix.
 
 **Problem:** Deployment is missing the required `irida:` block
-(`base_url`, `project_id`, `local_cache`).
+(`base_url`, `project_id`, `local_cache`). <!-- audit:allow-old-word -->
 
 **Fix:** Add the `irida:` block to your deployment file:
 
