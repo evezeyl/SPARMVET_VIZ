@@ -300,6 +300,10 @@ size_limits:
 
 A missing block or key uses the default. A value that is not a whole number above 0, or an unknown key, stops the app at start with a message that names the key. A larger number needs more memory: raise it only when the computer has it.
 
+**One user folder, one copy of the app, one user.** Two copies of the app on one user folder empty each other's trial folders at start, and the app cannot know that several people share a deployment: the audit log and the logs of ids are in the app folder. Give each user a folder of their own.
+
+**Older user folders.** The folders `anchors/`, `_sessions/`, `audit_anchors/`, `_id_logs/`, `_imports/` and `_blueprint_drafts/` of an earlier version are not read, moved or deleted. What they hold does not appear; delete them by hand when you no longer need them.
+
 **The sessions folder belongs to the app.** The `SPARMVET-VIZ_APP/sessions` folder holds one folder per session, written only by the app. A session folder that is touched, copied or renamed by hand stops working: it is shown as a refused session and its work has to be done again. Recipes may be copied by hand; sessions move between places only through the export and the import of the Session panel.
 
 # 7. What Admins Need to Set Up

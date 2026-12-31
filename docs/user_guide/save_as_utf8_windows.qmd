@@ -19,6 +19,8 @@ The app also refuses UTF-16 and UTF-32. Those are not UTF-8 either. It does not 
 - Lines ended the usual way (Windows or Linux). A file whose lines end with a carriage return only (an old Mac form) is refused: the app would read it as one line. Save it again, for example as **CSV UTF-8 (Comma delimited)** in Excel and then as below.
 - Encoding **UTF-8**. Plain UTF-8 is the advice. UTF-8 *with* a byte-order mark (BOM) also works: the app accepts it and the first column name is not changed by it.
 
+An old Mac text file (Mac Roman) is not recognised: the app names it Windows-1252 or Latin-1, and read that way `æ`, `ø` and `å` become other characters with no error. After a conversion, look at a word that holds such letters.
+
 ## Excel
 
 Excel for Windows offers a UTF-8 type, but only with commas: **CSV UTF-8 (Comma delimited) (\*.csv)** (since Microsoft 365 Monthly Channel version 1610, November 2016; see [the release notes](https://learn.microsoft.com/en-us/officeupdates/monthly-channel-2016)). The list of formats has no UTF-8 type with tabs ([formats Excel supports](https://support.microsoft.com/en-us/office/file-formats-that-are-supported-in-excel-0943ff2c-6014-4e8d-aaea-b83d51d46247)). Because the app does not read `.csv`, the two ways are:

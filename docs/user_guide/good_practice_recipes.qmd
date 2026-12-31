@@ -36,6 +36,8 @@ The recipe checker already refuses one case. A column that both tables of a join
 
 Mark the column that identifies the entity with `is_entity_id: true` in the `input_fields` of its table. The app uses this declaration to decide which column is the key. A column that a join equates with the declared key is taken as the same key. The `metadata_schema` must mark its id column: a recipe whose metadata does not is refused, because an uploaded metadata file could not be checked.
 
+One id column is read for each table (the first one that declares `is_entity_id`). A table with two id columns (pairs of entities) is not handled: a false added line can appear, a mistyped id in the second column is not reported, and "remove from all" removes only half of the pair lines. Declare no id on such a table. An id column that first appears in tier 2 (after a reshape) is not checked or completed, and nothing says so.
+
 The user may not be the author. Without a declaration, the app has no way to tell the user which column is the key.
 
 The recipe checker refuses a key declared as any other type than `String` or `Categorical`: a number, a date, a time, a Boolean or an `Enum` (check E03). Declare it as `String` (or `Categorical`). A number as an id loses leading zeros and turns `001`, `1` and `1.0` into one entity. It also gives join and type problems. The checker advises the same when a join key is a floating-point number (J13).
@@ -218,6 +220,18 @@ Where a user removes samples, the rule for the user, which the author should kno
 
 - A sample id is removed as early as possible in the lineage: the earlier the removal, the more tables carry it.
 - To remove a whole group from a figure (for example a year with two samples among others with 200 and more), the place before the plot is the right place. Write the reason, and report it in the article too.
+
+## Figures where something can be missing without a message
+
+Look at these after you write the recipe and after new data. The app does not say them, or says them only to the recipe maker.
+
+- A reference line (`plotnine_geom_hline`, `plotnine_geom_vline`) past the limits of the axis is not drawn. A bar can also go out of a zoom without a word. Check the limits against the values of the line.
+- A dot plot (`geom_dotplot`) cuts off the stacks that are higher than its panel, so dots are missing at the top. With many rows, draw a histogram or make the bins smaller.
+- A trend line with a band (`method: lm`, `se: true`) on a group of two points has no band. It can be read as a line without uncertainty: look at the number of rows of each group.
+- A polygon with a corner that has no value in x or y is drawn without that corner. The line under the figure gives the number of rows, not that the shape changed.
+- A word, a label or a tile whose colour column is empty, under a scale with `na_value: none`, `""` or a transparent colour, is drawn black, which can be read as a category. Fill the empty values in a step, or give them their own colour.
+- A layer has no table and no filter of its own: every layer draws every row of the table of the plot.
+- Two settings of one thing (two themes, two scales of one colour, two titles of one axis) do not add up: one of them acts. The recipe check and BLUEPRINT name both; HOME draws the figure and says nothing.
 
 ## Error bars
 

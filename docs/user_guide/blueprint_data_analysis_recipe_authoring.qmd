@@ -416,6 +416,12 @@ When a step is stored in a file that other places read too, BLUEPRINT asks befor
 
 **Column names while you write a formula.** In a step form, type `pl.col('` and a list shows the columns of the table as it is before that step. Type a part of the name to shorten the list. To take a name, click it, or choose it with an arrow key and press Enter or Tab; Escape closes the list. Without the arrow key, Enter and Tab do what they always do. Nothing is written until you choose, and Ctrl+Z takes it back. A name that begins with `^` and ends with `$` is not taken: `pl.col` reads it as a pattern.
 
+BLUEPRINT checks that HOME would open the recipe, but it draws no figure for that check: a recipe whose figure cannot be drawn still reads "HOME would open this recipe". Look at each plot in its tab.
+
+While BLUEPRINT is busy, a choice made in a list of a form can be lost without a line that says so, and "Undo" or "Redo" can take back one change more than the screen showed. Wait until the app is idle; "Redo" brings a step back.
+
+The list of texts that may be old (guide, names, categories) is not complete: it does not search a one-digit number, a name that stands elsewhere in the recipe, or comments, and it may miss a change under a heading. Read the guide again after you change a step.
+
 ## Branching — when to split a dataset
 
 A branch is made at the END of a tier: a new join, a new plot, or a copy of a plot (**New join**, **New plot**, **Copy plot**). Choose the node on the map, then **Branch from here**. A split in the middle of a tier is written as copied steps.
@@ -446,6 +452,19 @@ Common problems and how to fix them:
 **Export for HOME** writes a folder with the recipe and its example data only when HOME would open the recipe. Move the folder into HOME's recipe folder yourself; BLUEPRINT does not copy into HOME. **Export session** keeps or shares your work as it is, problems included.
 
 ---
+
+## Values that can change without a message
+
+Test a recipe on values you know before you trust it. The app does not warn about these.
+
+- In a formula, `str.to_datetime(..., time_unit='ns')` turns a date before 1677 or after 2262 into another date. Declare the column as a date in `input_fields` instead, which refuses it.
+- In a formula, a cast to a whole number or to a Decimal, and `str.to_decimal`, round or cut: `1.9` cast to `Int64` gives 1. Write the rounding you mean as a step.
+- A number too large for its type, made by a formula or a cast, is `inf`. A value `inf`, `Infinity` or `NaN` written in a Float column is read as that value. A number too small for a Float column (`1e-400`) is read as 0.
+- A column declared `Float32` keeps fewer digits.
+- In a Parquet file, a text listed in `null_values` empties every value equal to it as a number (`-99.90` also empties -99.9). A listed clock time that occurs twice (the end of summer time, in a column with a time zone) empties no cell and the value stays.
+- A year below 1000 that is not written with four digits is refused with `%Y`, except inside `list.eval`.
+- A formula that writes another quantity under an old column name keeps the old explanation of the column, marked as changed. Give the new quantity its own name.
+- Text is sorted by code order, so Å comes before Æ and Ø, not in the order of the Norwegian alphabet. To set an order, declare the column as `Enum` with `categories`.
 
 ## Who changes a recipe must understand it
 
