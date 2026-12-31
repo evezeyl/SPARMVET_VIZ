@@ -77,6 +77,8 @@ branding:
 
 The old banner keys `title` and `subtitle` are refused at start with the new names.
 
+The short paths above are those of the test deployments, which are started from the project folder. In your own file write full paths for `theme_css`, `logo_url`, `tab_icon` and `pipeline_data`: a short path there starts at the folder the app is started from, not at `project_root`.
+
 ## Deployment Types
 
 | `deployment_type` | Adapter class | Notes |

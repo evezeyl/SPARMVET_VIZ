@@ -231,7 +231,7 @@ The app can be started from any folder. **The files of the app itself** (its sty
 | the paths written inside the pipeline data file | `project_root` when the deployment file has it, else the folder the app is started from |
 | `default_app_features`, `SPARMVET_APP_FEATURES` and `SPARMVET_DEPLOYMENT` as a path, the folder variables | the folder the app is started from |
 
-Write full paths when the app may be started from more than one folder. A style sheet that is named and not found stops the start, and the message shows where it was looked for.
+Write full paths for `branding.theme_css`, `branding.banner.logo_url`, `branding.tab_icon` and `pipeline_data`: a short path there starts at the folder the app is started from, so the same file can find another file, or none, when the app is started elsewhere. A style sheet that is named and not found stops the start, and the message shows where it was looked for.
 
 ### `pipeline_data`
 
