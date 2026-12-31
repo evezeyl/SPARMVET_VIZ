@@ -1814,3 +1814,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **725 (2026-12-31) The warning about ids that are not in the metadata, in BLUEPRINT (coordinator question 215).** Her answer: A, BLUEPRINT's Validate shows the same sentence when the example data holds such ids. It only informs.
 
 **726 (2026-12-31) The wait after Continue on example data (coordinator question 203).** Her answer: A, the app shows at once that it is opening and takes the question away; if the data are then refused, the line gives way to the refusal.
+
+**727 (2026-12-31) The order of the boxes in the audit panel (coordinator question 210).** Her answer: A, the box of a table joined in from the side stands before the first table that reads it, with a line that says where it goes. She adds that the long blue heading of the panel is unclear; asked separately.
