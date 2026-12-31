@@ -71,15 +71,13 @@ relative to the root. A root-level entrypoint gives both. Do not name the shim
 ## Publish steps
 
 1. Commit `requirements.txt` and `connect_app.py` to the branch to deploy (e.g. `dev`) and push.
-2. Delete or fill the empty `manifest.json` at the repo root (0 bytes now) so no
-   tool tries to parse it.
-3. Log in at <https://connect.posit.cloud>, click **Publish**, choose **Shiny** (Python).
+2. Log in at <https://connect.posit.cloud>, click **Publish**, choose **Shiny** (Python).
    Install the Posit GitHub App when asked.
-4. Repository: `evezeyl/SPARMVET_VIZ`. Branch: `dev`. Primary file: `connect_app.py`.
-5. **Advanced settings**
+3. Repository: `evezeyl/SPARMVET_VIZ`. Branch: `dev`. Primary file: `connect_app.py`.
+4. **Advanced settings**
    - Python version: **3.12** (or 3.11; not lower).
    - Secret variable: `SPARMVET_DEPLOYMENT` = `testing/deployments/web-demo.yaml`
-6. Leave "automatically publish on push" on or off as preferred, then **Publish**.
+5. Leave "automatically publish on push" on or off as preferred, then **Publish**.
 
 ### Why `SPARMVET_DEPLOYMENT` must be set
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the portable release of SPARMVET-VIZ: a zip that a person unzips and starts, with no installation and no admin rights.
 
-Three flavours (all are built from the one list in release/profile.toml):
+Four flavours (all are built from the one list in release/profile.toml):
   full       the app, its own Python and all libraries (python/ with the libraries in it): double-click start.bat (start.sh on Linux).
              Needs no internet on the user's computer.
   source     the app and the lock file only (small): the user installs uv, then start-uv.bat (start-uv.sh) lets uv fetch the
@@ -9,6 +9,8 @@ Three flavours (all are built from the one list in release/profile.toml):
   container  not a zip: a folder that is the build context of the container image (assets/containers/Dockerfile): the same files, the
              locked libraries as requirements.txt with their hashes, and the Dockerfile. With --image the script then builds the image with
              podman or docker. The image has the app and the libraries; the Python is the one of the pinned base image.
+  connect    not a zip: the folder that assets/scripts/bundle_connect.sh uploads to Posit Connect: the files of the list, taken from the files git
+             tracks, the libraries as wheels in pkgs/ and VERSION.txt. No Python, no documentation. It stops when the folder holds any other file.
 
 The libraries come from uv.lock (the same versions in both flavours). The Python is a python-build-standalone build that `uv`
 lists for the platform; a Windows zip can be built on Linux and the other way round, but only a build on the platform itself
@@ -62,7 +64,7 @@ chromium_install = _load_release_module("chromium_install")
 third_party = _load_release_module("third_party")
 DEFAULT_PROFILE = ROOT / "release" / "profile.toml"
 PLATFORMS = ("windows", "linux")
-FLAVOURS = ("full", "source", "container")
+FLAVOURS = ("full", "source", "container", "connect")
 # the platform names uv uses for the wheels of each target
 WHEEL_PLATFORM = {"windows": "x86_64-pc-windows-msvc", "linux": "x86_64-manylinux_2_28"}
 ZIP_EPOCH = (2026, 1, 1, 0, 0, 0)       # a fixed time stamp: the same files give the same zip bytes
@@ -550,15 +552,117 @@ def app_version(root: Path = ROOT) -> str:
         return str(tomllib.load(handle)["project"]["version"])
 
 
-def write_connect_version_file(root: Path = ROOT) -> None:
-    """VERSION.txt of a Posit Connect bundle (assets/scripts/bundle_connect.sh): the folder on the server has no git history, so it says its release and commit like a zip does.
-    In a git checkout the app never reads it (app_versions.is_release), so one left by an interrupted run is harmless and is written anew; a VERSION.txt of a folder without git, or of a release build (it names a flavour), is kept."""
-    target = root / "VERSION.txt"
-    if target.exists() and (not (root / ".git").exists() or re.search(r"^flavour: (full|source|container)\s*$", target.read_text(encoding="utf-8", errors="replace"), re.M)):
-        return
-    commit = git_short(root) if (root / ".git").exists() else "nogit"      # never the commit of a repository around the folder
-    write_version_file(root, release=f"sparmvet-connect-{app_version(root)}-{commit}", app_version=app_version(root), git_commit=commit,
+# ---- Posit Connect (assets/scripts/bundle_connect.sh) ---------------------------------------------------------------------------------------------------------------------
+
+# rsconnect's own record of the content it deployed (it holds the app's id, so that the next deployment updates the same content). rsconnect never uploads this folder.
+CONNECT_RECORD = "rsconnect-python"
+# PROVISIONAL words: added to the commit and the release name in VERSION.txt when the bundle was made from a folder with changes that the commit does not hold.
+CONNECT_UNCOMMITTED_WORDS = ", with changes that are not committed"
+
+
+def git_names(root: Path, *options: str) -> List[str]:
+    """The paths `git ls-files` names in `root`; a plain error when `root` is no git checkout."""
+    try:
+        done = subprocess.run(["git", "ls-files", "-z", *options], cwd=root, capture_output=True, check=True)
+    except (OSError, subprocess.CalledProcessError) as error:
+        raise BuildError(f"The Connect bundle is made from the files git tracks, and git cannot list them in {root}. Run this in a git checkout of the app.") from error
+    return [name for name in done.stdout.decode("utf-8").split("\0") if name]
+
+
+def copy_tracked(root: Path, dest: Path) -> None:
+    """Copy the files git tracks in `root`, as they are in the working folder, to `dest`; nothing else gets there."""
+    for name in git_names(root):
+        source = root / name
+        if source.is_symlink():
+            raise BuildError(f"{name} is a tracked symbolic link: it could bring a file git does not track into the bundle. Nothing was built.")
+        if source.is_file():                              # a tracked file that was removed in the working folder is not sent
+            if source.resolve() != root.resolve() / name:     # a folder of its path is a link now: the content lies somewhere else, outside the project or among the files git does not track
+                raise BuildError(f"{name} is reached through a symbolic link: its real place is {source.resolve()}. Nothing was built.")
+            (dest / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, dest / name)
+
+
+def left_out_of_the_list(root: Path, profile: dict) -> List[str]:
+    """The files that lie where the profile takes files from but that git does not track, so the bundle does not get them (ignored files are not named)."""
+    folders = [f"libs/{lib}/src" for lib in profile["release"]["libs"]]
+    folders += [item["src"] for item in profile.get("copy", [])]
+    folders += [item["src"] for item in profile.get("file", []) if ships_in(item, "connect")]
+    return git_names(root, "--others", "--exclude-standard", "--", *folders)
+
+
+def changed_since_commit(root: Path) -> List[str]:
+    """The tracked files that differ from the last commit, staged or not, new staged files included."""
+    try:
+        done = subprocess.run(["git", "diff", "--name-only", "-z", "HEAD"], cwd=root, capture_output=True, check=True)
+    except (OSError, subprocess.CalledProcessError) as error:
+        raise BuildError(f"git cannot compare {root} with its last commit, so the bundle cannot say what it holds. Nothing was built.") from error
+    return [name for name in done.stdout.decode("utf-8").split("\0") if name]
+
+
+def refuse_unlisted_files(bundle: Path, listed: Iterable[Path]) -> None:
+    """Stop when the bundle folder holds a file that the list did not put there: rsconnect uploads whatever the folder holds."""
+    known = set(listed)
+    found = sorted(p.relative_to(bundle).as_posix() for p in bundle.rglob("*")
+                   if (p.is_file() or p.is_symlink()) and p not in known and p.relative_to(bundle).parts[0] != CONNECT_RECORD)
+    if found:
+        raise BuildError(f"The Connect bundle holds files that are not in the list of what ships (release/profile.toml): {', '.join(found)}. Nothing was sent.")
+
+
+def build_connect_bundle(profile: dict, bundle: Path, deployment: str, root: Path = ROOT) -> List[str]:
+    """Make `bundle`, the folder rsconnect uploads: the files of release/profile.toml taken from the files git tracks, the wheels of the libraries
+    (Connect cannot install editable packages) and VERSION.txt. Returns the paths in it. `deployment` is the deployment file the server is told to read:
+    a relative path must be one of the files of the bundle, an absolute one is a file that is on the server already."""
+    bundle.mkdir(parents=True, exist_ok=True)
+    for old in bundle.iterdir():
+        if old.name != CONNECT_RECORD:
+            shutil.rmtree(old) if old.is_dir() and not old.is_symlink() else old.unlink()
+    clean = bundle.parent / "_source"
+    shutil.rmtree(clean, ignore_errors=True)
+    try:
+        copy_tracked(root, clean)
+        listed = stage_files(profile, "connect", bundle, root=clean)
+        if not Path(deployment).is_absolute() and bundle / deployment not in listed:
+            raise BuildError(f"The deployment file {deployment} is not in the bundle. Add it to release/profile.toml as a [[file]] entry with flavour = \"connect\" (git must track it), "
+                             "or give the full path of a file that is on the server already.")
+        libs = [*(f"libs/{lib}" for lib in profile["release"]["libs"]), "app"]
+        for lib in libs:
+            uv_run(["build", "--wheel", "--out-dir", str(bundle / "pkgs"), str(clean / lib)], capture_output=True)
+        (bundle / "pkgs" / ".gitignore").unlink(missing_ok=True)      # uv writes one into the folder it builds into
+        listed += sorted((bundle / "pkgs").glob("*.whl"))
+    finally:
+        shutil.rmtree(clean, ignore_errors=True)
+    wanted = (bundle / "requirements-connect.txt").read_text(encoding="utf-8").split()
+    absent = [Path(lib).name for lib in libs if Path(lib).name not in wanted]
+    if absent:
+        print(f"WARNING: requirements-connect.txt does not name these libraries: {', '.join(absent)}")
+    write_connect_version_file(bundle, root)
+    listed.append(bundle / "VERSION.txt")
+    refuse_unlisted_files(bundle, listed)
+    return sorted(p.relative_to(bundle).as_posix() for p in set(listed))
+
+
+def write_connect_version_file(bundle: Path, root: Path = ROOT) -> None:
+    """VERSION.txt of a Posit Connect bundle: the folder on the server has no git history, so it says its release and commit like a zip does."""
+    commit = git_short(root)
+    changed = CONNECT_UNCOMMITTED_WORDS if changed_since_commit(root) else ""     # an export made on the server copies both values
+    write_version_file(bundle, release=f"sparmvet-connect-{app_version(root)}-{commit}{changed}", app_version=app_version(root), git_commit=commit + changed,
                        python="chosen by Posit Connect", platform="Posit Connect (libraries from requirements-connect.txt)")
+
+
+def connect(args: argparse.Namespace, profile: dict) -> Path:
+    """The connect flavour: not a zip, a folder for rsconnect. Prints every file it holds."""
+    bundle = args.out.resolve() / "connect" / profile["release"]["folder"]
+    paths = build_connect_bundle(profile, bundle, args.connect_deployment, root=ROOT)
+    print(f"The Connect bundle holds these {len(paths)} files:")
+    for path in paths:
+        print(f"  {path}")
+    for path in left_out_of_the_list(ROOT, profile):
+        print(f"Left out, git does not track it: {path}")
+    changed = changed_since_commit(ROOT)
+    if changed:
+        print(f"Note: {len(changed)} tracked file(s) differ from commit {git_short(ROOT)}; the bundle takes them as they are now.")
+    print(f"bundle folder: {bundle}")
+    return bundle
 
 
 def find_engine(wanted: Optional[str]) -> str:
@@ -588,7 +692,9 @@ def build_image(stage: Path, args: argparse.Namespace, version: str, commit: str
 def parse_args(argv: Optional[Iterable[str]] = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--platform", choices=PLATFORMS, default=None, help="the system the zip is for (default: this one)")
-    parser.add_argument("--flavour", choices=FLAVOURS, default="full", help="full = with Python and libraries; source = for the uv way (default: %(default)s)")
+    parser.add_argument("--flavour", choices=FLAVOURS, default="full", help="full = with Python and libraries; source = for the uv way; container = the image; connect = the folder for Posit Connect (default: %(default)s)")
+    parser.add_argument("--connect-deployment", default="config/deployment/connect/connect_template.yaml", metavar="PATH",
+                        help="connect flavour only: the deployment file the server reads; a relative path must be in the bundle (default: %(default)s)")
     parser.add_argument("--profile", type=Path, default=DEFAULT_PROFILE, help="the list of what ships (default: %(default)s)")
     parser.add_argument("--out", type=Path, default=ROOT / "dist" / "release", help="where the zip and the work folder go (default: %(default)s)")
     parser.add_argument("--docs", choices=("render", "reuse", "none"), default="render", help="documentation: render it with Quarto, reuse docs/_site as it is, or ship none (default: %(default)s)")
@@ -604,6 +710,8 @@ def parse_args(argv: Optional[Iterable[str]] = None) -> argparse.Namespace:
 def build(args: argparse.Namespace) -> Path:
     target = args.platform or ("linux" if args.flavour == "container" else host())
     profile = load_profile(args.profile)
+    if args.flavour == "connect":
+        return connect(args, profile)
     minor = profile["release"]["python"]
     folder = profile["release"]["folder"]
     stem = profile["release"].get("name", folder)           # the zip's file name (the folder inside it is shorter)

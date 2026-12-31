@@ -95,7 +95,7 @@ Posit Connect cannot install editable source packages (`-e ./libs/...`). The
 **Quick start:**
 
 ```bash
-# 1. Build wheels for all local libs into pkgs/
+# 1. Make the folder that will be sent, and list it (nothing is sent)
 bash assets/scripts/bundle_connect.sh
 
 # 2. Review / fill in config/deployment/connect/connect_template.yaml
@@ -114,10 +114,11 @@ bash assets/scripts/bundle_connect.sh --deploy
 | `SPARMVET_APP_FEATURES` | e.g. `pipeline-static` | Override default app features |
 
 **What `bundle_connect.sh` does:**
-1. Builds wheels for `libs/*` and `app/` into `pkgs/` using `pip wheel --no-deps`
-2. Verifies all local libs are listed in `requirements-connect.txt`
-3. Checks the app entry point imports cleanly
-4. Optionally calls `rsconnect deploy shiny` with the correct entrypoint and env vars
+1. Checks the app entry point imports cleanly
+2. Makes the folder `dist/release/connect/sparmvet/`: the files of `release/profile.toml` taken from the files git tracks, the wheels of the libraries in `pkgs/` (`uv build`) and `VERSION.txt`; lists every file
+3. With `--deploy`, calls `rsconnect deploy shiny` on that folder, never on the checkout
+
+What is sent, and how to add your own deployment file or recipes: `docs/deployment/deployment_guide.qmd` section 7.2.
 
 **`requirements-connect.txt`** is the PyPI-only pin file used on Connect.
 The `--find-links pkgs/` line at the top tells pip to use the pre-built wheels

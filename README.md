@@ -166,7 +166,7 @@ See [App features](./docs/workflows/ui_app_features.qmd) for the feature flags a
 Posit Connect cannot install editable source packages (`-e ./libs/...`). Use the bundler script instead:
 
 ```bash
-# 1. Build wheels for all local libs into pkgs/
+# 1. Make the folder that will be sent, and list it (nothing is sent)
 bash assets/scripts/bundle_connect.sh
 
 # 2. Fill in config/deployment/connect/connect_template.yaml
@@ -206,7 +206,7 @@ Detailed technical guides are in the [docs/](./docs/) directory:
 | `create_test_deployment.py` | Generate a dev deployment (ADR-048) |
 | `build_dep_graph.py` | Rebuild the `@deps` dependency graph |
 | `generate_demo_data.py` | Generate the synthetic demo data (three tables from one common set of sample ids, written seed) |
-| `bundle_connect.sh` | Build wheels for all local libs and optionally deploy to Posit Connect (DEPLOY-CONNECT-1) |
+| `bundle_connect.sh` | Make the folder for Posit Connect (only the listed, tracked files) and optionally deploy it (DEPLOY-CONNECT-1) |
 
 
 ## ⚖️ Standards & Governance
