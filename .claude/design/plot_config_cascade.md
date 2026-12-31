@@ -145,7 +145,7 @@ The key list, the values and the checker codes are in `recipe_format_spec.md` 7.
 
 ### 5.2 Palettes
 
-Palette names come from `_BUILTIN_PALETTES` (`viz_factory.py:167`: `sparmvet_brand`, always present) and from the registry the app injects into `VizFactory(palette_registry=)`: the Bootloader reads `config/palettes.yaml` (`app/src/bootloader.py:1165`) and the library never reads that file itself (ADR-011, ADR-081). `_apply_palette` (`viz_factory.py:450`):
+Palette names come from `_BUILTIN_PALETTES` (`viz_factory.py:167`: `sparmvet_brand`, always present) and from the registry the app injects into `VizFactory(palette_registry=)`: the Bootloader reads `config/palettes.yaml` of the app's own folder at the start (`get_palettes` in `app/src/bootloader.py`; a missing or unreadable file is said, because a plot that names one of its palettes is then drawn in the standard colours) and the library never reads that file itself (ADR-011, ADR-081). `_apply_palette` (`viz_factory.py:450`):
 
 | Palette name | Scale injected |
 |---|---|

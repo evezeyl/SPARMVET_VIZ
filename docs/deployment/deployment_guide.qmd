@@ -134,7 +134,7 @@ Galaxy wraps interactive tools using an XML tool definition. For each pipeline, 
 
 The same Docker image is used for all pipelines. Only the `SPARMVET_DEPLOYMENT` value differs between wrappers.
 
-**How the pipeline hands its results (built 2026-12-03; names PROVISIONAL).** The pipeline writes ONE file in the form of a template's example-data file: the recipe it is for (`recipe_id`) and, per table, the data file (`path`, relative to the project root for now; unlike a template's example-data file, whose paths start at the recipe's folder) with an optional `comment`. The deployment names that file in `pipeline_data`; the wrapper can name another file for one run with the environment variable `SPARMVET_PIPELINE_DATA`. When the app opens the recipe, it copies every listed file into a session with no question, records that the data was delivered by the pipeline (in the session and in every export), and reads nothing else: a recipe names no data file and no file is found by its table name. One listed file missing (or a table of the recipe not listed) and nothing is imported: the app names every reason. Where the file lives in a Galaxy job, and whether its paths may be absolute, is to be studied. Reference: `docs/workflows/connector.qmd` (`pipeline_data`), example: `testing/deployments/pipeline_test.yaml`.
+**How the pipeline hands its results (built 2026-12-03; names PROVISIONAL).** The pipeline writes ONE file in the form of a template's example-data file: the recipe it is for (`recipe_id`) and, per table, the data file (`path`, a relative path starts at the deployment's `project_root`, without one at the folder the app is started from; unlike a template's example-data file, whose paths start at the recipe's folder) with an optional `comment`. The deployment names that file in `pipeline_data`; the wrapper can name another file for one run with the environment variable `SPARMVET_PIPELINE_DATA`. When the app opens the recipe, it copies every listed file into a session with no question, records that the data was delivered by the pipeline (in the session and in every export), and reads nothing else: a recipe names no data file and no file is found by its table name. One listed file missing (or a table of the recipe not listed) and nothing is imported: the app names every reason. Where the file lives in a Galaxy job, and whether its paths may be absolute, is to be studied. Reference: `docs/workflows/connector.qmd` (`pipeline_data`), example: `testing/deployments/pipeline_test.yaml`.
 
 **Result:** The scientist clicks "SPARMVET Visualizer" in their Galaxy history after a pipeline run, and the app opens pre-loaded with the correct data analysis recipe and their pipeline results — no manual configuration needed.
 
@@ -218,7 +218,7 @@ This isolation means that a bug in one pipeline's data or data analysis recipe c
 
 # 5. The Three Data Locations
 
-Every deployment defines the same three locations. All paths are relative to `project_root`.
+Every deployment defines the same three locations. A relative path starts at `project_root`; an absolute one is used as it is.
 
 | Key | Purpose | Typical subdirectory |
 |---|---|---|
@@ -241,8 +241,8 @@ Two settings in the deployment control what the user sees:
 | App features | Who uses it | Key features |
 |---|---|---|
 | `pipeline-static` | End-user, fixed pipeline | View plots, export bundle. No wrangling. |
-| `pipeline-exploration-simple` | Scientist exploring results | Add filters, view tiers. No T3 sandbox. |
-| `pipeline-exploration-advanced` | Power user | Full T3 sandbox, comparison mode, audit trail. |
+| `pipeline-exploration-simple` | Scientist exploring results | Add filters, view tiers. No Audit mode. |
+| `pipeline-exploration-advanced` | Power user | Audit mode, Compare, sessions. |
 | `standalone` | Researcher managing their own data | Can select data analysis recipes, import data. |
 | `developer` | Admin / developer | All features, gallery browser, Test Lab. |
 

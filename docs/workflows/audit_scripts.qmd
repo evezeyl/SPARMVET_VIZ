@@ -6,7 +6,7 @@ SPARMVET_VIZ ships a set of standalone audit scripts in `scripts/` that verify r
 2. **Pre-merge gates** — run locally or in CI before opening a PR to catch violations early.
 3. **Contributor validation** — anyone working on the codebase can run the full suite in under 60 seconds to verify nothing is broken.
 
-All scripts follow the same interface: `--project-root` (auto-detected) and `--output` (write a `.md` report to a file). Exit code `0` = PASS, `1` = violations found.
+All scripts follow the same interface: `--project-root` (auto-detected) and `--output` (write a `.md` report to a file). Exit code `0` = PASS, `1` = violations found, `2` = not checked: a missing tool, an empty or wrong folder or a file that cannot be read. An audit that could not look never says that it found nothing. A file it cannot read is named, what the other files gave is still shown, and the report of `run_audits.sh` keeps it. `scripts/run_audits.sh` names every check that could not run, writes that in its report and ends with exit status `4`.
 
 ---
 
@@ -132,7 +132,7 @@ Scans open tasks in `.claude/tasks/tasks.md` for backtick-quoted file path refer
 .venv/bin/python scripts/audit_task_drift.py --output .claude/logs/audits/audit_task_drift.md
 ```
 
-Only open tasks (`- [ ]` lines) are scanned. Paths starting with `libs/`, `app/`, `config/`, `scripts/`, `docs/`, `.claude/` are checked; data files (`.tsv`, `.csv`, `.parquet`) and placeholder patterns (`YYYY-MM-DD`, `<name>`) are ignored.
+Only open tasks (`- [ ]` lines) are scanned. Paths starting with `libs/`, `app/`, `config/`, `scripts/`, `assets/`, `docs/`, `.claude/`, `testing/`, `release/` are checked, also inside a command; a pattern with `*` must match a file; data files (`.tsv`, `.csv`, `.parquet`) and placeholder patterns (`YYYY-MM-DD`, `<name>`) are ignored.
 
 **When a drift violation appears:**
 
@@ -192,6 +192,8 @@ Verifies that human-facing documentation stays in sync with the codebase across 
     --output .claude/logs/audits/audit_docs_sync.md
 ```
 
+A missing path that git ignores (a scratch folder, a virtual environment) is listed as "not checked: not in git" and is no violation.
+
 **When to run:** After significant refactors, before a release, or after a period of inactivity. Not suited to weekly automation because it takes longer and requires human judgment to fix — the violations need context that an automated agent may not have.
 
 **Violation types:**
@@ -213,7 +215,7 @@ git log --diff-filter=R --name-status HEAD~30..HEAD
 
 ### `audit_package_deps.py` — Package Dependency Health
 
-Checks the installed package ecosystem for outdated packages, conflicts, and parity mandate opportunities. Runs in under 30 seconds.
+Checks the installed package ecosystem for outdated packages, conflicts, and parity mandate opportunities. It looks at the packages of the Python that runs it, through `uv pip`: it needs `uv` on the PATH and, for the newer versions, the network. It first asks the package index for one known package (`pip`): with no network or the wrong index it says that it could not ask and ends with `2`, which is not the same as nothing outdated.
 
 ```bash
 .venv/bin/python scripts/audit_package_deps.py
@@ -238,7 +240,7 @@ Checks the installed package ecosystem for outdated packages, conflicts, and par
 
 ```bash
 # Batch patch upgrades (low risk)
-.venv/bin/pip install --upgrade fastexcel htmltools shiny
+uv pip install --python .venv/bin/python --upgrade fastexcel htmltools shiny
 
 # Verify after any upgrade
 python -c "from app.src.main import app; print('OK')"
@@ -264,7 +266,7 @@ If you are adding a new domain library, wrangling action, data analysis recipe, 
 **Adding a new audit script:**
 
 1. Place the script in `scripts/audit_<name>.py`.
-2. Follow the pattern: `argparse` CLI with `--project-root` (auto-detect) and `--output` (optional), exit `0` / `1`.
+2. Follow the pattern: `argparse` CLI with `--project-root` (auto-detect) and `--output` (optional), exit `0` / `1`, and `2` when it could not look.
 3. Write the report to `.claude/logs/audits/audit_<name>.md`.
 4. Add a test that plants a fault and sees it found, and a line in `scripts/run_audits.sh`.
 5. Update the "Quick Start" block at the top of this page.

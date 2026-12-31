@@ -96,9 +96,9 @@ All data must pass through `libs/ingestion/` validation rules before hitting the
 - If a new organism or dataset is added, you **must** update the YAML data analysis recipe.   
 - The ingestion code (`libs/ingestion/src/ingestion/ingestor.py`) is responsible for catching "Dirty Data" before it reaches `libs/transformer` (aka. it checks compliance to the data contract of the data analysis recipe, for example `testing/recipes/<data_analysis_recipe_id>.yaml`).
 
-- [ ] What we here by dirty data : not conforming by the data contract defined in the data analysis recipe (`config/data_analysis_recipes/`)
+- "Dirty data" means data that does not conform to the data contract of the data analysis recipe.
 
-> in case of manual upload: the user is responsible of ensuring that the uploaded data conforms to the data contract of the data analysis recipe. 
+> Manual upload: the Data Import panel of HOME reads the whole file against the recipe and refuses a file that does not fit. Whether the values are right stays the user's responsibility.
 
 ### No real data / infrastructure details in the repo
 

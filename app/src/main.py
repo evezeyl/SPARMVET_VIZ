@@ -1,10 +1,19 @@
+# engine: python-plotnine (chooses the matplotlib backend the app draws with)
 # @deps
 # provides: app (Shiny App instance, entry point), docs_available (bool flag for conditional docs link)
-# consumes: shiny, app.src.ui, app.src.server, app.src.bootloader, app.modules.page_connection
+# consumes: matplotlib (the backend), shiny, app.src.ui, app.src.server, app.src.bootloader, app.modules.page_connection
 # consumed_by: Shiny runner (uvicorn/shiny run), __main__, help modal handlers
 # @end_deps
 # app/src/app.py
 from pathlib import Path
+
+import matplotlib
+
+# One fixed backend for every figure of the app, before anything draws: the variable MPLBACKEND or a `matplotlibrc` of the computer must not
+# change a figure (ADR-090), and another backend measures the text with another renderer. A saved .svg or .pdf file is unchanged by this:
+# matplotlib chooses the writer of a saved file by its format.
+matplotlib.use("agg")
+
 from shiny import App
 from app.modules.page_connection import keep_pages_connected
 from app.src.bootloader import bootloader

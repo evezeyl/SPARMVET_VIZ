@@ -125,6 +125,9 @@ _SET_ASIDE_HEADING = ("Audit steps SET ASIDE after a metadata update (written in
                       "metadata the session reads now; see audit_steps.yaml, steps_set_aside):")
 
 
+_APP_FOLDER = Path(__file__).resolve().parents[2]      # the folder of the app itself, whatever folder it was started from
+
+
 def _set_aside_lines(records: list) -> list[str]:
     return [f"{r['place_words']}: {r['action']} {', '.join(f'{k}={v}' for k, v in r['params'].items())} -- reason: {r['reason']} -- set aside on metadata "
             f"{(r.get('set_aside') or {}).get('metadata_version') or '?'}: {(r.get('set_aside') or {}).get('reason') or ''}" for r in records]
@@ -321,7 +324,7 @@ def build_export_provenance(
         # W2: the recipe the view RAN, the session's flat copy of its template: `orchestrator.recipe_file`
         _mp = orchestrator.recipe_file(data_analysis_recipe_id) if orchestrator is not None else bootloader.available_data_analysis_recipes.get(data_analysis_recipe_id)
         if _mp:
-            data_analysis_recipe_path_str = recipe_file_words(_mp, getattr(bootloader, "project_root", None))      # D-1460: the path from the project root, else the file name; never an absolute path
+            data_analysis_recipe_path_str = recipe_file_words(_mp, getattr(bootloader, "project_root", None) or _APP_FOLDER)      # D-1460: the path from the project root (without one: the app's own folder, D-1596, never the start folder), else the file name
             data_analysis_recipe_name = Path(str(_mp)).stem
         else:
             _missing("the name and the place of the recipe file", "the app knows no file for this recipe")

@@ -22,7 +22,7 @@ import app.tests.test_shiny_step_order as steps_module
 from app.modules.session_manager import audit_steps_hash
 from app.tests.browser_view import add_condition_step, open_left_panel, show_place, wait_shiny
 from app.tests.test_shiny_smoke import _wait_shiny
-from app.tests.test_shiny_smoke import _open_filters_panel
+from app.tests.test_shiny_smoke import _open_filters_panel, _wait_session_groups_open
 from app.tests.test_shiny_step_order import WORK, _alerts, _drop_step, _filter_step, _start
 
 MADE = "T2:audit_for_per_year"
@@ -54,6 +54,7 @@ def _restore(page: Page, url: str) -> None:
             if "collapsed" in (items.nth(k).get_attribute("class") or ""):
                 items.nth(k).click()
                 wait_shiny(page)
+    _wait_session_groups_open(page, "restore")      # the app can be quiet while a group still folds, and a press then reaches no button
     page.locator("[id^='session_restore_']").first.click()
     wait_shiny(page, 120_000)
     page.wait_for_timeout(1500)

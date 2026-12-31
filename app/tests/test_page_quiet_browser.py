@@ -1,6 +1,7 @@
 """The wait of the browser tests (page_quiet.py): it does not return before the page shows the answer.
 
 What it protects: a red test means a fault, and a green test looked at the right page. Each case is one way the answer is late.
+The answer to the example-data question (example_data_page.answer) uses this wait and is tested here too.
 """
 from __future__ import annotations
 
@@ -12,7 +13,7 @@ import pytest
 from playwright.sync_api import Page, TimeoutError
 from shiny.run import run_shiny_app
 
-from app.tests import page_quiet
+from app.tests import example_data_page, page_quiet
 from app.tests.page_quiet import wait_quiet
 
 APP = """from shiny import App, reactive, render, ui
@@ -28,6 +29,30 @@ def server(input, output, session):
     @render.text
     def said():
         return f"said {input.word()}"
+
+
+app = App(app_ui, server)
+"""
+
+ANSWERS_THE_EXAMPLE_DATA_QUESTION = True      # the tests of `answer` click the question themselves (conftest.py clicks "Continue" on every other page)
+
+# The question about the example data of HOME, by its ids. "Continue" works for 2.5 s before the question goes (the app opens the recipe in that time); "Replace it" is taken and changes nothing.
+QUESTION_APP = """import time
+
+from shiny import App, reactive, render, ui
+
+app_ui = ui.page_fluid(ui.output_ui("notice"))
+
+
+def server(input, output, session):
+    @render.ui
+    def notice():
+        if "answer" in input and input.answer() == "continue":
+            time.sleep(2.5)
+            return None
+        click = "Shiny.setInputValue('answer', '%s', {priority: 'event'})"
+        return ui.div(ui.tags.button("Continue", id="example_data_continue", onclick=click % "continue"),
+                      ui.tags.button("Replace it", id="example_data_replace", onclick=click % "replace"), id="home_example_data_notice")
 
 
 app = App(app_ui, server)
@@ -59,6 +84,41 @@ def late_app(tmp_path_factory):
         yield proc.url
     finally:
         proc.close()
+
+
+@pytest.fixture(scope="module")
+def question_app(tmp_path_factory):
+    path = tmp_path_factory.mktemp("question") / "app.py"
+    path.write_text(QUESTION_APP)
+    proc = run_shiny_app(path, wait_for_start=True)
+    try:
+        yield proc.url
+    finally:
+        proc.close()
+
+
+def test_the_answer_to_the_example_data_question_waits_for_the_app_and_not_for_a_time(page: Page, question_app: str, monkeypatch):
+    """An opening longer than the time given to the question is not a fault (seen 2026-12-30: 53 to 72 s on a loaded computer, the wait gave up at 60 s)."""
+    monkeypatch.setattr(example_data_page, "GONE_MS", 500)
+    page.goto(question_app)
+    page.wait_for_selector(example_data_page.QUESTION)
+    example_data_page.answer(page, "continue", timeout=1_000)
+    assert page.locator(example_data_page.QUESTION).count() == 0
+
+
+@pytest.mark.parametrize("fault", ["the click does not reach the app", "the app takes the click and the question stays"])
+def test_an_answer_that_does_nothing_fails_soon(page: Page, question_app: str, monkeypatch, fault):
+    monkeypatch.setattr(example_data_page, "GONE_MS", 500)
+    page.goto(question_app)
+    page.wait_for_selector(example_data_page.QUESTION)
+    which = "replace"
+    if fault == "the click does not reach the app":
+        which = "continue"
+        page.evaluate("s => document.querySelector(s).removeAttribute('onclick')", example_data_page.CONTINUE)
+    started = time.monotonic()
+    with pytest.raises(AssertionError, match="the question is still there"):
+        example_data_page.answer(page, which)
+    assert time.monotonic() - started < 20, "a click that does nothing must not cost the whole time limit"
 
 
 def test_a_busy_mark_that_comes_late_is_waited_for(page: Page):

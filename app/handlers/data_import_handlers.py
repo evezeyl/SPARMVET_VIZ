@@ -42,7 +42,7 @@ from app.modules.changed_elsewhere import refuse_if_changed
 from app.modules.recipe_open import RECIPE_CANNOT_OPEN
 from app.modules import data_import_session as dis
 from app.modules.session_choice import several_hold_the_data
-from app.modules.data_import_check import Candidate, apply_import, check_candidates, missing_copies, offered_tables, picker_accept, refresh_replaced
+from app.modules.data_import_check import Candidate, apply_import, check_candidates, left_over_words, missing_copies, offered_tables, picker_accept, refresh_replaced
 from app.src.bootloader import bootloader
 from utils.id_completion import METADATA_ID
 
@@ -484,7 +484,8 @@ def define_data_import_server(input, output, session, *,
             return
 
         # Every table that now reads a kept copy is refreshed; HOME's sync reads the per-session mapping and records the upload in the session (S4, S5)
-        if refresh_replaced(outcome, data_analysis_recipe_id, anchor_dir, bootloader.set_cached_asset) and data_refresh_trigger is not None:
+        changed, left = refresh_replaced(outcome, data_analysis_recipe_id, anchor_dir, bootloader.set_cached_asset)
+        if changed and data_refresh_trigger is not None:
             data_refresh_trigger.set(data_refresh_trigger.get() + 1)
         if recipe_run_version is not None and was_waiting:
             # A recipe that waited for its files ("Replace it", then an upload) has its data now: HOME reads the session's copy and opens it again, as after "Continue" (W4b)
@@ -499,10 +500,12 @@ def define_data_import_server(input, output, session, *,
         gone = sorted({f.original_name or f.rel for f in missing_copies(orchestrator, data_analysis_recipe_id).values()})
         plots = ("Plots are refreshing now." if not gone else
                  f"The copy of {', '.join(repr(n) for n in gone)} is still gone, so what reads it stays empty. Upload the same file again.")
+        if left:      # no plot is promised: what reads a table whose old file stays may not be built
+            plots = left_over_words(left) if not gone else f"{plots} {left_over_words(left)}"
         _notify(
             f"✅ {len(outcome.kept)} file(s) imported and kept by the app; your own files were not changed. {plots} {names}. "
             f"{_session_words(data_analysis_recipe_id, stays)}" + "".join(" " + n for n in notes) + ("".join(" ⚠️ " + w for w in warnings)),
-            type="warning" if warnings else "success", duration=15 if warnings else 10,
+            type="warning" if warnings or left else "success", duration=30 if left else 15 if warnings else 10,
         )
         # S7: the result of a metadata upload is kept for this panel (D-0987); the steps applied again are added by HOME's effect of the update when the view reads the new file
         meta = next(((v, kept) for v, kept in zip(verdicts, outcome.kept) if v.ds_id == METADATA_ID), None)

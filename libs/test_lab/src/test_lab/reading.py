@@ -270,13 +270,14 @@ def _refuse_bytes(path: Path, file: str, encoding: str, exc: UnicodeDecodeError)
                        line=line, position=position, value=value)
 
 
-def read_text(path, encoding: str, separator: str = "\t", *, name: Optional[str] = None) -> Read:
+def read_text(path, encoding: str, separator: str = "\t", *, name: Optional[str] = None, file: Optional[str] = None) -> Read:
     """Read a text file as cells with the NAMED encoding (strict) and separator.
 
     Raises ReadRefused when the encoding is unknown, a byte does not decode in it, the separator is not tab, comma or semicolon, the file has no header line, a quote is
-    followed by text, or a quote is never closed. A row of another width than the header is not refused: `width_problems` lists it."""
+    followed by text, or a quote is never closed. A row of another width than the header is not refused: `width_problems` lists it. `file` is the name the user knows,
+    said in every message and kept as `Read.file`, when `path` is a copy under another name (an upload)."""
     path = Path(path)
-    file = path.name
+    file = file or path.name
     if separator not in SEPARATORS:
         raise ReadRefused(f"{file}: the separator must be a tab, a comma or a semicolon.")
     codec = _codec(file, encoding)
@@ -315,11 +316,11 @@ def read_text(path, encoding: str, separator: str = "\t", *, name: Optional[str]
                 size=len(raw), sha256=digest)
 
 
-def first_lines(path, encoding: str, separator: str, count: int) -> tuple[tuple[str, ...], tuple[tuple[str, ...], ...], bool]:
+def first_lines(path, encoding: str, separator: str, count: int, *, file: Optional[str] = None) -> tuple[tuple[str, ...], tuple[tuple[str, ...], ...], bool]:
     """The header, the first `count` lines under it and whether the file has any row with a cell, read with the NAMED encoding (strict) and separator as `read_text` reads
-    them. Only as much of the file as needed is read. Raises ReadRefused like `read_text`."""
+    them. Only as much of the file as needed is read. Raises ReadRefused like `read_text`; `file` as there."""
     path = Path(path)
-    file = path.name
+    file = file or path.name
     codec = _codec(file, encoding)
     if codec == "utf-16":
         codec = text_encoding.utf16_stream_codec(path)

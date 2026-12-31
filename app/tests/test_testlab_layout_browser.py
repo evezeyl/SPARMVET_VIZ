@@ -30,6 +30,7 @@ from app.tests.browser_view import panel_title
 from app.tests.page_quiet import wait_quiet
 from app.tests.test_shiny_smoke import _open_app, _wait_shiny
 from app.tests.testlab_samples import write_example
+from app.testlab import words
 
 _LAUNCH_APP_FEATURES = os.environ.get("SPARMVET_APP_FEATURES", "developer")
 OPENING_WAIT_MS = 120_000
@@ -256,7 +257,8 @@ def test_anonymise_gives_a_folder_to_share_and_a_folder_to_keep(page: Page, shin
     page.locator("input[name^=tl_anon_personal_cols_][value=farmer]").check()
     page.click("#tl_anon_run")
     _wait(page)
-    expect(page.locator("#tl_anon_status_ui")).to_contain_text("Share only the folder `to_share`. Do not send the mapping file. Keep it safely")
+    expect(page.locator("#tl_anon_status_ui")).to_contain_text(words.ANON_NOTE_AFTER)
+    expect(page.locator("#tl_anon_status_ui")).to_contain_text("a real id that also stands in another column")
     with page.expect_download() as downloaded:
         page.click("#tl_anon_download")
     target = tmp_path / "anonymised.zip"

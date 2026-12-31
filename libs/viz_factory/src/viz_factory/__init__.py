@@ -1,3 +1,7 @@
+from viz_factory.own_style import use_matplotlib_defaults
+
+use_matplotlib_defaults()   # before anything draws: a `matplotlibrc` of the computer must not change a figure (own_style.py)
+
 from viz_factory.geoms import __init__
 from viz_factory.themes import __init__
 from viz_factory.scales import __init__

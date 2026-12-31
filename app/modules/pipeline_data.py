@@ -13,8 +13,9 @@ theater would be (`recipe_gate_handlers.view_data_status`). A pipeline run is co
 The copy is the example data's own (`example_data_use.copy_listed`), and so is the search for a session already made on exactly these files (`session_on_listing`): a
 new page on the same pipeline run reads that session's copies; a new run with other data is another session (M727).
 
-PROVISIONAL (the builder's, the owner has not seen them): the names `pipeline_data` and `SPARMVET_PIPELINE_DATA`; the paths of the file are relative to the project root
-(as the example data's; absolute paths are allowed too, D-1225); all or none; every sentence below.
+PROVISIONAL (the builder's, the owner has not seen them): the names `pipeline_data` and `SPARMVET_PIPELINE_DATA`; absolute paths are allowed in the file too (D-1225); all or none; every sentence below.
+
+A relative path INSIDE the file starts at the deployment's `project_root` (D-1048); without one at the folder the app is started from (`server.new_home_orchestrator`).
 
 Pure: no Shiny. Consumed by: app/handlers/pipeline_data_handlers.py (the handoff when HOME opens a recipe), app/handlers/recipe_gate_handlers.py (the refusal in the theater),
 app/src/bootloader.py (the setting), app/tests/test_pipeline_data.py.
@@ -53,8 +54,9 @@ class PipelineSetting:
 
 def resolve_pipeline_data(deployment_config: Mapping, environ: Mapping) -> PipelineSetting:
     """The pipeline data file: `SPARMVET_PIPELINE_DATA` when it is set and not empty, else the deployment's `pipeline_data`, else none (D-1007, option c: the variable overrides
-    the setting for one run, as SPARMVET_DATA_ANALYSIS_RECIPE does for the default recipe). A path that is not absolute is relative to the folder the app runs from (the
-    project root), as every location of a deployment file. The type of the setting is checked by the bootloader."""
+    the setting for one run, as SPARMVET_DATA_ANALYSIS_RECIPE does for the default recipe). Where the file is: a path given by the setting or the variable that is not absolute is
+    relative to the folder the app is started from, also when the deployment has `project_root`. The paths written INSIDE the file start elsewhere: at the deployment's
+    `project_root`, without one at the start folder (D-1048; `server.new_home_orchestrator`). The type of the setting is checked by the bootloader."""
     value = (environ or {}).get(PIPELINE_DATA_ENV)
     if value and str(value).strip():
         return PipelineSetting(Path(str(value).strip()), ENV_SOURCE)

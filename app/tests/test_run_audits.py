@@ -38,7 +38,8 @@ def repo(tmp_path: Path) -> Path:
     relative = _interpreter_of((ROOT / "scripts" / "run_audits.sh").read_text())
     python = tmp_path / relative
     python.parent.mkdir(parents=True)
-    python.write_text(f'#!/bin/sh\necho "$1" >> "{tmp_path}/calls.log"\necho "$3" >> "{tmp_path}/outputs.log"\n')
+    python.write_text(f'#!/bin/sh\necho "$1" >> "{tmp_path}/calls.log"\necho "$3" >> "{tmp_path}/outputs.log"\n'
+                      'echo report > "$3"\n')
     python.chmod(0o755)
     (tmp_path / ".gitignore").write_text(f"{Path(relative).parts[0]}/\ncalls.log\noutputs.log\n.claude/logs/audits/\n")
     _git(tmp_path, "init", "-q", "-b", "dev")
@@ -112,6 +113,36 @@ def test_one_report_for_each_check_in_a_folder_that_need_not_exist(repo):
     assert _run(repo, "friday").returncode == 0
     assert folder.is_dir()
     assert (repo / "outputs.log").read_text().split() == [str(folder / "audit_task_drift.md")] * 2
+
+
+@pytest.mark.parametrize("body", [
+    "exit 1\n",                      # a crash of Python: status 1, no report
+    "exit 2\n",                      # the script says it could not look
+    'echo half > "$3"\nexit 2\n',
+    "exit 0\n",                      # ends well and writes nothing
+])
+def test_a_check_that_could_not_run_is_not_read_as_done(repo, body):
+    (repo / _interpreter_of((repo / "scripts" / "run_audits.sh").read_text())).write_text("#!/bin/sh\n" + body)
+    report = repo / ".claude/logs/audits/audit_task_drift.md"
+    report.parent.mkdir(parents=True)
+    report.write_text("Status: PROCESSED, an earlier run\n")
+    done = _run(repo, "friday")
+    assert done.returncode == 4 and "could not run" in done.stderr
+    assert "COULD NOT RUN" in report.read_text() and "PROCESSED" not in report.read_text()
+
+
+def test_a_check_that_could_not_look_at_everything_keeps_what_it_found(repo):
+    (repo / _interpreter_of((repo / "scripts" / "run_audits.sh").read_text())).write_text(
+        '#!/bin/sh\necho "found in the other files" > "$3"\nexit 2\n')
+    done = _run(repo, "friday")
+    text = (repo / ".claude/logs/audits/audit_task_drift.md").read_text()
+    assert done.returncode == 4 and "COULD NOT RUN IN FULL" in text and "found in the other files" in text
+
+
+def test_findings_do_not_change_the_exit_of_the_run(repo):
+    (repo / _interpreter_of((repo / "scripts" / "run_audits.sh").read_text())).write_text(
+        '#!/bin/sh\necho found > "$3"\nexit 1\n')
+    assert _run(repo, "friday").returncode == 0
 
 
 def test_the_reports_are_not_in_git():

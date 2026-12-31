@@ -187,7 +187,7 @@ layers:
 - A computer adds with a tiny error: pieces of 100 % can add up to 100.00000000000001. A value that passes a limit by no more than such rounding counts as on the limit and is drawn there; the table keeps its value. The size counted as rounding is 4 × (the number of pieces added) × 2.2e-16 × the limit (the error of a sum: N. J. Higham, *Accuracy and Stability of Numerical Algorithms*, 2nd ed., 2002, section 4.2). A value further past is refused, 100.1 for example. When the sum was made in a step from very many rows, the error can be larger than that: write `limits: [0, null]`.
 - Do not stack bars or areas on an axis with a logarithm or a square root. A stack adds up lengths, and such an axis does not keep them: on a log axis, 10 on top of 100 is drawn 25 times shorter than 10 on top of 1. The app refuses the plot. Put bars side by side (`position: dodge`), draw points in the place of bars or a line for each group in the place of areas, or use a plain axis. When several rows have the same colour in the same place, add them up in a step first.
 - Bars side by side on a log axis are drawn, but their length does not show their value: they start at 1, not at 0. Points are better there.
-- An axis with a logarithm has no place for 0 or a negative value, and no axis has a place for an infinite value. The app refuses such a plot. Choose what is right for your question: another axis (`trans: pseudo_log` or `trans: sqrt`), a filter step that removes these rows, or a step that replaces the value.
+- An axis with a logarithm has no place for 0 or a negative value, and no axis has a place for an infinite value. The app refuses such a plot. Choose what is right for your question: another axis (`trans: pseudo_log` or `trans: sqrt`), a filter step that removes these rows, or a step that replaces the value. In Audit mode of HOME the line under the refused figure has "Show these rows" and, where one condition removes exactly those rows, a button that prepares that step; you try it and give a reason before anything is removed.
 
 ## Colours
 
@@ -227,6 +227,31 @@ Say under a figure what its error bar is. Two things are easy to mix up:
 - `fun_data: mean_cl_normal` draws a 95 % confidence interval of the mean. It is wider than a standard error and is not the same thing.
 
 For the usual standard error, compute it in a step of the recipe (the standard deviation divided by the square root of the count) and draw it with `plotnine_geom_errorbar`, so that the number is in a table that can be read.
+
+## Quantiles and percentiles
+
+A quantile can be worked out in several ways. With few values the results can differ. When a recipe does not say which way, Polars takes one of the values (`nearest`). numpy and pandas, by default, draw a straight line between the two values around the place (`linear`). For the values 1, 2, 3, 4, 5, 6:
+
+| Quantile 0.25 | Result |
+|---|---|
+| `interpolation: nearest` (the default of Polars) | 2.0 |
+| `interpolation: linear` (numpy, pandas) | 2.25 |
+
+For 1, 2, 3, 4 the middle quantile 0.5 is 3.0 with `nearest`, while the median is 2.5.
+
+With many values the difference is usually small. It is not where the values have a gap at that place: for 50 values of 1 and 50 values of 100, the median is 100 with `nearest` and 50.5 with `linear`.
+
+Write the way in the recipe, so that a reader knows how the number was made:
+
+```yaml
+- action: polars_quantile
+  quantile: 0.25
+  interpolation: linear
+```
+
+In a formula it is written in the call, for example `pl.col('reads').quantile(0.25, interpolation='linear')`. The recipe check gives an advice (ST30) for a quantile step, a percentile table (`polars_describe`) or a formula that does not say it. It changes no number: write `nearest` to keep the numbers you have and say how they were made.
+
+This is about the numbers that the steps of a recipe make. A figure that works out its own quantiles has no such setting. A box plot and `fun_data: median_hilow` use `linear`, so quartiles in a table made with `nearest` can disagree with the box beside it. The lines in a violin (`draw_quantiles`) are read from the smoothed curve, not from the values.
 
 ## Think about the limits of your recipe
 
@@ -292,18 +317,28 @@ This guide describes the recipe as its author wrote it. It does not describe the
 | What each figure shows and does not show | what is not in the figure; what is easy to misread; a colour tied to a category name, only when the recipe needs one, with its purpose | details | if needed |
 | What was tried | the data you tested with and the steps you ran | details only | if needed |
 
-- **Version.** When you correct the guide, raise `info.version` and change the first line. HOME tells the reader when the two differ; it does not compare the steps.
+- **Version.** HOME tells the reader when the version of the recipe and the version on the first line of the guide differ. It does not compare the steps. What to do after a change: see below.
 - **The 600 words** count the quick guide without its first line. BLUEPRINT advises you when there are more, and when "Do" or "Do not do" is missing. Nothing is refused.
 - **Leave out** of the quick guide: a copy of the list of steps, names of columns the reader never types or chooses, history, names of program files. A number may explain a mistake if you say that it comes from the example data.
 - **Say where a filter belongs.** Name the places as the map "Path of the data" names them.
 - **Give your reasons, and only real ones.** Do not make one up.
 - Use plain Markdown: headings, lists, tables, links. A link to a web address opens in a new tab; a link to another file is shown as its text only, with no link. HTML is shown as text and pictures are not loaded. Save the file as UTF-8, at most 200 kB (1 kB is 1000 bytes), unless the person who runs the app set another limit (`recipe_guide.max_kb`).
 
+### When you change a recipe
+
+A changed recipe can give wrong numbers with no message: see [Who changes a recipe must understand it](blueprint_data_analysis_recipe_authoring.qmd#who-changes-a-recipe-must-understand-it), which also says how to write the rounding of a number.
+
+After a change:
+
+1. Run the test below again, and compare n and the numbers of each figure with your own count.
+2. Correct the guide.
+3. Raise `info.version` in the recipe, written between quotes (for example `version: '1.10'`), and write the same version on the first line of the guide.
+
 ### Test your recipe before you write "Do" and "Do not do"
 
 A reader trusts "Do" and "Do not do". A use that nobody ran can give a false figure, and a missing warning looks like safety. The test protects the reader: every step the guide names was run, and its numbers were compared with your own count.
 
-1. **Make small example data** that you can count by hand: a sample with no line in one file, a sample with many lines, an empty value, a value exactly at a limit and one just past it, the same line twice.
+1. **Make small example data for every table of the recipe**, data that you can count by hand: a sample with no line in one file, a sample with many lines, an empty value, a value exactly at a limit and one just past it, the same line twice.
 2. **For each figure, write one sentence:** what is counted, out of what. Count it yourself before you look.
 3. **Look at each figure with no audit step** and compare it with your count.
 4. **Try steps** in Audit mode. After each one, look at every figure, not only the one you work on.

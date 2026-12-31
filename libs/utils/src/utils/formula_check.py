@@ -36,8 +36,8 @@ MAX_EXPONENT, a power of constants may not make a number of more than MAX_CONSTA
 list built from constants is never repeated or formatted with `*` or `%` and has no method called on it. Heavy work on columns is not limited (spec section 15, D-0064).
 
 # @deps
-# provides: function:formula_problems, function:evaluate_formula, function:cast_problems, function:text_cast_message, function:exponent_columns, function:function_string_problems, function:smoother_formula_problems, constant:SMOOTHER_FUNCTIONS, function:denied_methods, function:member_refusal, function:refused_members, constant:REFUSED_BY_NAME, constant:REFUSED_BY_NAME_SUGGESTION, constant:RANDOM_REFUSAL, constant:REFUSED_DTYPES, constant:MODULE_FUNCTIONS, constant:MATH_FUNCTIONS, constant:PLOT_FUNCTION_MODULES, constant:PLOT_FUNCTION_NAMES, constant:PYTHON_MATH_FUNCTIONS, constant:MATH_CONSTANTS, constant:LOOSE_CHANGE_WHAT, constant:LOOSE_CHANGE_FIX, class:FormulaError, function:parse_formula
-# consumed_by: libs/utils/tests/test_formula_check.py, libs/utils/tests/test_formula_element_field.py, libs/utils/tests/test_formula_refuses_object.py, libs/utils/tests/test_formula_reads_no_outside_data.py, libs/utils/tests/test_plot_text_check.py, libs/utils/tests/test_stat_function_names.py, libs/utils/src/utils/plot_text_check.py, libs/utils/src/utils/recipe_check.py, libs/viz_factory/src/viz_factory/checked_plot.py, libs/viz_factory/src/viz_factory/geoms/core.py, libs/transformer/src/transformer/actions/polars_calls.py
+# provides: function:formula_problems, function:evaluate_formula, function:cast_problems, function:text_cast_message, function:exponent_columns, function:function_string_problems, function:smoother_formula_problems, constant:SMOOTHER_FUNCTIONS, function:denied_methods, function:member_refusal, function:refused_members, constant:REFUSED_BY_NAME, constant:REFUSED_BY_NAME_SUGGESTION, constant:RANDOM_REFUSAL, constant:REFUSED_DTYPES, constant:MODULE_FUNCTIONS, constant:MATH_FUNCTIONS, constant:PLOT_FUNCTION_MODULES, constant:PLOT_FUNCTION_NAMES, constant:PYTHON_MATH_FUNCTIONS, constant:MATH_CONSTANTS, constant:LOOSE_CHANGE_WHAT, constant:LOOSE_CHANGE_FIX, class:FormulaError, function:parse_formula, function:quantiles_without_interpolation
+# consumed_by: libs/utils/tests/test_recipe_check_quantile.py, libs/utils/tests/test_formula_check.py, libs/utils/tests/test_formula_element_field.py, libs/utils/tests/test_formula_refuses_object.py, libs/utils/tests/test_formula_reads_no_outside_data.py, libs/utils/tests/test_plot_text_check.py, libs/utils/tests/test_stat_function_names.py, libs/utils/src/utils/plot_text_check.py, libs/utils/src/utils/recipe_check.py, libs/viz_factory/src/viz_factory/checked_plot.py, libs/viz_factory/src/viz_factory/geoms/core.py, libs/transformer/src/transformer/actions/polars_calls.py
 # doc: .claude/design/recipe_format_spec.md (section 15; check ST06)
 # @end_deps
 """
@@ -425,6 +425,36 @@ def exponent_columns(text) -> List[str]:
 
 _WHOLE_NUMBER_NAMES = ("Int8", "Int16", "Int32", "Int64", "Int128", "UInt8", "UInt16", "UInt32", "UInt64")
 _TEXT_NAMES = ("String", "Utf8", "Categorical")
+
+
+# The calls of a formula that work out a quantile and take `interpolation` (`pl.quantile` and the methods of an expression).
+_QUANTILE_CALLS = ("quantile", "rolling_quantile", "rolling_quantile_by")
+
+
+def _interpolation_position(call: ast.Attribute) -> Optional[int]:
+    """The place of `interpolation` among the positional arguments of a quantile call, read from the installed Polars; None when it can only be named."""
+    member = pl.quantile if _is_pl(call.value) and call.attr == "quantile" else getattr(pl.Expr, call.attr)
+    positional = [p.name for p in inspect.signature(member).parameters.values()
+                  if p.name != "self" and p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)]
+    return positional.index("interpolation") if "interpolation" in positional else None
+
+
+def quantiles_without_interpolation(text) -> List[str]:
+    """The quantile calls of a formula that do not say their `interpolation` (check ST30, D-0278), each name once, in order of appearance."""
+    tree = parse_formula(text)
+    if isinstance(tree, list):
+        return []
+    found: List[Tuple[int, int, str]] = []
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in _QUANTILE_CALLS):
+            continue
+        position = _interpolation_position(node.func)
+        written = [k.value for k in node.keywords if k.arg == "interpolation"]
+        if position is not None and len(node.args) > position:
+            written.append(node.args[position])
+        if not any(not (isinstance(v, ast.Constant) and v.value is None) for v in written):
+            found.append((node.func.end_lineno, node.func.end_col_offset, node.func.attr))
+    return list(dict.fromkeys(name for _line, _column, name in sorted(found)))
 
 
 def _cast_target(node: ast.AST) -> str:

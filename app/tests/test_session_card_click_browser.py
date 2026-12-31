@@ -13,7 +13,7 @@ from playwright.sync_api import Page, expect
 from app.tests.browser_view import clear_notices, notices_said, open_left_panel, refuse_error_notices, set_mode, show_place, stage_condition, try_staged, wait_notice_said, wait_shiny
 from app.tests.test_audit_add_browser import ADD, CARDS
 from app.tests.test_audit_save_restore_browser import RECIPE, _open, dev_app  # noqa: F401
-from app.tests.test_shiny_smoke import _choose_recipe
+from app.tests.test_shiny_smoke import _choose_recipe, _wait_session_groups_open
 
 ANSWERS_THE_SESSION_LIST = True
 
@@ -44,6 +44,7 @@ def _card_button(page: Page, prefix: str):
     group = page.locator("#session_groups_accordion .accordion-item").filter(has=button).first.locator(".accordion-button")
     if group.count() and group.get_attribute("aria-expanded") != "true":
         group.click()
+    _wait_session_groups_open(page, prefix)      # a press during the fold reaches no button
     expect(button).to_be_visible()
     return button
 
@@ -169,10 +170,11 @@ def test_a_double_click_makes_one_new_session_and_deletes_it_once(page: Page, de
     assert _sessions(dev_app) == one_more
     wait_notice_said(page, "Session deleted")
     assert len(notices_said(page, "Session deleted")) == 1, notices_said(page, "Session deleted")
-    # the deleted session held the view's data: HOME asks again which data to use, the page answers "Continue", and with several earlier sessions on these data the app opens none and says so (D-1339)
-    wait_notice_said(page, "Several sessions of the template", timeout=120_000)
+    # the deleted session was the new one: the earlier sessions of the template are listed again, and nothing is asked or said to be copied before the user chooses (D-1058)
+    expect(page.locator("#home_session_list")).to_be_visible(timeout=60_000)
+    expect(page.locator("#home_example_data_notice")).to_have_count(0)
     wait_shiny(page, 120_000)
-    errors = page.locator("#shiny-notification-panel .shiny-notification-error").all_inner_texts()
-    assert len(errors) <= 1 and all("Several sessions of the template" in e for e in errors), errors      # none other; the expected one goes by itself after some seconds
-    assert len(notices_said(page, "Several sessions of the template")) == 1, notices_said(page, "Several sessions of the template")
-    assert _sessions(dev_app) == one_more, "no session is made or removed by that answer"
+    assert not notices_said(page, "copied into this session")
+    assert not notices_said(page, "Several sessions of the template")
+    assert _sessions(dev_app) == one_more, "no session is made or removed"
+    refuse_error_notices(page)

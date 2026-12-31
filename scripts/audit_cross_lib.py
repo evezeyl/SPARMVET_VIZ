@@ -63,10 +63,7 @@ def extract_imports(filepath: Path) -> list[tuple[int, str]]:
     Imports inside `if TYPE_CHECKING:` blocks are excluded — they never execute
     at runtime and are not ADR-011 violations (consumes_typeonly: pattern).
     """
-    try:
-        tree = ast.parse(filepath.read_text(encoding="utf-8"))
-    except SyntaxError:
-        return []
+    tree = ast.parse(filepath.read_text(encoding="utf-8"), filename=str(filepath))
 
     # Collect line numbers of imports that live inside TYPE_CHECKING blocks.
     type_checking_lines: set[int] = set()
@@ -100,6 +97,8 @@ def lib_from_path(path: Path, libs_dir: Path) -> str | None:
 def scan(project_root: Path) -> list[dict]:
     libs_dir = project_root / "libs"
     packages = packages_of(libs_dir)
+    if not packages:
+        raise FileNotFoundError(f"no library package under {libs_dir}")
     violations = []
 
     for py_file in sorted(libs_dir.rglob("*.py")):
@@ -194,7 +193,11 @@ def main() -> int:
     args = parser.parse_args()
 
     project_root = Path(args.project_root) if args.project_root else find_project_root(Path(__file__).resolve().parent)
-    violations = scan(project_root)
+    try:
+        violations = scan(project_root)
+    except (OSError, UnicodeDecodeError, SyntaxError) as exc:
+        print(f"COULD NOT CHECK: {exc}", file=sys.stderr)
+        return 2
     report = render_report(violations, project_root)
 
     print(report)

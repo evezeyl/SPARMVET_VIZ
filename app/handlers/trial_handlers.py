@@ -66,7 +66,7 @@ from utils.entity_words import entity_words
 from utils.id_completion import METADATA_ID
 
 from app.modules.frame_widths import HOME as HOME_SPACE
-from app.modules.audit_add import (ADD_HELP, ADD_LABEL, acts_on_words, INITIALS_LABEL, NOTE_LABEL, NOTE_PLACEHOLDER, REASON_LABEL, REASON_PLACEHOLDER, TAGS_LEAD, added_notice, can_add, jump_notice, counter_line, decision_ids, leave_question, pending_places, reason_tags, stamp_added,
+from app.modules.audit_add import (ADD_ADVICE, ADD_HELP, ADD_LABEL, acts_on_words, INITIALS_LABEL, NOTE_LABEL, NOTE_PLACEHOLDER, REASON_LABEL, REASON_PLACEHOLDER, TAGS_LEAD, added_notice, can_add, jump_notice, counter_line, decision_ids, leave_question, pending_places, reason_tags, stamp_added,
                                    written_places)
 from app.modules import step_reach
 from app.modules.session_choice import CHOICE_ID, NEW
@@ -238,6 +238,10 @@ def define_trial_server(input, output, session, *,
                 _notify(notice + extra, type="warning", duration=10)
 
     # ── Try ─────────────────────────────────────────────────────────────────────────────────────────────────────
+    def _answer_fold(serial: int) -> str:
+        """The key of the fold of the answer of one Try among the boxes of the page (`audit_sections.AuditFolds`)."""
+        return f"trial_answer:{serial}"
+
     def _ready_to_try():
         """(graph, lineage) when the path of the data can be read, else None (one plain notice was shown)."""
         try:
@@ -264,6 +268,7 @@ def define_trial_server(input, output, session, *,
         if not intended:
             note_drafts.clear()                         # a new Try is a new decision: the notes of the old one are not carried over
         _counter[0] += 1
+        audit_folds.set(_answer_fold(_counter[0]), True)      # every new answer is drawn open; the user's fold of it is then kept
         trial_state.set(TrialRecord(world, places, tuple(nodes), result, condition, _counter[0], kind, tuple(intended or places), reach_line, tuple(notes)))
 
     def _start_try(kind: str):
@@ -941,8 +946,11 @@ def define_trial_server(input, output, session, *,
             if model.reach_items:
                 body.append(ui.tags.details(ui.tags.summary("Show what they reach"), ui.tags.ul(*[ui.tags.li(item, _show_button(node)) for item, node in zip(model.reach_items, model.reach_nodes)], class_="spv-trial-items")))
         body.append(ui.input_action_button("trial_discard", DISCARD_LABEL, class_="btn-outline-secondary btn-sm"))
-        # a `details` element: the user can fold the answer away to see the table under it; it is drawn open again by every new Try (PROVISIONAL)
-        return ui.tags.details(ui.tags.summary(fold_summary(record.kind), class_="spv-trial-summary-line"), ui.div(*body, class_="spv-trial-body"), open=True, class_="spv-trial-panel")
+        # a `details` element: the user can fold the answer away to see the table under it; it is drawn open again by every new Try (PROVISIONAL), and as the user left it when HOME
+        # comes back from another user space (`audit_folds.js` tells the app of the click)
+        key = _answer_fold(record.serial)
+        return ui.tags.details(ui.tags.summary(fold_summary(record.kind), class_="spv-trial-summary-line"), ui.div(*body, class_="spv-trial-body"), open="" if audit_folds.is_open(key) else None,
+                               class_="spv-trial-panel", **{"data-fold": key})
 
     def _removal_box(record) -> list:
         """What the tried step takes away from the figures (`removal_facts`), read before "Confirm and add": each sentence, with the ids it speaks of behind a fold. Empty when there is nothing to say."""
@@ -977,6 +985,7 @@ def define_trial_server(input, output, session, *,
         with reactive.isolate():
             only_label = step_reach.plot_label_of(recipe_raw() if recipe_raw is not None else {}, only) if only else None
         body.append(ui.div(acts_on_words(len(intended), only_label), class_="spv-trial-note", role="note"))      # D-1995: said at the moment of adding
+        body.append(ui.div(ADD_ADVICE, class_="spv-trial-note spv-trial-advice", role="note"))      # D-0094: purpose and advice, where the step is added
         body.extend(_removal_box(record))
         with reactive.isolate():
             prepared = any("prepared" in row for row in pending_filters.get())      # the tried condition was prepared from a line under a figure

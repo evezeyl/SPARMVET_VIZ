@@ -60,8 +60,8 @@ def is_example_data_file(path: Union[str, Path]) -> bool:
 @dataclass(frozen=True)
 class ExampleEntry:
     """One table of an example-data file: the path as written (`text`, relative to the base the file is read with), the file it names (`path`), the optional comment, and why
-    it cannot be used (`problem`, None when it can: the path passes its check and the file is there). `from_project` is the same file as a path relative to the folder the app
-    runs from (the project root) when it lies inside it, else the full path (what a record of the origin of a copy holds: it does not
+    it cannot be used (`problem`, None when it can: the path passes its check and the file is there). `from_project` is the same file as a path relative to the project folder
+    (`project_root`; without one the folder the app runs from) when it lies inside it, else the full path (what a record of the origin of a copy holds: it does not
     depend on the folder of the recipe); empty when the path was refused."""
     table: str
     text: str
@@ -97,17 +97,20 @@ def _plain(value) -> str:
 
 def read_example_data(file: Union[str, Path], recipe_id: str, tables: Optional[Iterable[str]] = None, *, base: Optional[Union[str, Path]] = None,
                       allowed: Optional[Iterable[Union[str, Path]]] = None, what: str = "example-data file",
-                      none_offered: str = "no example data is offered", import_offered: bool = False) -> ExampleData:
+                      none_offered: str = "no example data is offered", import_offered: bool = False,
+                      project: Optional[Union[str, Path]] = None) -> ExampleData:
     """Read the example-data file `file` of the template `recipe_id`. `tables`: the tables of the template (data, metadata, additional), so that a listed table the template
     does not have and a table it lists no file for are named; None: every listed table is taken. `base`: the folder a relative path starts at (default: the folder of `file`,
     that is the recipe's own folder, D-1148; a pipeline's file passes the project root); an absolute path and a `~` path ignore it (D-1225).
     `allowed`: the folders a listed data file may lie in, (D-1596; `utils.data_folders`; None: the project folder, that is the folder the app runs from): a file that ends outside them, after `..`
-    and links are followed, is refused with one plain line that names it. Only the caller widens this (the app builds the folders from the deployment); a list cannot. `import_offered`: this app has Data Import, so the refusal line may point to it (D-1596). Never raises for the content of the file: every problem is a
+    and links are followed, is refused with one plain line that names it. Only the caller widens this (the app builds the folders from the deployment); a list cannot. `project`: the project folder the origin of a copy is counted from (`ExampleEntry.from_project`; the
+    deployment's `project_root`; None: the folder the app runs from). `import_offered`: this app has Data Import, so the refusal line may point to it (D-1596). Never raises for the content of the file: every problem is a
     plain sentence (PROVISIONAL words). `what` and `none_offered` name the file and what follows from a problem of the whole file in those sentences: a pipeline's handoff (W6,
     D-0976) is the same kind of file, read here with its own words ("pipeline data file", "nothing is imported")."""
     file = Path(file)
     allowed = default_data_folders() if allowed is None else tuple(allowed)
     base = file.parent if base is None else Path(base)
+    origin_root = os.path.realpath(os.getcwd() if project is None else project)
     wanted = list(tables) if tables is not None else None
     if not file.is_file():
         return ExampleData(recipe_id, file, False, unlisted=tuple(wanted or ()))
@@ -165,8 +168,8 @@ def read_example_data(file: Union[str, Path], recipe_id: str, tables: Optional[I
         # otherwise the entry holds `real`. The user still sees `text` as written.
         if os.path.realpath(path) != os.path.abspath(path):
             path = Path(real)
-        # the record of the origin of a copy: from the folder the app runs from (the project root) when the file lies inside it, else the full path
-        from_project = os.path.relpath(real, here) if real == here or real.startswith(here + os.sep) else real
+        # the record of the origin of a copy: from the project folder when the file lies inside it, else the full path (never written: `session_register.portable_path`)
+        from_project = os.path.relpath(real, origin_root) if real == origin_root or real.startswith(origin_root + os.sep) else real
         if not path.is_file():
             entries[table] = ExampleEntry(table, text, path, comment, f"the file '{text}' is not there", from_project)
             continue

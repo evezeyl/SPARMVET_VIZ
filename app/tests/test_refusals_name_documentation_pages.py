@@ -89,7 +89,7 @@ def test_a_missing_deployment_file_names_the_guide(tmp_path, capsys):
 def test_no_deployment_anywhere_names_the_guide(tmp_path, monkeypatch, capsys):
     if Path("/etc/sparmvet/deployment.yaml").exists():
         pytest.skip("this computer has a system deployment file")
-    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("app.src.bootloader.app_file", lambda name: tmp_path / name)      # an app without the development settings (a release ships none)
     assert f"See:        {DEPLOYMENT_GUIDE}" in refusal(lambda: Bootloader._resolve_deployment_path(None), capsys)
 
 

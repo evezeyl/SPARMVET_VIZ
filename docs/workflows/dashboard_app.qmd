@@ -38,8 +38,8 @@ graph LR
 
     subgraph Right_Sidebar ["Pipeline Audit (flag-gated)"]
         direction TB
-        H["Violet — T2 Blueprint (inherited)"]
-        I["Yellow — T3 Sandbox (user)"]
+        H["Recipe steps, by tier"]
+        I["Audit steps, by tier"]
     end
 
     Left_Sidebar --> Central_Theater
@@ -48,7 +48,7 @@ graph LR
 :::
 
 1.  **Data analysis recipe navigator (Dark Grey #c0c0c0):** Data analysis recipe selection, context-reactive **Filter builder** (add/remove filter rows, Apply commits to the data table you view; it never changes a plot, and nothing is exported), and **Reproducibility bundle, Data Import** (Export Bundle — zip with plots, data, step lists, Quarto report).
-2.  **Home Theater (Neutral Grey #d1d1d1):** Unified results mode. Top-level groups from the data analysis recipe as pill tabs; each group's plots in a `navset_card_tab`. The header strip above has a **mode switch** (Exploration | Audit; only when the audit is on) and a **"Table to view"** choice (Source / T1 / T2 / T3) that drives the collapsible Data Preview below (with its column selector). In Exploration the plot is the Result; in Audit mode it is the audited plot, with a Compare switch for the original and the audited plot.
+2.  **Home Theater (Neutral Grey #d1d1d1):** Unified results mode. Top-level groups from the data analysis recipe as pill tabs; each group's plots in a `navset_card_tab`. The row above has the **mode switch** (Exploration | Audit; only when the audit is on). Below the plots, in Exploration, the **"Table to view"** choice (Source / T1 / T2 / T3) drives the collapsible Data Preview (with its column selector). In Exploration the plot is the Result; in Audit mode it is the audited plot, with a Compare switch for the original and the audited plot.
 3.  **Pipeline Audit (Dark Grey #c0c0c0):** App features gated — **hidden entirely** for `pipeline-static` and `pipeline-exploration-simple` (theater expands full width); visible for ≥ `pipeline-exploration-advanced` showing, in foldable boxes, one box per tier with the recipe's steps and the audit steps, and a box of the sample counts.
 
 ---
@@ -59,8 +59,8 @@ graph LR
 | :--- | :--- | :--- |
 | `Bootloader (bootloader.py)` | Initializes system paths and app features feature toggles. | `app/src/bootloader.py` |
 | `UI (ui.py)` | Static 3-zone HTML/CSS shell — no reactive logic. | `app/src/ui.py` |
-| `Server (server.py)` | Thin orchestrator (~228 lines). Shared state and calcs; delegates to five handlers. | `app/src/server.py` |
-| `HomeTheater (home_theater.py)` | Home mode: data analysis recipe-driven tabs, filter builder, data preview, export bundle. | `app/handlers/home_theater.py` |
+| `Server (server.py)` | Thin orchestrator. Shared state and calcs; delegates to the handlers. | `app/src/server.py` |
+| `HomeTheater (home_theater.py)` | Home mode: data analysis recipe-driven tabs, data preview. | `app/handlers/home_theater.py` |
 | `AuditStack (audit_stack.py)` | The recipe's tier 2 steps and the audit steps that were added (cards, the bin). | `app/handlers/audit_stack.py` |
 | `Bootloader` | Loads app features file, resolves feature flags via `is_enabled()`, logs app features path at startup. | `app/src/bootloader.py` |
 
@@ -72,7 +72,7 @@ The dashboard adheres to the **Tiered Data Lifecycle** to ensure sub-5s responsi
 
 1.  **Initialization:** `Bootloader (bootloader.py)` checks for existing session states and initializes the path authority.
 2.  **Ingestion:** Data is scanned lazily via `DataAssembler (data_assembler.py)` to create the Tier 1 Anchor.
-3.  **Exploration:** User interaction triggers reactive updates in `Server (server.py)`. Filters are applied via **Predicate Pushdown** directly on the Polars LazyFrame.
+3.  **Exploration:** a filter you apply changes only the table you view, never a plot.
 4.  **Materialization:** The `VizFactory (viz_factory.py)` renders the plot only once the data has been reduced to the requested view.
 
 ---
@@ -90,7 +90,5 @@ The dashboard adheres to the **Tiered Data Lifecycle** to ensure sub-5s responsi
 *   **No-WASM Model:** We decided against WASM (Shinylive) in favor of a server-side model to maintain professional scalability and handle multi-gigabyte datasets that would otherwise overwhelm a local browser thread.
 
 ### Aesthetic Lock
-- **Visual Recess:** Sidebars use `#f8f9fa` to differentiate the "Controls" from the "Theater".
-- **Logic Color-Coding:**
-    - `Tier 2 Nodes` (Inherited): Light Violet Background.
-    - `Tier 3 Nodes` (User): Light Yellow Background.
+- **Visual Recess:** Sidebars use `#c0c0c0` to differentiate the "Controls" from the "Theater".
+- **Recipe steps and audit steps** are listed apart under each tier in the right panel.

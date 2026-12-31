@@ -85,10 +85,13 @@ class Line:
     rows: tuple[int, ...] = ()
     causes: tuple[Cause, ...] = ()
     why_not_counted: str = ""   # set on the line that says the rows could not be counted: the reason, for the run record (of an error its kind only; the log has its text)
-    can_remove: tuple = ()      # the columns whose empty values are the only cause of the line, where no layer draws the rows and no line is broken at them (D-1854). The figure is calculated again
+    can_remove: tuple = ()      # the columns a removal step can act on: their empty values are the only cause of the line, no layer draws the rows and no line is broken at them (D-1854), or
+                                # the figure is refused for their values (`keep`, D-1859). The figure is calculated again
                                 # without the rows: its axes, categories, panels, colours, sizes and jittered points can still change
     no_removal: str = ""        # where `can_remove` is empty, why: a value of `NO_REMOVAL_OF_CAUSE`, or "reasons" (several causes), "broken", "layer", "partly" (each row has one of its two
-                                # marks) or "shape" (the line is about a shape calculated from several rows: whether any of it is drawn is not said)
+                                # marks) or "shape" (the line is about a shape calculated from several rows: whether any of it is drawn is not said), "axis" (no condition is known for what this axis holds)
+                                # or "polygon" (the rows are corners of a shape)
+    keep: tuple = ()            # for a figure refused for values an axis has no place for: the conditions (operator, value, ends) a step could keep rows by, the first exact one is used; empty: "has a value"
 
 
 def column_origins(graph, plans, markers: Mapping, place: str, columns: Sequence[str]) -> dict[str, Origin]:
@@ -157,15 +160,25 @@ def plot_lines(plot, origins_of: Optional[Callable[[Sequence[str]], dict]] = Non
 def sentences(count, plot, origins_of=None) -> list[Line]:
     """The lines for a count of `plot`. A layer that says `na_rm: true` is silent (D-1509)."""
     if not count.known:
+        refused = [(layer, _of_unheld(layer, count.rows)) for layer in count.layers]
+        if any(found for _, found in refused):   # the figure is refused: these rows are known, a count of the others says nothing
+            return _by_layer(count, refused)
         return [Line(f"{NOT_COUNTED} Reason: {count.why_unknown}.", why_not_counted=count.error_kind or count.why_unknown)]
     said = []   # (layer, its lines)
     for layer in count.layers:
+        refused = _of_unheld(layer, count.rows)
         if not layer.na_rm:
-            said.append((layer, _of_layer(layer, count.rows, plot, origins_of)))
+            said.append((layer, refused + _of_layer(_without_unheld(layer), count.rows, plot, origins_of)))
+        elif refused:      # `na_rm` is about missing values: a figure that is refused for a value says it all the same
+            said.append((layer, refused))
+    return _by_layer(count, [(layer, [_without_removal_where_drawn(line, count) for line in found]) for layer, found in said])
+
+
+def _by_layer(count, said: list) -> list[Line]:
+    """The lines of the layers in `said` ((layer, its lines)) as they stand under the figure."""
     lines = [(layer, found) for layer, found in said if found]
     if not lines:
         return []
-    lines = [(layer, [_without_removal_where_drawn(line, count) for line in found]) for layer, found in lines]
     if len(said) == len(count.layers) and len(lines) == len(said) and len({tuple(found) for _, found in lines}) == 1:
         return lines[0][1]   # every layer says the same about the same rows: once
     if len(count.layers) == 1:
@@ -174,13 +187,18 @@ def sentences(count, plot, origins_of=None) -> list[Line]:
 
 
 def _without_removal_where_drawn(line: Line, count) -> Line:
-    """No removal is offered when a layer still draws one of the rows, or when a layer breaks a line or a path at one (removing the row would join it). Question 150 is open on both."""
+    """No removal is offered when a layer still draws one of the rows, when the figure has a gap at one (removing the row would close it), or in a figure with a polygon
+    (its rows are its corners: without one the shape is another). Question 150 is open on the first two."""
     if not line.can_remove:
         return line
+    if line.keep:      # the figure is refused: nothing of it is drawn, so nothing can be joined or still be shown (D-1859)
+        return line
+    if any(layer.geom == "geom_polygon" for layer in count.layers):
+        return replace(line, can_remove=(), no_removal="polygon")
     rows = set(line.rows)
     for layer in count.layers:
         lost = {row for loss in layer.losses for row in loss.rows}
-        if layer.kind == rnd.GAP and rows & lost:
+        if rows & set(layer.broken):
             return replace(line, can_remove=(), no_removal="broken")
         if not rows <= lost:
             return replace(line, can_remove=(), no_removal="layer")
@@ -244,18 +262,88 @@ def _of_layer(layer, total: int, plot, origins_of) -> list[Line]:
     return out
 
 
+_AXIS_HOLDS = {      # what an axis with this transformation cannot hold, in words
+    "log": "0 or below, or infinite", "sqrt": "below 0, or infinite", "": "infinite",
+}
+_FINITE = ("not_in", (float("inf"), float("-inf")), "both")   # tuples: a line is hashable
+
+
+def _axis_kind(trans: str) -> Optional[str]:
+    if trans.startswith("log"):
+        return "log"
+    if trans == "sqrt_trans":
+        return "sqrt"
+    return "" if trans in ("NoneType", "identity_trans", "reverse_trans", "pseudo_log_trans") else None   # pseudo_log holds 0 and values below 0
+
+
+def _keeping(kind: Optional[str]) -> tuple:
+    """The conditions that keep what an axis of this kind holds, to try in this order: the first one that removes exactly the rows of the line is used."""
+    endless = float("inf")
+    return {
+        "log": (("gt", 0, "both"), _FINITE, ("between", (0, endless), "none")),
+        "sqrt": (("ge", 0, "both"), _FINITE, ("between", (0, endless), "left")),
+        "": (_FINITE,),
+    }.get(kind, ())
+
+
+def _of_unheld(layer, total: int) -> list[Line]:
+    """One line for each column with values the axis has no place for: the figure is refused for them, and these are the rows to look at or take out (D-1859)."""
+    out = []
+    for one in layer.unheld:
+        kind = _axis_kind(one.trans)
+        holds = _AXIS_HOLDS.get(kind)
+        what = f"the axis cannot show ({holds})" if holds else "the axis cannot show"
+        n = len(one.rows)
+        keep = _keeping(kind)
+        out.append(Line(f"{n} of {total} row{'' if total == 1 else 's'} {_is(n, 'holds', 'hold')} a value in the column {one.column} that {what}. "
+                        "The figure cannot be drawn with them.",
+                        one.rows, (Cause(rnd.INFINITE if kind == "" else rnd.AXIS, (one.column,)),), can_remove=(one.column,) if keep else (), no_removal="" if keep else "axis",
+                        keep=keep))
+    return out
+
+
+def _without_unheld(layer):
+    """The layer without the losses that the lines of `_of_unheld` already tell: the same row is said once."""
+    told = {(one.column, row) for one in layer.unheld for row in one.rows}
+    if not told:
+        return layer
+    losses = []
+    for loss in layer.losses:
+        if loss.cause in (rnd.AXIS, rnd.INFINITE):
+            rows = tuple(row for row in loss.rows if not any((column, row) in told for column in loss.columns))
+            if rows:
+                losses.append(replace(loss, rows=rows))
+        else:
+            losses.append(loss)
+    return replace(layer, losses=tuple(losses))
+
+
+def _broken_or_across(layer, rows: tuple) -> str:
+    """What the figure shows at rows without a value, when it is more than that they are not there: a gap, or a shape drawn straight across. "" otherwise."""
+    n = len(rows)
+    geom = layer.geom
+    shape = "band" if geom == "geom_ribbon" else "area" if geom in ("geom_area", "geom_density") else "line"
+    broken, across = len(set(rows) & set(layer.broken)), len(set(rows) & set(layer.across))
+    if broken:
+        return f"the {shape} is broken there" if broken == n else f"the {shape} is broken at {broken} of them"
+    if across and shape != "line":      # a line that runs on past a row is only a row that is not drawn
+        return (f"the {shape} is drawn straight across {_is(n, 'it', 'them')}" if across == n else
+                f"the {shape} is drawn straight across {across} of them")
+    return ""
+
+
 def _of_losses(layer, total: int, plot, origins_of) -> Line:
     losses = layer.losses
     rows = tuple(sorted(row for loss in losses for row in loss.rows))
     n = len(rows)
     detail = _split_detail(losses, plot, origins_of)
     causes = tuple(Cause(loss.cause, tuple(loss.columns)) for loss in losses)
-    # an empty value in a line, an area or a curve has a sentence of its own: nothing there is a missing mark
-    if len(losses) == 1 and losses[0].cause == rnd.NO_VALUE and (
-            layer.kind in (rnd.GAP, rnd.ACROSS) or layer.stat in ("stat_smooth", "stat_quantile")):
-        then = ("the line is broken there" if layer.kind == rnd.GAP else
-                "the area is drawn straight across them" if layer.kind == rnd.ACROSS else
-                f"the curve is calculated without {_is(n, 'it', 'them')}")
+    # an empty value in a curve, or one that breaks a line or an area, has a sentence of its own (D-1511): only where the figure shows it
+    then = ""
+    if len(losses) == 1 and losses[0].cause == rnd.NO_VALUE:
+        then = (f"the curve is calculated without {_is(n, 'it', 'them')}" if layer.stat in ("stat_smooth", "stat_quantile")
+                else _broken_or_across(layer, rows))
+    if then:
         head = f"{_rows(n)} {_is(n, 'has', 'have')} no value in {_the_columns(losses[0].columns)}: {then}."
         return Line(" ".join([head, *detail]), rows, causes, **_removal_of(layer, losses))
     used = "used" if layer.kind == rnd.NOT_USED else "drawn"
@@ -274,15 +362,15 @@ def _of_losses(layer, total: int, plot, origins_of) -> Line:
 
 
 def _removal_of(layer, losses) -> dict:
-    """`can_remove` and `no_removal` of a line of losses. A column can be removed when all its rows are lost for an empty value; not for a line or a path (it is broken at such a row;
-    without the row it would be joined, which is another figure)."""
+    """`can_remove` and `no_removal` of a line of losses. A column can be removed when all its rows are lost for an empty value; not where the figure has a gap at one of them
+    (without the row it would be closed, which is another figure)."""
     causes = {loss.cause for loss in losses}
     if len(causes) > 1:
         return {"no_removal": "reasons"}
     why = NO_REMOVAL_OF_CAUSE.get(causes.pop(), "other")
     if why:
         return {"no_removal": why}
-    if layer.kind == rnd.GAP:
+    if set(layer.broken) & {row for loss in losses for row in loss.rows}:
         return {"no_removal": "broken"}
     return {"can_remove": tuple(dict.fromkeys(column for loss in losses for column in loss.columns))}
 

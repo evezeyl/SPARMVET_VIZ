@@ -26,9 +26,18 @@ def tsv_line(cells: Sequence[str]) -> str:
     return "\t".join('"' + c.replace('"', '""') + '"' if any(ch in c for ch in ('\t', '"', "\n", "\r")) else c for c in cells)
 
 
+def header_text(names: Sequence[str]) -> str:
+    """The header line of a data copy. A table of ONE column whose name holds a comma, a semicolon, a vertical bar or a space has that name in double quotes: Dummy data
+    and Anonymise take a quoted name as one column, and would otherwise refuse the copy (`utils.read_note.require_columns`, D-0050). A table of more columns is written as
+    it is: quoting there would tell those tools that a sign belongs to a name, which only the user knows."""
+    if len(names) == 1 and '"' not in names[0] and any(sign in names[0] for sign in ",;| "):
+        return f'"{names[0]}"'
+    return tsv_line(names)
+
+
 def tsv_bytes(header: Sequence[str], rows: Iterable[Sequence[str]]) -> bytes:
     """A whole TSV as bytes: UTF-8, LF, no byte-order mark."""
-    return "".join(tsv_line(r) + "\n" for r in [header, *rows]).encode("utf-8")
+    return "".join(line + "\n" for line in [header_text(header), *(tsv_line(r) for r in rows)]).encode("utf-8")
 
 
 def change_row(file: str, line: int, line_in_copy: str, column_number: str, column: str, before: str, after: str, rule: str, by: str, decision: str) -> list[str]:

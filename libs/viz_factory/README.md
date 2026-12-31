@@ -9,6 +9,8 @@ The `VizFactory (viz_factory.py)` library provides a high-level, declarative int
 - **Input**: `pl.LazyFrame` (Polars) and a Dictionary (Data analysis recipe) following the SPARMVET visualization spec.
 - **Output**: A `ggplot` object (Plotnine) ready for rendering or export.
 
+Importing `viz_factory` sets matplotlib's settings of the whole program back to matplotlib's own defaults, so a script sets its own matplotlib settings after the import.
+
 ## Tiered Data Consumption
 
 The `VizFactory (viz_factory.py)` is agnostic to the analytical depth of the incoming data, relying on the **Tier 2 (Branch)** or **Tier 1 (Anchor)** provided by the Transformer.
@@ -46,7 +48,7 @@ layers:
 
 **Migration:** A plot that still uses `factory_id` (or flat aesthetics such as `x:` at the top of the plot) is rewritten by hand: write an explicit `plotnine_geom_*` layer in `layers:` and the aesthetics under `mapping:`. No script converts it (`assets/scripts/migrate_plot_specs.py` refuses to run). A recipe in an older file shape is converted by `assets/scripts/migrate_recipe_engine_keys.py`.
 
-**Plots that are refused.** A plot from the factory watches its own build and stops with one plain line (plot, layer, column, how many rows, what to do) in two cases. It is too big: bins, raster cells, date breaks, or the rows of one group of a density (`plot_size.py`, `KINDS`; the app can hand in another number with `VizFactory(plot_limits={"density rows": 80000})`, this library reads no file). It would show something false: a value its scale has no place for, for example 0 on an axis with a logarithm, a bar, a calculated shape (boxplot, mean, smooth line) or a shape with a size (area, tile, error bar) that the limits of an axis cut or leave rows out of, or pieces stacked on an axis with a logarithm or a square root (`false_plot.py`; what limits do to every component: `tests/test_limits_of_every_component.py`).
+**Plots that are refused.** A plot from the factory watches its own build and stops with one plain line (plot, layer, column, how many rows, what to do) in two cases. It is too big: bins, raster cells, date breaks, or the rows of one group of a density (`plot_size.py`, `KINDS`; the app can hand in another number with `VizFactory(plot_limits={"density rows": 80000})`, this library reads no file). It would show something false: a value its scale has no place for, for example 0 on an axis with a logarithm, a bar, a calculated shape (boxplot, mean, smooth line) or a shape with a size (area, tile, error bar) that the limits of an axis cut or leave rows out of, or pieces stacked on an axis with a logarithm or a square root (`false_plot.py`; what limits do to every component: `libs/viz_factory/tests/test_limits_of_every_component.py`).
 
 ---
 
@@ -178,7 +180,7 @@ An error is raised by `draw_checked(plot)` (a file, an export). A screen calls `
 
 ### Theme rule (decided by Eve, D-0244, 2026-11-17)
 
-A complete theme (`modif_theme_bw`, `modif_theme_minimal`, ...) replaces a complete theme: the one written last wins, whatever its tier. A partial theme setting (`step_theme_legend_position` and the other components that wrap plotnine's `theme`) is added to the theme and replaces nothing; when it is written before a complete theme, the complete theme is moved before it, because plotnine drops what was set before when a complete theme is added. This is how the code works (`_dedupe_layers` in `plot_config_resolver.py`) and it is the decided rule (D-0244, 2026-11-17): a complete theme replaces a complete theme, a partial one is added. A plot that writes its own complete theme therefore loses the font and the legend that the recipe's default theme sets; this matches plotnine. Tests: `tests/test_theme_slots.py`.
+A complete theme (`modif_theme_bw`, `modif_theme_minimal`, ...) replaces a complete theme: the one written last wins, whatever its tier. A partial theme setting (`step_theme_legend_position` and the other components that wrap plotnine's `theme`) is added to the theme and replaces nothing; when it is written before a complete theme, the complete theme is moved before it, because plotnine drops what was set before when a complete theme is added. This is how the code works (`_dedupe_layers` in `plot_config_resolver.py`) and it is the decided rule (D-0244, 2026-11-17): a complete theme replaces a complete theme, a partial one is added. A plot that writes its own complete theme therefore loses the font and the legend that the recipe's default theme sets; this matches plotnine. Tests: `libs/viz_factory/tests/test_theme_slots.py`.
 
 ## Documentation
 >
@@ -189,7 +191,7 @@ A complete theme (`modif_theme_bw`, `modif_theme_minimal`, ...) replaces a compl
 
 - **Components registered**: 191 (counted 2026-11-14 from the plot component registry).
 - **Library tests**: the pytest files of the library pass (535 passed, 2026-11-14).
-- **Test recipes**: the old hand-written test recipes (`tests/test_data/*_test.yaml`) and the integrity suite were removed (Eve, 2026-11-14, D-0051, ADR-106 V10). The `yaml_example` of each component is its test, in a small generated recipe: `tests/test_every_yaml_example_renders.py` (it draws, it passes the recipe check, extra parameters), `tests/test_registry_audit_vs_plotnine.py` (an exact component equals plotnine), `tests/test_every_component_randomness.py` and `app/tests/test_golden_s0b_pictures.py` (the same input gives the same picture). The `.tsv` files in `tests/test_data/` stay: another test reads them.
+- **Test recipes**: the old hand-written test recipes (`tests/test_data/*_test.yaml`) and the integrity suite were removed (Eve, 2026-11-14, D-0051, ADR-106 V10). The `yaml_example` of each component is its test, in a small generated recipe: `tests/test_every_yaml_example_renders.py` (it draws, it passes the recipe check, extra parameters), `libs/viz_factory/tests/test_registry_audit_vs_plotnine.py` (an exact component equals plotnine), `libs/viz_factory/tests/test_every_component_randomness.py` and `app/tests/test_golden_s0b_pictures.py` (the same input gives the same picture). The `.tsv` files in `tests/test_data/` stay: another test reads them.
 
 ## Key Components (Violet Standard)
 

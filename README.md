@@ -148,7 +148,7 @@ Available app features: `pipeline-static`, `pipeline-exploration-simple`, `pipel
 
 **Sidebar layout is configurable per app features and per workspace** (Home, Blueprint, Gallery, Test Lab). Each app features file declares its sidebar panel slots under a `workspaces:` key. Shared sidebar configs live in `config/ui/sidebars/` and are referenced via `!include`. See [Deployment Configuration](./docs/workflows/ui_app_features.qmd#sidebar-configuration-adr-073) for the full guide and built-in panel type reference.
 
-**institutional (deployment) color palettes** can be defined in `config/palettes.yaml` (optional). Named palettes defined there are available in:
+**institutional (deployment) color palettes** can be defined in `config/palettes.yaml`, in the folder of the app. The app says at the start when this file is missing, because a plot that names one of its palettes would have other colours; for no palettes of your own, keep the line `palettes: {}`. Named palettes defined there are available in:
 - The BLUEPRINT IDE color widget ("Deployment palette" source), and
 - Data analysis recipe `plot_defaults: palette: <name>` for automatic fill/colour scale injection at render time.
 

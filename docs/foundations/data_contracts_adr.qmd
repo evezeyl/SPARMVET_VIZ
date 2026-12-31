@@ -21,7 +21,7 @@ info:
   contact: "who to ask when the data analysis recipe fails"
 ```
 
-`info.ui_label` is the name of the recipe (HOME banner and lists; optional: without it the file name is shown, and the checker gives an advice); `info` is free-form otherwise (study, version, any key you want shown in HOME).
+`info.ui_label` is the name of the recipe (HOME banner and lists; optional: without it the file name is shown, and the checker gives an advice); `info` is free-form otherwise (study, version, every key is shown in the Info panel of HOME).
 
 ---
 

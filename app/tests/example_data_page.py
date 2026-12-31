@@ -8,13 +8,15 @@ own code, exactly as for a user. A module that tests the question itself sets `A
 so the walk shows the question as the demo will.
 
 # @deps
-# consumes: app/handlers/example_data_handlers.py (the ids of the question and its buttons)
-# consumed_by: app/tests/conftest.py, app/tests/test_example_data_browser.py, app/tests/test_demo_walk_audit.py, and every browser test that makes its own page
+# consumes: app/handlers/example_data_handlers.py (the ids of the question and its buttons), app/tests/page_quiet.py (watch, wait_quiet)
+# consumed_by: app/tests/conftest.py, app/tests/test_example_data_browser.py, app/tests/test_demo_walk_audit.py, app/tests/test_page_quiet_browser.py, and every browser test that makes its own page
 # @end_deps
 """
 from __future__ import annotations
 
 from playwright.sync_api import Page, expect
+
+from app.tests.page_quiet import wait_quiet, watch
 
 QUESTION = "#home_example_data_notice"
 CONTINUE = "#example_data_continue"
@@ -22,6 +24,8 @@ REPLACE = "#example_data_replace"
 MODULE_FLAG = "ANSWERS_THE_EXAMPLE_DATA_QUESTION"
 SESSION_LIST_FLAG = "ANSWERS_THE_SESSION_LIST"      # a module that tests the list of the sessions of a template (D-1058) clicks its buttons by hand
 SESSION_CONTINUE = ".spv-session-list-continue"
+ANSWERED_MS = 240_000      # the longest an opening may take before the test gives up; the wait ends when the app has answered
+GONE_MS = 5_000            # the app is at rest: what it sent is on the page
 
 # Click "Continue" each time the question is drawn (a MutationObserver on the document; nothing else is touched). A button that was clicked is marked so that a redraw of the
 # same question in the same flush is not clicked twice (the server ignores a second answer anyway: it is bound to the template and the question is gone).
@@ -55,7 +59,13 @@ def auto_continue(page_or_context, sessions: bool = True) -> None:
 
 
 def answer(page: Page, which: str = "continue", timeout: int = 60_000) -> None:
-    """Wait for the question and click one of its buttons ("continue" or "replace"), then wait until the question is gone."""
+    """Wait for the question (`timeout`), click one of its buttons ("continue" or "replace"), wait until the app has ANSWERED the click, then expect the question to be gone.
+
+    The app takes the question away together with the opened recipe, after every table is built and every plot is drawn once: 53 to 72 s for the demo recipe on a loaded computer. So
+    the wait after the click is on the state of the app (`page_quiet.wait_quiet`: the click's message is answered, nothing is being worked out) and not on a time an opening should take.
+    A click that does nothing fails soon: the page is quiet and the question is still there."""
     expect(page.locator(QUESTION)).to_be_visible(timeout=timeout)
+    watch(page)
     page.locator(CONTINUE if which == "continue" else REPLACE).click()
-    expect(page.locator(QUESTION)).to_have_count(0, timeout=timeout)
+    wait_quiet(page, max(timeout, ANSWERED_MS))
+    expect(page.locator(QUESTION), f"the app is at rest after the click on '{which}' and the question is still there").to_have_count(0, timeout=GONE_MS)

@@ -14,7 +14,7 @@ Usage:
   .venv/bin/python scripts/audit_palette_registry.py --palettes config/palettes.yaml --output report.md
 
 Exit codes:
-  0  PASS — file absent (INFO) or present and valid
+  0  PASS — present and valid, or PASS with a warning (file absent)
   1  FAIL — file present but malformed or violations found
   2  Script error
 """
@@ -47,7 +47,8 @@ def audit_palette_file(palette_path: Path) -> tuple[list[str], list[str], list[s
     infos: list[str] = []
 
     if not palette_path.exists():
-        infos.append(f"config/palettes.yaml absent — built-in palettes only (this is normal).")
+        warnings.append(f"The palette file is absent: {palette_path}. The app warns at its start: a plot that names one of its palettes is drawn in the standard colours. "
+                        f"To have no palettes of your own on purpose, write a file that holds only the line `palettes: {{}}`.")
         return violations, warnings, infos
 
     # Parse YAML
@@ -195,6 +196,10 @@ def main() -> None:
     args = parser.parse_args()
 
     palette_path = Path(args.project_root) / args.palettes
+    # An absent palette file is a warning; an absent config folder means this is not the project.
+    if not (Path(args.project_root) / "config").is_dir():
+        print(f"COULD NOT CHECK: no config/ folder in {Path(args.project_root).resolve()}", file=sys.stderr)
+        sys.exit(2)
     try:
         violations, warnings, infos = audit_palette_file(palette_path)
         report, exit_code = build_report(violations, warnings, infos, palette_path)
