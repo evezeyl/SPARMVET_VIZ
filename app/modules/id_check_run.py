@@ -88,7 +88,8 @@ def run_id_checks(orchestrator, recipe_id: str, raw: dict, keys: Any, user_data:
         if report is None and not repeated:
             return IdCheckRun(None, (), None)
         entry = build_entry(report, recipe_id, keys.data_analysis_recipe_sha256, keys.data_batch_hash, when=when, repeated=repeated)
-        run = IdCheckRun(report, tuple(report_lines(report)) if report is not None else (), None, text=entry_text(entry), words=entity_words(raw), repeated=repeated,
+        words = entity_words(raw)
+        run = IdCheckRun(report, tuple(report_lines(report, words)) if report is not None else (), None, text=entry_text(entry, words), words=words, repeated=repeated,
                          not_compared=tables_not_compared(raw, report))
         if session_id is None:
             return run
@@ -109,7 +110,7 @@ def write_id_log(run: IdCheckRun, recipe_id: str, recipe_sha256: str, data_batch
     if deleted_in(user_data, session_id):      # D-0982: the log of the ids goes with its session and is not made again
         return replace(run, outcome=LogOutcome(False, False, None, run.text or "", "the session was deleted"))
     entry = build_entry(run.report, recipe_id, recipe_sha256, data_batch_hash, when=when, session_id=session_id, repeated=run.repeated)
-    return replace(run, outcome=write_entry(id_log_folder(user_data), entry))
+    return replace(run, outcome=write_entry(id_log_folder(user_data), entry, run.words))
 
 
 def export_log_text(user_data: Path, session_id: str, recipe_id: str, run: IdCheckRun, recipe_sha256: str, data_batch_hash: str, when: Optional[str] = None, say: Callable[[object], str] = str) -> Optional[str]:

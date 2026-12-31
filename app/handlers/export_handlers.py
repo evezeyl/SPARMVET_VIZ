@@ -80,7 +80,7 @@ from app.modules.step_text_check import (NOT_KEPT, add_state, can_keep, changed_
                                          unknown_text)
 from app.modules.session_part import SESSION_PART_DIR, build_temporary_session, run_record_of_session, steps_check
 from app.modules.id_check_run import export_log_text, id_log_folder, run_id_checks
-from app.modules.id_warning import content_fingerprint, export_sentences, read_status
+from app.modules.id_warning import content_fingerprint, export_sentences, read_status, remedies_of
 from utils.id_completion import added_line_words
 from app.modules.data_analysis_recipe_validator import export_contact_readme_line, export_contact_record, resolve_contact
 from app.modules.t3_audit_engine import _op_label, between_prose
@@ -2045,7 +2045,7 @@ def define_export_server(input, output, session, *,
             _id_sentences = export_sentences(_id_run, read_status(id_log_folder(_user_data), _audit_log_session,
                                                                    export_keys.data_analysis_recipe_sha256, export_keys.data_batch_hash,
                                                                    content_fingerprint(_id_run)),
-                                              bootloader.is_enabled("test_lab_enabled"))
+                                              bootloader.is_enabled("test_lab_enabled"), remedies_of(bootloader.is_enabled))
 
             # ── The guide of the recipe, beside the audit steps: the author's file, byte for byte, nothing added (D-1634, D-1639, D-1660) ──
             # A fault of the guide never stops the export (D-1656): the bundle is written without it and says so in README.txt, the report and the notice. A fault of the MACHINE (no memory, no space,

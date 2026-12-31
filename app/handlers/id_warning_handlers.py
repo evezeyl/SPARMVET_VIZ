@@ -20,7 +20,8 @@ from __future__ import annotations
 from shiny import reactive, render, ui
 
 from app.shared.machine_text import bundle_text
-from app.modules.id_warning import content_fingerprint, ids_differ, log_place_text, mark_read, quiet_line, read_status, warning_lines
+from app.modules.id_warning import (content_fingerprint, ids_differ, log_place_text, mark_read, quiet_line, read_status, remedies_of, warning_count,
+                                    warning_lines)
 
 WARNING_ID = "id_warning_ui"
 EXPORT_SLOT_ID = "export_id_warning_ui"
@@ -69,7 +70,7 @@ def define_server(input, output, session, *, chosen_recipe, bootloader, safe_inp
         if state is None:
             return ui.div()
         run = state["run"]
-        lines = warning_lines(run, bootloader.is_enabled("test_lab_enabled"))
+        lines = warning_lines(run, bootloader.is_enabled("test_lab_enabled"), remedies_of(bootloader.is_enabled))
         if not lines:
             return ui.div()
         status = _status(state)
@@ -102,11 +103,12 @@ def define_server(input, output, session, *, chosen_recipe, bootloader, safe_inp
         state = _open_recipe_state()
         if state is None:
             return ui.div()
-        lines = warning_lines(state["run"], bootloader.is_enabled("test_lab_enabled"))
+        remedies = remedies_of(bootloader.is_enabled)
+        lines = warning_lines(state["run"], bootloader.is_enabled("test_lab_enabled"), remedies)
         if not lines:
             return ui.div()
         status = _status(state)
-        text = f"This export includes the log of the ids: {len(lines)} warning(s)."
+        text = f"This export includes the log of the ids: {warning_count(state["run"], lines, remedies)} warning(s)."
         if status.read:
             return ui.tags.small(f"{text} Read on {status.when.split('T')[0]}.", class_="text-muted d-block mb-1 spv-id-export-note")
         return ui.div(f"{text} Not read yet: see the warning at the top of HOME.", class_="spv-id-export-line")
