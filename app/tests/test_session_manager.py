@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 
+from app.modules import session_register as sr
 from app.modules.session_manager import (
     SESSION_FORMAT_VERSION,
     SessionImportRefused,
@@ -207,6 +208,39 @@ def test_write_list_t3_ghosts(sm, tmp_path):
     assert ghosts[0]["saved_at"] >= ghosts[1]["saved_at"]      # sorted newest-first
     audit = sm.read_register(sid)["audits"][0]
     assert audit["audit_of"] == sid and len(audit["saves"]) == 2 and audit["saves"][0].startswith(f"audits/{audit['id']}/audit_")
+
+
+def _saves_cannot_be_removed(monkeypatch):
+    real = Path.unlink
+
+    def unlink(path, missing_ok=False):
+        if path.name.startswith("audit_"):
+            raise PermissionError(13, "the file is in use", str(path))
+        real(path, missing_ok=missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", unlink)
+
+
+def test_a_replaced_save_that_cannot_be_removed_is_not_a_failed_save(sm, tmp_path, monkeypatch):
+    sid = seed_session(sm, tmp_path / "d")
+    old = sm.write_t3_ghost(sid, [], {"p": {"random_state": 1}}, from_reshuffle=True)
+    _saves_cannot_be_removed(monkeypatch)
+    new = sm.write_t3_ghost(sid, [], {"p": {"random_state": 2}}, from_reshuffle=True)
+    assert new.exists() and old.exists() and new != old
+    assert sm.read_register(sid)["audits"][0]["saves"] == [new.relative_to(sm.root / sid).as_posix()]
+    assert sm.list_t3_ghosts(sid)[0]["plot_overrides"] == {"p": {"random_state": 2}}, "the file left behind is never the newest save"
+
+
+def test_a_save_that_fails_keeps_its_own_error_when_its_file_cannot_be_removed(sm, tmp_path, monkeypatch):
+    sid = seed_session(sm, tmp_path / "d")
+
+    def refuse(folder, change):
+        raise ValueError("the writer of the register refused")
+
+    monkeypatch.setattr(sr, "update_register", refuse)
+    _saves_cannot_be_removed(monkeypatch)
+    with pytest.raises(ValueError, match="the writer of the register refused"):
+        sm.write_t3_ghost(sid, [a_step()], {})
 
 
 def test_a_save_into_a_session_with_no_register_is_refused_and_writes_nothing(sm):

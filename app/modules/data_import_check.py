@@ -30,7 +30,7 @@ Consumed by: app/handlers/data_import_handlers.py. If deleted: the panel has no 
 from __future__ import annotations
 
 # @deps
-# provides: function:missing_copies (the copies of the session that are gone), function:same_file_tables, function:identical_metadata_refusal, function:apply_import, function:check_candidates, function:keep_all, function:refresh_replaced, class:Candidate, class:Verdict, class:ImportOutcome, class:DataImportWriteError
+# provides: function:missing_copies (the copies of the session that are gone), function:same_file_tables, function:identical_metadata_refusal, function:apply_import, function:check_candidates, function:keep_all, function:refresh_replaced, function:left_over_words, class:Candidate, class:Verdict, class:ImportOutcome, class:DataImportWriteError
 # consumes: app/modules/orchestrator.py (StoredFileMissing: the reason while a copy is gone), app/shared/file_check.py (check_file, reason, say: the check of one file as the data of a table, shared with TEST_LAB; TL6), libs/utils/src/utils/errors.py (SPARMVET_Error), app/modules/metadata_update.py (check_id_set, id_set_refusal, not_complete_words: S7, the ids of a metadata update), app/modules/metadata_link.py (link_checks, words, refusal: the linking column where no data table names an id), libs/utils/src/utils/recipe_guide.py (find_guide), app/modules/orchestrator.py (ids_as_read, get_source_files: S7), app/modules/orchestrator.py (dataset_schemas, get_source_files, session_files, set_session_files), app/modules/session_data.py (put, SessionFile), app/shared/build.py (tier1_path_for)
 # consumed_by: app/handlers/data_import_handlers.py, app/tests/test_data_import_check.py, app/tests/test_session_sandbox.py
 # doc: .claude/design/spaces/HOME.md section 16, .claude/design/session_register.md#5, .claude/design/recipe_format_spec.md (DEC24, DEC25), D-0034, D-0050, D-0720, D-0744, D-0746, D-1034
@@ -420,12 +420,25 @@ def apply_import(orchestrator: Any, recipe_id: str, candidates: Iterable[Candida
     return ImportOutcome(verdicts, kept, tables, "")
 
 
-def refresh_replaced(outcome: ImportOutcome, recipe_id: str, anchor_dir: Path, set_cached_asset: Callable[..., Any]) -> bool:
-    """Drop what the app kept of every table that now reads a new copy (its stored anchor, its cached table). Returns True when anything was kept, i.e. when the
-    plots must be refreshed."""
+def refresh_replaced(outcome: ImportOutcome, recipe_id: str, anchor_dir: Path, set_cached_asset: Callable[..., Any]) -> tuple[bool, list[tuple[str, Path, str]]]:
+    """Drop what the app kept of every table that now reads a new copy (its stored anchor, its cached table). Returns (True when anything was kept, i.e. when the
+    plots must be refreshed; the stored files that could not be removed, as (table, file, reason)).
+
+    A file that cannot be removed (in use, no right to write) does not stop the Apply and never reaches the page's connection: the new copy is kept already. The old table is
+    not served for the new data, a stored table is read only under the key of the data and recipe it was built from (ADR-089)."""
+    left: list[tuple[str, Path, str]] = []
     for ds_id in outcome.tables_written:
         stored = tier1_path_for(anchor_dir, recipe_id, ds_id)
-        if stored.exists():
-            stored.unlink()
+        try:
+            stored.unlink(missing_ok=True)
+        except OSError as exc:
+            left.append((ds_id, stored, exc.strerror or str(exc)))
         set_cached_asset(recipe_id, ds_id, "anchor", "lf", None)
-    return bool(outcome.written)
+    return bool(outcome.written), left
+
+
+def left_over_words(left: list[tuple[str, Path, str]]) -> str:
+    """PROVISIONAL words: the part of the result line for the stored tables that could not be removed."""
+    files = "; ".join(f"'{ds_id}' ({path}: {why})" for ds_id, path, why in left)
+    return (f"The app could not remove the old stored table of {files}. It does not use that table for the new data, but what reads it may show an error until the file "
+            "can be replaced. Suggestion: close any program that uses the file, check that its folder can be written, then reload the page.")

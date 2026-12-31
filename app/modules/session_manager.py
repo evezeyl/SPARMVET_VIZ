@@ -28,6 +28,7 @@ from __future__ import annotations
 # doc: .claude/design/session_register.md, .claude/knowledge/architecture_decisions.md#ADR-097
 # @end_deps
 
+import contextlib
 import hashlib
 import json
 import os
@@ -971,11 +972,14 @@ class SessionManager:
             try:
                 written, _ = sr.update_register(folder, change)
             except BaseException:
-                path.unlink(missing_ok=True)      # a save that the register does not name is not left behind
+                with contextlib.suppress(OSError):      # the error of the save is the one the user reads, not the error of this removal
+                    path.unlink(missing_ok=True)      # a save that the register does not name is not left behind
                 raise
             self.loaded(written)
             if replaced and replaced != rel:
-                (folder / replaced).unlink(missing_ok=True)      # the register no longer names it
+                # The new save is written and named: a file that cannot be removed is no failed save. Unnamed, it sorts before every named save (`sr.save_order`), so it is never restored as the newest.
+                with contextlib.suppress(OSError):
+                    (folder / replaced).unlink(missing_ok=True)      # the register no longer names it
             return path
 
     @staticmethod

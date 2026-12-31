@@ -77,7 +77,7 @@ The tiers are a way to do each logical step once: shared steps sit early, and pl
 
 **The recipe banner.** The recipe's `info.ui_label` (the file name when the recipe has none) is shown in the mode row; nothing else of `info` is read there. `branding.show_recipe_name: false` in the deployment hides it (D-0410, D-0470, D-0474, D-0482).
 
-**Accordions in the centre** (ADR-043; built). The plots and the data preview are in two accordions, both open by default. The user folds them; the fold is kept across tab changes and across a visit to another user space (section 21).
+**Accordions in the centre** (ADR-043; built). The plots and the data preview are in two accordions, both open by default. The user folds them; the fold is kept across tab changes and across a visit to another user space (section 21). The fold of a plot belongs to its recipe, its plot and its mode: Exploration and Audit mode each keep their own (PROVISIONAL).
 
 **Positive inclusion** (ADR-071). A feature that is off is absent, never greyed. The design is the same in every configuration; the app features file only switches functions on or off. A side panel whose slot list is `visible: false`, or whose panels are all switched off, is left out of the page and the centre takes its width (ADR-073 rule 5).
 
@@ -410,7 +410,7 @@ D-0850 point 1 (a table shows a plot only when it is the table that plot reads) 
 2. The control "This step reaches", when it is offered (below).
 3. ONE quiet information line (the light teal `#d5efec`, text `#0b6358`, normal weight, no strong border; D-1491): the step in words (the staged rows, or the columns the chooser does not select) and the one sentence that says which place will hold the step and which plots it reaches. The trial result stays in the centre.
 4. The column drop's own button Try, beside the table (D-1490). When it cannot be tried it is off, with one plain sentence: no table shown for a drop; no column deselected (D-0840, D-0878).
-5. The fold-out of the answer (the places, what the step does there, "Discard"); it can be folded and scrolls inside 40 % of the window.
+5. The fold-out of the answer (the places, what the step does there, "Discard"); it can be folded and scrolls inside 40 % of the window. A new Try draws it open; a fold the user makes is kept over a visit to another user space.
 
 The button Try of a CONDITION is in the Filters panel on the left, to the right of "+ Add" on the same row (D-1490), with its one plain line (no row staged; a figure shown) under the row. There is no switch between the kinds of step: the button that is pressed names the kind, one at a time (D-0672). The reason and "Confirm and add" are in the entry of the right panel (D-1491, section 12).
 
@@ -637,7 +637,7 @@ A visit to GALLERY, BLUEPRINT or TEST_LAB and the return changes nothing of HOME
 
 **While the app is busy** (a recipe opens), the server cannot draw what another user space needs, so the page decides what is shown (built; words PROVISIONAL; `app/modules/panel_of_space.py`). Each user space shows only its own things: the left panel drawn for it, or else the one line "This panel comes when the app is free."; HOME's notices, session list, mode row and recipe buttons of the centre are shown in HOME only. In HOME, the guide or recipe card, its larger window and the line about the guide are hidden until the new recipe is open. Test: `app/tests/test_frames_during_opening_browser.py`.
 
-The guide of the recipe stays open or closed as it was, and its accordion panel folded or unfolded as it was (section 3). Not kept: the right panel opened or closed by hand (it follows the mode, D-0991). A switch of user space ends no trial and clears no filter. "All rows" and the data fold keep their state when the template changes (D-0995). The plot panel has no visible title (HOM-38), so there is no title to keep.
+The guide of the recipe stays open or closed as it was, and its accordion panel folded or unfolded as it was (section 3). Not kept: the right panel opened or closed by hand (it follows the mode, D-0991). A switch of user space ends no trial and clears no filter. "All rows" and the data fold keep their state when the template changes (D-0995). A plot panel folded with the arrow of its header (it has no visible title, HOM-38) stays folded; the other plots stay as they were. Test: `test_a_plot_the_user_folded_stays_folded`.
 
 How this is built (the counter of returns, the list of outputs) is in the rule "Why it was lost, and the rule that keeps it" of `ui_implementation_contract.md` (the names of the outputs: the section "Code names and carried statements from the rules files (D-1260)" of this page).
 
