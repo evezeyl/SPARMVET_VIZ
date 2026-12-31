@@ -577,7 +577,8 @@ class DataOrchestrator:
         Warnings only: nothing here refuses a recipe."""
         return id_report(recipe, self.locator(recipe_id), self.read_memo)
 
-    def prepare_ingredient(self, ds_id: str, ds_schema: dict, recipe_id: str | None = None, recipe: dict | None = None) -> pl.LazyFrame:
+    def prepare_ingredient(self, ds_id: str, ds_schema: dict, recipe_id: str | None = None, recipe: dict | None = None,
+                           held: dict | None = None) -> pl.LazyFrame:
         """Read one dataset of a data analysis recipe and apply its input contract and tier-1 wrangling (its T1).
 
         The named places of the schema are not run here: each named T2 is run by `materialize_tier2`; a join reads the T1 of the tables of its `from:`.
@@ -585,12 +586,13 @@ class DataOrchestrator:
         Raises when the file cannot be read, a declared input column is missing, or a value does
         not fit its declared type. Shared by materialize_tier1 and the data analysis recipe data check, so
         both see the dataset the same way. `recipe_id` selects the data folder of an imported recipe; `recipe` is the recipe's
-        mapping, for the default `data_engine` of a table whose tier 1 names none (D-0219).
+        mapping, for the default `data_engine` of a table whose tier 1 names none (D-0219). `held`: what the reads of one build have read so far of the ids of
+        the other tables (`app.shared.build.table_ids_as_read`).
 
         The parts are `app.shared.build.ingredient_parts` (the read, the engine and the steps of the tier 1, BP-S8b); the file read is the one
         `locate_dataset_file` names (`locator`), the same one `get_source_files` hashes.
         """
-        lf, engine, rules = ingredient_parts(ds_id, ds_schema, recipe, self.locator(recipe_id), self.read_memo)
+        lf, engine, rules = ingredient_parts(ds_id, ds_schema, recipe, self.locator(recipe_id), self.read_memo, held)
         return engine.wrangler().run(lf, rules)
 
     # PROVISIONAL name (the coordinator's, owner's question P-B7): read_source
@@ -763,9 +765,10 @@ class DataOrchestrator:
         # (SPEED-TABLE-BUILD-READS-ALL-SOURCES, measured on the demo recipe: 17 tables, 12 sources read each time). A table the collection does not
         # read cannot change it, and the load gate checks every table of the recipe at the start.
         failures: dict[str, Exception] = {}
+        held: dict = {}      # the ids read for one ingredient serve the next one of this build; dropped with it
         for ds_id in dict.fromkeys(ds for ds in needed if ds in all_schemas):
             try:
-                ingredients[ds_id] = self.prepare_ingredient(ds_id, all_schemas[ds_id], recipe_id=data_analysis_recipe_id, recipe=data_analysis_recipe)
+                ingredients[ds_id] = self.prepare_ingredient(ds_id, all_schemas[ds_id], recipe_id=data_analysis_recipe_id, recipe=data_analysis_recipe, held=held)
             except Exception as e:
                 # Kept, not dropped: the collection reads this table, so the build fails below (issue #18).
                 failures[ds_id] = e

@@ -20,7 +20,7 @@ import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
-from app.tests.browser_view import open_export_panel, set_mode, set_view
+from app.tests.browser_view import clear_notices, notices_said, open_export_panel, set_mode, set_view, wait_notice_said
 from app.tests.conftest import shiny_app  # noqa: F401
 from app.tests.listed_data import copy_recipes
 from app.tests.test_shiny_smoke import (
@@ -434,13 +434,14 @@ def test_import_a_bundle_through_the_import_control_gives_one_line_and_never_ope
 
     recipes_dir = Path(_app_has_its_own_recipes_folder)
     before = sorted(p.name for p in recipes_dir.rglob("*"))
+    clear_notices(loaded)       # the line stays 10 s and the app can work longer than that: what was said is read from a record, not from the screen
     loaded.locator("#import_bundle_upload").set_input_files(str(bundle_path))
     loaded.wait_for_function(
-        "() => Array.from(document.querySelectorAll('.shiny-notification')).some(n => n.textContent.includes('Imported as a session') || n.textContent.includes('already have a session') || n.textContent.includes('was refused'))",
+        "() => window.__seenNotices.some(t => t.includes('Imported as a session') || t.includes('already have a session') || t.includes('was refused'))",
         timeout=60_000,
     )
     _wait_shiny(loaded)
-    text = " ".join(loaded.locator(".shiny-notification").all_inner_texts())
+    text = " ".join(notices_said(loaded, ""))
     assert "Imported as a session of" in text or "already have a session" in text, text      # PROVISIONAL words (DESIGN.md section 3)
     assert "was refused" not in text or "already have a session" in text, text      # a refusal is only the duplicate
     assert "reload" not in text.lower() and "F5" not in text, text
@@ -523,6 +524,7 @@ def test_the_export_is_also_written_in_the_exports_folder_of_the_user_data_folde
     exports = user_data / "SPARMVET-VIZ_APP" / "exports"
     before = set(exports.glob("*_autotest_results*.zip")) if exports.is_dir() else set()
     loaded.locator("#export_user_name").fill("autotest")
+    clear_notices(loaded)       # the line about the copy stays 10 s: it is read from a record, so that a busy page cannot take it away before the test looks
     with loaded.expect_download(timeout=120_000) as info:
         loaded.locator("#export_bundle_download").click()
     downloaded = Path(info.value.path()).read_bytes()
@@ -532,4 +534,4 @@ def test_the_export_is_also_written_in_the_exports_folder_of_the_user_data_folde
     assert new[-1].read_bytes() == downloaded, "the copy on the server is not the file the browser got"
     assert zipfile.ZipFile(new[-1]).testzip() is None
     assert not list(exports.glob(".*.tmp")), "no half-written file is left behind"
-    expect(loaded.locator("#shiny-notification-panel")).to_contain_text("A copy of this export was also written", timeout=20_000)
+    wait_notice_said(loaded, "A copy of this export was also written")
