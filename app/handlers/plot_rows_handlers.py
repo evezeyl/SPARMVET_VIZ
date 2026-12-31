@@ -60,6 +60,7 @@ WHY_NO_STEP = {      # beside "Show these rows", where the button is not (D-1799
     "broken": _NO_STEP + "the figure has a gap at {these}, and removing {them} would close it.",
     "axis": _NO_STEP + "the app knows no condition for the values this axis can show. Write the step in the Filters panel, or change the recipe.",
     "layer": _NO_STEP + "another layer draws {these}.",
+    "polygon": _NO_STEP + "each row is a corner of a polygon, and without {these} the shape can be another one.",
     "reasons": _NO_STEP + "there is more than one reason why {these} {are} not drawn.",
     "more": _NO_STEP + "the step would remove more rows than are counted here.",
     "partly": _NO_STEP + "the figure still draws part of {these}.",

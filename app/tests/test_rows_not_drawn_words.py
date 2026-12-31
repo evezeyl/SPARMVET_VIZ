@@ -132,3 +132,18 @@ def test_a_figure_with_several_lines_says_broken_for_the_rows_that_break_one(geo
     total = sum(len(rows) for rows in missing.values())
     if 0 < gaps < total:
         assert f"broken at {gaps} of them" in texts[0], texts
+
+
+# Known and left so: a gap with two causes keeps the general sentence of D-1508, which does not say "broken" (D-1511 has a sentence of its own for one cause only).
+@pytest.mark.parametrize("geom, empty_x, empty_y, said", [
+    ("path", [], [2, 4], "no neighbouring value to draw a line to"),
+    ("step", [3], [4], "no value in the column x; 1 has no value in the column y"),
+    ("path", [3], [4], "no value in the column x; 1 has no value in the column y"),
+], ids=["path, empty value and lone point", "step, x empty and y empty", "path, x empty and y empty"])
+def test_a_gap_with_two_causes_keeps_the_general_sentence(geom, empty_x, empty_y, said):
+    data = {"x": [float(i) for i in range(1, 9)], "y": [float(i) for i in range(1, 9)]}
+    for column, rows in (("x", empty_x), ("y", empty_y)):
+        for i in rows:
+            data[column][i] = None
+    [text], gaps = _figure(geom, data, {"x": "x", "y": "y"})
+    assert gaps > 0 and "broken" not in text and " not drawn: " in text and said in text, (gaps, text)

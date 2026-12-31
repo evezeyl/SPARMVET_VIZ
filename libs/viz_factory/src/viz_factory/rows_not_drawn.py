@@ -44,7 +44,9 @@ own settings over the author's while they are drawn, so that the same plot canno
 How the last four are told to the user is not decided (current_limits.md), so they are never added to the losses.
 
 A count that cannot be trusted is not given: an unknown geom, statistic, position or coordinate system, or a build that
-fails, gives `known = False` with the reason in `why_unknown`, never a number and never silence.
+fails, gives `known = False` with the reason in `why_unknown`, never a number and never silence. Its `layers` then hold nothing but
+`unheld`, and only where there are such rows: they are read before any statistic works, so they are known when a statistic fails
+on the very value the figure is refused for (a histogram with an infinite value), and for a plot that is not counted at all (a dot plot).
 """
 from __future__ import annotations
 
@@ -52,7 +54,7 @@ import copy
 import logging
 import types
 import warnings
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Optional
 
 import numpy as np
@@ -233,16 +235,32 @@ def rows_not_drawn(plot) -> PlotCount:
     The count is about a plot that can be drawn. Whether it can is told by the draw itself: a plot that fails there shows its
     error in place of a picture, and no count belongs beside it."""
     rows = 0
+    followed: list = []
     try:
         rows = len(plot.data) if plot.data is not None else 0
         _refuse_what_was_not_studied(plot)
-        return _watch(plot, rows)
+        return _watch(plot, rows, followed)
     except _CannotCount as why:
-        return PlotCount(known=False, why_unknown=str(why), rows=rows)
+        failed = PlotCount(known=False, why_unknown=str(why), rows=rows)
     except Exception as exc:   # any failure inside plotnine's internals: the honest answer is "not counted", with the reason
         logger.warning("the build of a plot could not be watched", exc_info=True)
         # The reason goes into an export: the kind of the error only, its text may hold a value of the data or a path.
-        return PlotCount(known=False, why_unknown="the build of the plot could not be watched", rows=rows, error_kind=type(exc).__name__)
+        failed = PlotCount(known=False, why_unknown="the build of the plot could not be watched", rows=rows, error_kind=type(exc).__name__)
+    return replace(failed, layers=_only_unheld(plot, rows, followed))
+
+
+def _only_unheld(plot, total: int, followed: list) -> tuple:
+    """For a plot that is not counted: its layers with `unheld` alone, or none when no row is of that kind. Where the plot was
+    refused a count before its build, it is built here for this one reading."""
+    if not followed:
+        try:
+            _watch(plot, total, followed)
+        except Exception as error:   # the count is already refused with its reason; here only what was read before the failure is kept
+            logger.debug("the build of a plot that is not counted stopped: %s", type(error).__name__)
+    if not any(layer.unheld for layer in followed):
+        return ()
+    return tuple(LayerCount(number=layer.number, component=layer.component, geom=layer.geom, stat=layer.stat, kind=_kind(layer),
+                            na_rm=bool(layer.lay.geom.params.get("na_rm", False)), unheld=layer.unheld) for layer in followed)
 
 
 def _refuse_what_was_not_studied(plot) -> None:
@@ -409,6 +427,8 @@ class _Layer:
     """What is known about one layer of the copy while it is built."""
     lay: object
     index: int
+    component: str          # the registered name of the component, and its number in the recipe
+    number: Optional[int]
     draws: str
     geom: str
     stat: str
@@ -526,16 +546,16 @@ def _copy_to_watch(plot):
     return watched
 
 
-def _watch(plot, total: int) -> PlotCount:
+def _watch(plot, total: int, followed: list) -> PlotCount:
+    """`followed` is filled with the layers of the copy, so that the caller still has what was read when the build fails."""
     names = _names_of_layers(plot)
     watched = _copy_to_watch(plot)
-    followed = []
     for index, lay in enumerate(watched.layers):
         geom = type(lay.geom).__name__
         if lay._data is not None or GEOMS[geom] == _NOTHING:
             continue   # a layer with data of its own (a line at a height, an annotation) draws no row of the table
         lay.mapping[ROW] = ROW
-        layer = _Layer(lay=lay, index=index, draws=GEOMS[geom], geom=geom, stat=type(lay.stat).__name__, blame=_Blame(total))
+        layer = _Layer(lay=lay, index=index, component=names[index][0], number=names[index][1], draws=GEOMS[geom], geom=geom, stat=type(lay.stat).__name__, blame=_Blame(total))
         _hook_layer(layer)
         followed.append(layer)
     _hook_layout(watched.layout, followed)
@@ -548,7 +568,7 @@ def _watch(plot, total: int) -> PlotCount:
             for layer in followed:
                 _reached(layer, "end")
             empty_panels = _empty_panels(watched.layout)
-            layers = tuple(_count_layer(layer, watched, empty_panels, *names[layer.index]) for layer in followed)
+            layers = tuple(_count_layer(layer, watched, empty_panels) for layer in followed)
     finally:
         np.random.set_state(random_state)
     return PlotCount(known=True, rows=total, layers=layers, empty_panels=tuple(sorted(empty_panels)))
@@ -944,9 +964,9 @@ def _empty_panels(layout) -> set:
     return empty
 
 
-def _count_layer(layer: _Layer, plot, empty_panels: set, component: str, number: Optional[int]) -> LayerCount:
+def _count_layer(layer: _Layer, plot, empty_panels: set) -> LayerCount:
     lay = layer.lay
-    counted = dict(number=number, component=component, geom=layer.geom, stat=layer.stat, kind=_kind(layer),
+    counted = dict(number=layer.number, component=layer.component, geom=layer.geom, stat=layer.stat, kind=_kind(layer),
                    na_rm=bool(lay.geom.params.get("na_rm", False)),
                   without_band=tuple(_numbers(rows) for rows in layer.bandless), split_by=layer.split_by, unheld=layer.unheld)
     layer.look(NOT_IN_SCALE)

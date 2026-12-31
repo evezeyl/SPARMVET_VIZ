@@ -89,7 +89,8 @@ class Line:
                                 # the figure is refused for their values (`keep`, D-1859). The figure is calculated again
                                 # without the rows: its axes, categories, panels, colours, sizes and jittered points can still change
     no_removal: str = ""        # where `can_remove` is empty, why: a value of `NO_REMOVAL_OF_CAUSE`, or "reasons" (several causes), "broken", "layer", "partly" (each row has one of its two
-                                # marks) or "shape" (the line is about a shape calculated from several rows: whether any of it is drawn is not said) or "axis" (no condition is known for what this axis holds)
+                                # marks) or "shape" (the line is about a shape calculated from several rows: whether any of it is drawn is not said), "axis" (no condition is known for what this axis holds)
+                                # or "polygon" (the rows are corners of a shape)
     keep: tuple = ()            # for a figure refused for values an axis has no place for: the conditions (operator, value, ends) a step could keep rows by, the first exact one is used; empty: "has a value"
 
 
@@ -159,6 +160,9 @@ def plot_lines(plot, origins_of: Optional[Callable[[Sequence[str]], dict]] = Non
 def sentences(count, plot, origins_of=None) -> list[Line]:
     """The lines for a count of `plot`. A layer that says `na_rm: true` is silent (D-1509)."""
     if not count.known:
+        refused = [(layer, _of_unheld(layer, count.rows)) for layer in count.layers]
+        if any(found for _, found in refused):   # the figure is refused: these rows are known, a count of the others says nothing
+            return _by_layer(count, refused)
         return [Line(f"{NOT_COUNTED} Reason: {count.why_unknown}.", why_not_counted=count.error_kind or count.why_unknown)]
     said = []   # (layer, its lines)
     for layer in count.layers:
@@ -167,10 +171,14 @@ def sentences(count, plot, origins_of=None) -> list[Line]:
             said.append((layer, refused + _of_layer(_without_unheld(layer), count.rows, plot, origins_of)))
         elif refused:      # `na_rm` is about missing values: a figure that is refused for a value says it all the same
             said.append((layer, refused))
+    return _by_layer(count, [(layer, [_without_removal_where_drawn(line, count) for line in found]) for layer, found in said])
+
+
+def _by_layer(count, said: list) -> list[Line]:
+    """The lines of the layers in `said` ((layer, its lines)) as they stand under the figure."""
     lines = [(layer, found) for layer, found in said if found]
     if not lines:
         return []
-    lines = [(layer, [_without_removal_where_drawn(line, count) for line in found]) for layer, found in lines]
     if len(said) == len(count.layers) and len(lines) == len(said) and len({tuple(found) for _, found in lines}) == 1:
         return lines[0][1]   # every layer says the same about the same rows: once
     if len(count.layers) == 1:
@@ -179,11 +187,14 @@ def sentences(count, plot, origins_of=None) -> list[Line]:
 
 
 def _without_removal_where_drawn(line: Line, count) -> Line:
-    """No removal is offered when a layer still draws one of the rows, or when the figure has a gap at one (removing the row would close it). Question 150 is open on both."""
+    """No removal is offered when a layer still draws one of the rows, when the figure has a gap at one (removing the row would close it), or in a figure with a polygon
+    (its rows are its corners: without one the shape is another). Question 150 is open on the first two."""
     if not line.can_remove:
         return line
     if line.keep:      # the figure is refused: nothing of it is drawn, so nothing can be joined or still be shown (D-1859)
         return line
+    if any(layer.geom == "geom_polygon" for layer in count.layers):
+        return replace(line, can_remove=(), no_removal="polygon")
     rows = set(line.rows)
     for layer in count.layers:
         lost = {row for loss in layer.losses for row in loss.rows}
@@ -262,7 +273,7 @@ def _axis_kind(trans: str) -> Optional[str]:
         return "log"
     if trans == "sqrt_trans":
         return "sqrt"
-    return "" if trans in ("NoneType", "identity_trans", "reverse_trans") else None
+    return "" if trans in ("NoneType", "identity_trans", "reverse_trans", "pseudo_log_trans") else None   # pseudo_log holds 0 and values below 0
 
 
 def _keeping(kind: Optional[str]) -> tuple:

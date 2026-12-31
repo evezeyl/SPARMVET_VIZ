@@ -361,3 +361,54 @@ def test_a_step_that_no_operator_writes_exactly_is_not_offered():
     [line] = [line for line in lines if line.rows == (1,)]
     more = pl.concat([table, pl.DataFrame({"x": [8.0], "y": [-INF]})])
     assert removable_columns(line, table, more.lazy()) == ((), "more")
+
+
+# -- a statistic that fails on the refused value, a plot that is not counted, another axis transformation (D-1859) ---------
+
+
+def _figure_of(mapping: dict, table: pl.DataFrame, layers):
+    return VizFactory().render(table.lazy(), {"plots": {"p": {"mapping": mapping, "layers": list(layers)}}}, "p")
+
+
+def _geom(name, **params):
+    return {"name": f"plotnine_{name}", "params": params}
+
+
+PSEUDO = _geom("scale_y_continuous", trans="pseudo_log")
+
+
+@pytest.mark.parametrize("mapping, layers", [
+    ({"x": "y"}, (_geom("geom_histogram"),)),
+    ({"x": "y"}, (_geom("geom_freqpoly"),)),
+    ({"x": "y"}, (_geom("geom_dotplot"),)),
+    ({"x": "x", "y": "y"}, (POINT, PSEUDO)),
+], ids=["histogram", "freqpoly", "dot plot", "pseudo_log"])
+@pytest.mark.parametrize("value", [INF, -INF], ids=["infinite", "minus infinite"])
+def test_an_infinite_value_has_its_row_and_its_step_whatever_the_statistic_does(mapping, layers, value):
+    table = _refused_table(value)
+    assert not _draws(_figure_of(mapping, table, layers))
+    [line] = [line for line in plot_lines(_figure_of(mapping, table, layers)) if "cannot show" in line.text]
+    assert line.rows == (1,) and removable_columns(line, table, table.lazy()) == (("y",), ""), line.text
+    op, chosen, closed = step_condition(line, "y", table)
+    left = table.filter(keep_missing(filter_condition("y", op, chosen, table.schema["y"], closed), "y", "keep"))
+    assert left.height == table.height - 1 and _draws(_figure_of(mapping, left, layers))
+
+
+def test_a_count_that_fails_for_another_reason_still_says_that_it_could_not_count():
+    """No row is refused: the sentence about the count stays."""
+    table = pl.DataFrame({"y": [1.0, 2.0, 3.0]})
+    [line] = plot_lines(_figure_of({"x": "y"}, table, (_geom("geom_dotplot"),)))
+    assert "could not count" in line.text and line.why_not_counted
+
+
+# -- a polygon: its rows are its corners ------------------------------------------------------------------------------------
+
+CORNERS = pl.DataFrame({"x": [0.0, 4.0, 4.0, 2.0, 0.0], "y": [0.0, 0.0, 4.0, None, 4.0]})
+
+
+@pytest.mark.parametrize("layers", [(_geom("geom_polygon"),), (_geom("geom_polygon"), POINT)], ids=["alone", "with points"])
+def test_no_removal_is_offered_in_a_figure_with_a_polygon(layers):
+    lines = [line for line in plot_lines(_figure_of({"x": "x", "y": "y"}, CORNERS, layers)) if line.rows]
+    assert lines and all(removable_columns(line, CORNERS, CORNERS.lazy()) == ((), "polygon") for line in lines), lines
+    [said] = P.prepare_buttons(["r", "s"], "p", 0, (), "polygon", one=True)
+    assert "corner of a polygon, and without this row the shape can be another one" in str(said)
