@@ -803,3 +803,23 @@ def test_offsets_become_lines_in_utf16_units():
     assert lines(source, [(start, start + 16)]) == [[2, 3]]
 
 
+def test_a_page_record_that_may_be_short_counts_as_not_recorded(tmp_path):
+    root, folder = tmp_path / "p", tmp_path / "run"
+    (root / "app/src/www").mkdir(parents=True)
+    folder.mkdir()
+    (root / JS).write_text(SCRIPT)
+    page = load("selection_page")
+    record = {"pages": 1, "ran": {JS: [[9, 40]]}, "all": {JS: [[9, 40]]}, "problems": []}
+
+    def read(**over):
+        (folder / "js.1.json").write_text(json.dumps({**record, **over}))
+        return bmap.read_page_record(folder, root, page)
+
+    ran, known = read()
+    assert list(known) == [JS] and ran == known and ran[JS]
+    assert read(problems=["a popup was opened"])[0] is None
+    assert read(pages=0)[0] is None
+    assert read(ran={"app/src/www/gone.js": [[0, 3]]})[0] is None
+    read()
+    (folder / "js.2.json").write_text('{"pages": 1, "ran"')                        # a process killed while writing
+    assert bmap.read_page_record(folder, root, page)[0] is None

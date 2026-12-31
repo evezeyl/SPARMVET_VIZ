@@ -12,6 +12,8 @@ It runs every browser test file (the list of `list_browser_tests.py`) in a proce
     every interpreter by `assets/scripts/selection_hook/sitecustomize.py` through COVERAGE_PROCESS_START), and
   - for each page script of `app/src/www/`, the functions the browser ran (the pytest plugin `selection_hook/page_coverage.py`; ledger D-1937), and
   - the non-Python files (recipes, app features, deployment, scripts, scripts' data) that those processes OPENED for reading (an audit hook of the same hook file).
+While it runs, the map is written after each file to `browser_map.unfinished.json` beside it (marked unfinished) and renamed at the end, so that a stopped run keeps
+what finished and the older map stays.
 The result is one JSON map: `tmpAI/test_selection/browser_map.json` in the main checkout (git-ignored scratch; a generated file, never edited, never a record). The
 map holds the commit it was made at. `select_browser_tests.py` reads it to say which browser test files a change can affect.
 
@@ -334,6 +336,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     js_functions: Dict[str, set] = {}
     commit = git(root, "rev-parse", "HEAD")
     map_path.parent.mkdir(parents=True, exist_ok=True)
+    unfinished_path = map_path.with_suffix(".unfinished.json")       # the older map stays in use until this run has finished
 
     def write_map(unfinished: bool) -> None:
         result = {"format": MAP_FORMAT, "commit": commit, "dirty": bool(dirty), "created": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -341,10 +344,10 @@ def main(argv: Optional[List[str]] = None) -> int:
                   "js_functions": {name: [list(x) for x in sorted(spans)] for name, spans in sorted(js_functions.items())}}
         tmp = map_path.with_suffix(".json.tmp")
         tmp.write_text(json.dumps(result, separators=(",", ":")), encoding="utf-8")
-        tmp.replace(map_path)
+        tmp.replace(unfinished_path)
 
     def stop(*_):
-        raise SystemExit("the map run was stopped; the map says it is unfinished")
+        raise SystemExit("the map run was stopped; what finished is in the .unfinished.json beside the map")
     previous = signal.signal(signal.SIGTERM, stop)
     try:
         write_map(True)
@@ -361,6 +364,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             elif record["status"] != "passed":
                 incomplete.append(f"{test_file}: {record['status']}")
         write_map(False)
+        unfinished_path.replace(map_path)
     finally:
         signal.signal(signal.SIGTERM, previous)
     print(f"map written: {map_path} (commit {commit[:8]}, {len(tests)} files, {round(time.time() - began, 1)} s); logs: {work}", file=sys.stderr)

@@ -7,7 +7,7 @@
 
 Proved: a page script is placed by its content however the page got it; what cannot be placed, a popup, a crashed page, a page with an open dialog or an endless script, a
 page closed without a read and a reload by the page mark the record, and none of them hangs or changes the test; the map run loads the recorder, ends a file over its time
-limit with its own processes only, and writes the map after every file.
+limit with its own processes only, and writes the map after every file, beside the older one until the run has finished.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_page_coverage_recorder.py -q
 """
@@ -21,6 +21,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
+
+pytest.importorskip("playwright")           # this file drives a browser: `list_browser_tests.py` puts it in the browser list
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / "assets" / "scripts"
@@ -237,6 +239,7 @@ def test_a_file_over_its_time_limit_is_ended_with_its_own_processes_and_the_map_
         assert code == 1 and time.time() - started < 80
         assert "FAILED app/tests/test_b_browser.py" in capsys.readouterr().out
         data = json.loads(path.read_text())
+        assert not (tmp_path / "map.unfinished.json").exists()
         assert data["unfinished"] is False and "over the time limit" in data["tests"]["app/tests/test_b_browser.py"]["status"]
         assert data["tests"]["app/tests/test_a_browser.py"]["status"] == "passed"
         child = int((root / "tmpAI/child.pid").read_text())
@@ -251,6 +254,7 @@ def test_a_map_of_a_run_that_stopped_holds_what_finished_and_selects_the_whole_l
     bmap, sel = load("build_browser_map"), load("select_browser_tests")
     root = git_project(tmp_path, {"app/tests/test_a_browser.py": GOOD, "app/tests/test_b_browser.py": STUCK})
     path = tmp_path / "map.json"
+    path.write_text("the older map")
     real = bmap.run_one
 
     def stop_at_the_second(r, test_file, *args):
@@ -260,6 +264,7 @@ def test_a_map_of_a_run_that_stopped_holds_what_finished_and_selects_the_whole_l
     monkeypatch.setattr(bmap, "run_one", stop_at_the_second)
     with pytest.raises(KeyboardInterrupt):
         bmap.main(["--project-root", str(root), "--map", str(path), "--work-dir", str(tmp_path / "work")])
-    data = json.loads(path.read_text())
+    assert path.read_text() == "the older map"
+    data = json.loads((tmp_path / "map.unfinished.json").read_text())
     assert data["unfinished"] is True and list(data["tests"]) == ["app/tests/test_a_browser.py"]
     assert "did not finish" in sel.map_problem(data, root, "HEAD", 7, datetime.now(timezone.utc))
