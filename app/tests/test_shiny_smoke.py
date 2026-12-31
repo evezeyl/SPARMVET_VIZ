@@ -38,16 +38,14 @@ OPENING_WAIT_MS = 120_000   # the opening of a recipe builds every table and dra
 # ---------------------------------------------------------------------------
 
 def _wait_session_groups_open(page: Page, label: str) -> None:
-    """Wait until no group of the session panel is still opening, so that a click on a card button reaches the button.
+    """Wait until no group of the session panel, and no panel of the left bar around it, is still folding, so that a click on a card button reaches the button.
 
-    A group opens with a height animation of about 350 ms (class `collapsing`). While it runs the button is already visible, and
-    a click on it can land on the card behind it: the page then never sends the click and no notice comes. The wait is for the
-    end of the animation, not a pause."""
+    A group opens with a height animation of about 350 ms (class `collapsing`). While it runs the button is already visible and slides down: a press begun then is released beside the
+    button, so the page never sends the click and no notice comes. Call it after the click that opens a group and before the press. The wait is for the end of the animation, not a pause."""
     try:
-        page.wait_for_function("() => !document.querySelector('#session_groups_accordion .accordion-collapse.collapsing')",
-                               timeout=10_000)
+        page.wait_for_function("() => !document.querySelector('#nav_accordion .accordion-collapse.collapsing')", timeout=10_000)
     except Exception as exc:  # noqa: BLE001
-        raise AssertionError(f"[{label}] a group of the session panel was still opening after 10 s") from exc
+        raise AssertionError(f"[{label}] a fold of the session panel was still moving after 10 s") from exc
 
 
 PLOT_READS = re.compile(r"^Plot reads T[123]")      # the badge names the place the plot reads (walk W2), never "Result"

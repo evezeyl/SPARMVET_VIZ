@@ -20,6 +20,7 @@ from app.tests.browser_view import clear_notices, confirm_and_add, notices_said,
 from app.tests.test_audit_add_browser import ADD, NEEDS_AUDIT, PANEL, REASON, reason_box
 from app.tests.test_audit_try_browser import back_to_a_clean_page, build_list_condition, enter_audit, press_try, ready, tables, world  # noqa: F401
 from app.tests.test_lineage_view_browser import _line
+from app.tests.test_shiny_smoke import _wait_session_groups_open
 
 QUESTION = "has no step. Leave it out?"
 
@@ -53,6 +54,7 @@ def _press_restore(page: Page) -> None:
             if "collapsed" in (items.nth(k).get_attribute("class") or ""):
                 items.nth(k).click()
                 wait_shiny(page)
+    _wait_session_groups_open(page, "restore")      # the app can be quiet while a group still folds, and a press then reaches no button
     card.click()
     wait_shiny(page, 60_000)
 

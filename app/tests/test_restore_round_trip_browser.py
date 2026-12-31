@@ -22,6 +22,7 @@ from app.tests.test_audit_save_restore_browser import RECIPE, _open, _saves, dev
 from app.tests.test_audit_try_browser import enter_audit, tables, world  # noqa: F401
 from app.tests.test_export_download import _download
 from app.tests.test_home_no_recipe_at_start_browser import _App, _deployment
+from app.tests.test_shiny_session_restore import _show_card
 from app.tests.test_shiny_smoke import _choose_recipe, _open_app
 
 ANSWERS_THE_SESSION_LIST = True      # D-1058: `_open` starts a new session by hand
@@ -55,10 +56,8 @@ def _restore_card(page: Page, saved: str) -> None:
     """Restore on the card of the session `saved` in the open Session panel (its group is opened first)."""
     restore = page.locator(f"button[id^='session_restore_'][id*='{saved}']")
     expect(restore).to_have_count(1, timeout=30_000)
-    group = page.locator("#session_groups_accordion .accordion-item").filter(has=restore).first.locator(".accordion-button")
-    if group.count() and group.get_attribute("aria-expanded") != "true":
-        group.click()
-    restore.first.click()
+    _show_card(page, "restore", f"button[id^='session_restore_'][id*='{saved}']")      # opened and still: a press during the fold reaches no button
+    restore.click()
 
 
 def test_a_filter_and_a_dropped_column_come_back_after_restore_and_the_export_holds_the_same_table(page: Page, dev_app, tables, world, tmp_path):  # noqa: F811

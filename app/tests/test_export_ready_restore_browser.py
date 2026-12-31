@@ -19,6 +19,7 @@ from app.tests.test_audit_add_browser import ADD, ADD_NOTICE, REASON, reason_box
 from app.tests.test_audit_try_browser import PANEL, RECIPE, build_condition, enter_audit, press_try, tables, world  # noqa: F401
 from app.tests.test_home_no_recipe_at_start_browser import _App, _deployment
 from app.tests.test_shiny_export_fields_per_session import _LATE_SESSION, BTN, _download, _readme, _set
+from app.tests.test_shiny_session_restore import _show_card
 from app.tests.test_shiny_smoke import _choose_recipe, _open_app, _open_filters_panel, _wait_shiny
 
 ANSWERS_THE_SESSION_LIST = True      # the test clicks the session buttons itself
@@ -53,9 +54,7 @@ def _restore_from_card(page: Page, session_id: str) -> None:
         page.locator("#nav_accordion .accordion-button").filter(has_text="Session").first.click()
         wait_shiny(page)
     expect(button).to_have_count(1, timeout=30_000)
-    group = page.locator("#session_groups_accordion .accordion-item").filter(has=button).first.locator(".accordion-button")
-    if group.get_attribute("aria-expanded") != "true":
-        group.click()
+    _show_card(page, "restore", f"button#session_restore_{session_id}")      # opened and still: a press during the fold reaches no button
     button.click()
 
 

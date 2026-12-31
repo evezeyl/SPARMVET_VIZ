@@ -13,7 +13,7 @@ from playwright.sync_api import Page, expect
 from app.tests.browser_view import clear_notices, notices_said, open_left_panel, refuse_error_notices, set_mode, show_place, stage_condition, try_staged, wait_notice_said, wait_shiny
 from app.tests.test_audit_add_browser import ADD, CARDS
 from app.tests.test_audit_save_restore_browser import RECIPE, _open, dev_app  # noqa: F401
-from app.tests.test_shiny_smoke import _choose_recipe
+from app.tests.test_shiny_smoke import _choose_recipe, _wait_session_groups_open
 
 ANSWERS_THE_SESSION_LIST = True
 
@@ -44,6 +44,7 @@ def _card_button(page: Page, prefix: str):
     group = page.locator("#session_groups_accordion .accordion-item").filter(has=button).first.locator(".accordion-button")
     if group.count() and group.get_attribute("aria-expanded") != "true":
         group.click()
+    _wait_session_groups_open(page, prefix)      # a press during the fold reaches no button
     expect(button).to_be_visible()
     return button
 
