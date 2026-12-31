@@ -173,6 +173,21 @@ def test_a_folder_replaced_by_a_link_stops_the_bundle(tmp_path, target):
     assert "\n" not in str(refused.value) and not (tmp_path / "out/data/table.tsv").exists()
 
 
+@pytest.mark.skipif(os.name == "nt", reason="symbolic links")
+@pytest.mark.parametrize("target", ["not_there", "empty"])
+def test_a_folder_replaced_by_a_broken_or_empty_link_stops_the_bundle(tmp_path, target):
+    """The tracked file is not there behind such a link: it is refused by name, not left out without a word."""
+    tree = tmp_path / "app_checkout"
+    _plant(tree, ["data/table.tsv"])
+    subprocess.run(["git", "init", "-q"], cwd=tree, check=True)
+    subprocess.run(GIT + ["add", "data"], cwd=tree, check=True)
+    shutil.rmtree(tree / "data")
+    (tmp_path / "empty").mkdir()
+    (tree / "data").symlink_to(tmp_path / target)
+    with pytest.raises(build.BuildError, match="data/table.tsv is reached through a symbolic link"):
+        build.copy_tracked(tree, tmp_path / "out")
+
+
 def test_the_app_starts_from_the_bundle_folder_alone(tmp_path, monkeypatch):
     """Nothing the app needs at start is missing from the list: it is imported with the bundle folder as the only source of the app."""
     monkeypatch.setattr(build, "uv_run", _fake_wheels)

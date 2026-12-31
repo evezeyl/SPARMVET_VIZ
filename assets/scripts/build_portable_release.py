@@ -575,9 +575,9 @@ def copy_tracked(root: Path, dest: Path) -> None:
         source = root / name
         if source.is_symlink():
             raise BuildError(f"{name} is a tracked symbolic link: it could bring a file git does not track into the bundle. Nothing was built.")
+        if source.resolve() != root.resolve() / name:     # a folder of its path is a link now: the content lies elsewhere (outside the project, among untracked files) or is not there
+            raise BuildError(f"{name} is reached through a symbolic link: its real place is {source.resolve()}. Nothing was built.")
         if source.is_file():                              # a tracked file that was removed in the working folder is not sent
-            if source.resolve() != root.resolve() / name:     # a folder of its path is a link now: the content lies somewhere else, outside the project or among the files git does not track
-                raise BuildError(f"{name} is reached through a symbolic link: its real place is {source.resolve()}. Nothing was built.")
             (dest / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, dest / name)
 
