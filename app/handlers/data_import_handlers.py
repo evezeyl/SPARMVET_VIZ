@@ -484,7 +484,7 @@ def define_data_import_server(input, output, session, *,
             return
 
         # Every table that now reads a kept copy is refreshed; HOME's sync reads the per-session mapping and records the upload in the session (S4, S5)
-        changed, left = refresh_replaced(outcome, data_analysis_recipe_id, anchor_dir, bootloader.set_cached_asset)
+        changed, left = refresh_replaced(outcome, data_analysis_recipe_id, anchor_dir)
         if changed and data_refresh_trigger is not None:
             data_refresh_trigger.set(data_refresh_trigger.get() + 1)
         if recipe_run_version is not None and was_waiting:

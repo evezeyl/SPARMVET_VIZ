@@ -168,7 +168,6 @@ PLACES: Tuple[EnginePlace, ...] = tuple(_place(*row) for row in (
     (_U + "hashing.py", _P, TABLE_LIBRARY, "reads Parquet metadata; it imports Polars but does not use it"),
     (_U + "table_compare.py", _P, TABLE_LIBRARY, "compares two collected Polars tables: counted whole-row diff, key check and paired view"),
     ("app/src/main.py", _G, MIXED, "chooses the matplotlib backend the app draws with, before anything draws"),
-    ("app/src/server.py", _P, TABLE_LIBRARY, "reads the stored tier 1 table with a Polars Parquet scan"),
     ("app/handlers/gallery_handlers.py", _P, TABLE_LIBRARY, "shows a Polars table with the error when an example cannot load"),
     ("app/handlers/test_lab_handlers.py", _P, TABLE_LIBRARY, "reads uploaded files with Polars for the TEST_LAB tools"),
     ("app/modules/audit_run.py", _P, TABLE_LIBRARY, "reads the stored Polars tables of an audit copy with Parquet scans, counts their rows and compares two tables; hands out the lazy table a plot reads"),

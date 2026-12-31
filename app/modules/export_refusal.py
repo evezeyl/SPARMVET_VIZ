@@ -1,7 +1,7 @@
 """
 @deps
 provides: function:export_refusal, function:unavailable_export_text (GATE-GAP-1)
-consumes: app/modules/data_analysis_recipe_validator.py (rejected_recipe_text)
+consumes: app/modules/data_analysis_recipe_validator.py (rejected_recipe_text), libs/utils/src/utils/zip_write.py (ZipWriter)
 consumed_by: app/handlers/export_handlers.py (export_bundle_download), app/tests/test_export_refusal.py
 doc: .claude/design/export_specification.md, .claude/knowledge/architecture_decisions.md#ADR-094
 @end_deps
@@ -13,10 +13,10 @@ Not available means: the recipe failed the load gate (ADR-094) after its files c
 missing include, a YAML syntax error) in the moment before the next gate check.
 """
 import io
-import zipfile
 
 from app.modules.data_analysis_recipe_validator import rejected_recipe_text
 from app.modules.import_switch import NO_SESSION_PANEL
+from utils.zip_write import ZipWriter
 
 
 def _session_cannot_run(error) -> bool:
@@ -70,6 +70,6 @@ def export_refusal(bootloader, recipe_id: str, error, notify) -> bytes | None:
         notify(f"Export not created: the data analysis recipe '{recipe_id}' is not available (it failed its checks). "
                "It has to be corrected first; then export again.", type="error", duration=None)
     buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, mode="w") as archive:
+    with ZipWriter(buffer) as archive:
         archive.writestr("EXPORT_NOT_CREATED.txt", text)
     return buffer.getvalue()
