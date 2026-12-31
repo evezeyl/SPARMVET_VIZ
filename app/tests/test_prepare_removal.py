@@ -4,20 +4,30 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_prepare_removal.py
 """
 import dataclasses
 import io
+import json
 from types import SimpleNamespace
 
 import matplotlib
+import matplotlib.pyplot as plt
 import polars as pl
 import pytest
+import yaml
 from shiny import reactive
 
 from app.handlers import plot_rows_handlers as P
 from app.modules.audit_try import KIND_DROP, KIND_FILTER
-from app.modules.prepare_removal import removable_columns
+from app.modules.prepare_removal import removable_columns, step_condition
+from app.modules.session_manager import make_audit_step
+from app.modules.t3_audit_engine import audit_params_from_row
 from app.handlers.trial_handlers import RECALCULATED as P_RECALCULATED
 from app.shared.plot_rows_line import NO_REMOVAL_OF_CAUSE, _removal_of, plot_lines
 from app.tests.test_trial_panel_dependencies import _record, _set, _world
+from transformer.data_wrangler import DataWrangler
+from utils.errors import VisualizationError
 from utils.filter_values import HAS_VALUE, filter_condition
+from utils.missing_values import keep_missing
+from utils.t3_translator import translate_t3_node
+from viz_factory.checked_plot import draw_checked
 from viz_factory import rows_not_drawn as rnd
 from viz_factory.viz_factory import VizFactory
 
@@ -95,22 +105,23 @@ def test_a_step_that_would_remove_more_than_the_line_counts_is_not_offered():
 class Button:
     """`define_prepare_removal_server` with the values HOME hands it, on the figure of `TABLE`; the plot "p" reads the place "T1:t"."""
 
-    def __init__(self, monkeypatch, *, shown="P:p", chosen=(), audit=True, trial=None, rows=()):
+    def __init__(self, monkeypatch, *, shown="P:p", chosen=(), audit=True, trial=None, rows=(), table=TABLE, layers=(POINT,)):
         self.effects, self.notes, self.stamp, self.shown = {}, [], ("recipe", "data"), shown
         monkeypatch.setattr(reactive, "event", lambda *a, **k: (lambda fn: fn))
         monkeypatch.setattr(reactive, "Effect", lambda fn=None, **k: self.effects.setdefault(fn.__name__, fn) if fn else (lambda f: self.effects.setdefault(f.__name__, f)))
         monkeypatch.setattr(P, "request_to_show", lambda place, *a: SimpleNamespace(place=place, problem=""))
-        figure = _figure()
+        figure = _figure(table, layers=layers)
         picture = SimpleNamespace(figure=figure, not_drawn=tuple(plot_lines(figure)))
-        built = SimpleNamespace(table=TABLE.lazy(), spec={})
-        values = {P.PREPARE_CLICK: ["r", "s", "p", 0, "y"], "lineage_chosen": list(chosen)}
+        built = SimpleNamespace(table=table.lazy(), spec={})
+        number = next(i for i, line in enumerate(picture.not_drawn) if "y" in line.can_remove and ("cannot show" in line.text or table is TABLE))
+        values = {P.PREPARE_CLICK: ["r", "s", "p", number, "y"], "lineage_chosen": list(chosen)}
         inputs = type("Inputs", (), {"__getitem__": lambda _s, k: (lambda: values[k])})()
         self.pending, self.trial = reactive.Value(list(rows)), reactive.Value(trial)
         item = SimpleNamespace(get=lambda: self.shown, set=self._show)
         self.offer = P.define_prepare_removal_server(
             inputs, lambda fn: fn, None, pending_filters=self.pending, shown_item=item, trial_state=self.trial, in_audit=lambda: audit,
             figures={"p": (lambda: picture, lambda: built)}, click_is_open=lambda *a: True, notify=lambda words, **k: self.notes.append(words),
-            open_graph=lambda: SimpleNamespace(plot_from=lambda p: "T1:t"), lineage_calc=lambda: ("lineage", ""), table_at=lambda place: TABLE.lazy(),
+            open_graph=lambda: SimpleNamespace(plot_from=lambda p: "T1:t"), lineage_calc=lambda: ("lineage", ""), table_at=lambda place: table.lazy(),
             shown_place=lambda: self.shown, view_key=lambda: ("view", self.shown), stamp=lambda: self.stamp, safe_input=lambda i, k, d=None: values.get(k, d),
             place_name=lambda place: "t: T1")
 
@@ -219,7 +230,7 @@ def _trial_entry(monkeypatch, row) -> str:
         return str(world.found["trial_entry_ui"]())
 
 
-@pytest.mark.parametrize("why, words", [("broken", "broken at these rows"), ("layer", "another layer draws"), ("reasons", "more than one reason"),
+@pytest.mark.parametrize("why, words", [("broken", "a gap at these rows"), ("layer", "another layer draws"), ("reasons", "more than one reason"),
                                         ("more", "more rows than are counted"), ("trial", "being tried"), ("", "cannot tell")])
 def test_where_no_step_can_be_prepared_one_line_says_why(why, words):
     [line] = P.prepare_buttons(["r", "s"], "p", 0, (), why)
@@ -234,8 +245,8 @@ def test_a_button_names_its_column_when_the_line_has_more_than_one_empty_column(
 @pytest.mark.parametrize("cause", rnd._ORDER)
 def test_every_cause_of_rows_not_drawn_has_its_own_answer_about_the_step(cause):
     assert cause in NO_REMOVAL_OF_CAUSE, "a new cause needs its line: add it to NO_REMOVAL_OF_CAUSE and, when it has a code of its own, to WHY_NO_STEP"
-    layer = SimpleNamespace(kind=rnd.ROWS)
-    found = _removal_of(layer, [SimpleNamespace(cause=cause, columns=("y",))])
+    layer = SimpleNamespace(kind=rnd.ROWS, broken=())
+    found = _removal_of(layer, [SimpleNamespace(cause=cause, columns=("y",), rows=(1,))])
     if cause == rnd.NO_VALUE:
         assert found == {"can_remove": ("y",)}
         return
@@ -266,7 +277,7 @@ def test_a_calculated_shape_is_not_said_to_be_partly_drawn(scale):
 
 def test_a_step_that_would_empty_rows_the_line_does_not_count_is_said_to_remove_more():
     table = pl.DataFrame({"y": [1.0, None, None]})
-    line = SimpleNamespace(can_remove=("y",), rows=(1,), no_removal="")
+    line = SimpleNamespace(can_remove=("y",), rows=(1,), no_removal="", keep=())
     assert removable_columns(line, table, table.lazy()) == ((), "more")
     drawn = pl.DataFrame({"y": [1.0, 2.0]})      # every empty value is outside the filter of the plot
     assert removable_columns(line, drawn, table.lazy()) == ((), "more")
@@ -292,3 +303,112 @@ def test_the_buttons_of_a_line_with_one_row_name_one_row():
     assert "Show this row<" in str(P.show_rows_button(["r", "s"], "p", 0, one=True)) and "Show these rows<" in str(P.show_rows_button(["r", "s"], "p", 0))
     assert "removes this row<" in str(P.prepare_buttons(["r", "s"], "p", 0, ("y",), "", one=True)[0])
     assert "removes the row with no value in y<" in str(P.prepare_buttons(["r", "s"], "p", 0, ("y",), "", of_several=True, one=True)[0])
+
+
+# -- a figure that is refused for values an axis has no place for (D-1859) ------------------------------------------------
+
+INF = float("inf")
+LOG = {"name": "plotnine_scale_y_log10", "params": {}}
+SQRT = {"name": "plotnine_scale_y_sqrt", "params": {}}
+REFUSED = [(value, extra, geom) for geom in (POINT, LINE) for value, extra in
+           [(0.0, (LOG,)), (-1.0, (LOG,)), (INF, (LOG,)), (-INF, (LOG,)), (-1.0, (SQRT,)), (-INF, (SQRT,)), (INF, ()), (-INF, ())]]
+
+
+def _refused_table(value) -> pl.DataFrame:
+    """One value the axis may refuse, one empty value, one NaN and four that any axis holds."""
+    return pl.DataFrame({"x": [float(i) for i in range(1, 8)], "y": [2.0, value, 3.0, None, float("nan"), 5.0, 1.0]})
+
+
+def _draws(figure) -> bool:
+    try:
+        plt.close(draw_checked(figure))
+    except VisualizationError:
+        return False
+    return not getattr(figure._sparmvet, "shown_as_message", False)
+
+
+@pytest.mark.parametrize("value, extra, geom", REFUSED, ids=[f"{v}-{e[0]['name'].split('_')[-1] if e else 'linear'}-{g['name'].split('_')[-1]}" for v, e, g in REFUSED])
+def test_a_refused_figure_offers_a_step_that_removes_the_refused_row_alone_and_then_it_is_drawn(value, extra, geom):
+    table = _refused_table(value)
+    assert not _draws(_figure(table, layers=(geom, *extra))), "the figure is refused, or the test is about nothing"
+    lines = plot_lines(_figure(table, layers=(geom, *extra)))
+    [line] = [line for line in lines if line.rows == (1,)]
+    assert "cannot show" in line.text and removable_columns(line, table, table.lazy()) == (("y",), ""), line.text
+    op, chosen, closed = step_condition(line, "y", table)
+    left = table.filter(keep_missing(filter_condition("y", op, chosen, table.schema["y"], closed), "y", "keep"))
+    assert left.height == table.height - 1 and left["y"].null_count() == 1 and left["y"].is_nan().sum() == 1, "the rows without a value stay"
+    assert _draws(_figure(left, layers=(geom, *extra)))
+
+
+@pytest.mark.parametrize("value, extra", [(0.0, (LOG,)), (INF, ()), (-INF, (LOG,))], ids=["zero on log", "infinite", "minus infinite on log"])
+def test_the_step_of_a_refused_figure_is_the_same_after_it_is_saved_and_written_as_a_recipe(monkeypatch, value, extra):
+    """Staged by the button, sent as an audit step, saved as JSON (session), written as YAML (audit recipe) and applied by the recipe's own action."""
+    table = _refused_table(value)
+    button = Button(monkeypatch, table=table, layers=(POINT, *extra))
+    button.run("_prepare", "_stage")
+    [row] = button.rows()
+    node = make_audit_step("filter_row", audit_params_from_row(row), reason="no place on the axis", primary_key_warning=False)
+    node = json.loads(json.dumps(node))
+    steps = yaml.safe_load(yaml.safe_dump(translate_t3_node(node)))
+    left = DataWrangler().run(table.lazy(), steps).collect()
+    assert left.height == table.height - 1 and _draws(_figure(left, layers=(POINT, *extra))), steps
+
+
+def test_a_step_that_no_operator_writes_exactly_is_not_offered():
+    """A column that holds a refused value and, outside the figure's rows, one that the condition would also remove."""
+    table = _refused_table(INF)
+    lines = plot_lines(_figure(table, layers=(POINT,)))
+    [line] = [line for line in lines if line.rows == (1,)]
+    more = pl.concat([table, pl.DataFrame({"x": [8.0], "y": [-INF]})])
+    assert removable_columns(line, table, more.lazy()) == ((), "more")
+
+
+# -- a statistic that fails on the refused value, a plot that is not counted, another axis transformation (D-1859) ---------
+
+
+def _figure_of(mapping: dict, table: pl.DataFrame, layers):
+    return VizFactory().render(table.lazy(), {"plots": {"p": {"mapping": mapping, "layers": list(layers)}}}, "p")
+
+
+def _geom(name, **params):
+    return {"name": f"plotnine_{name}", "params": params}
+
+
+PSEUDO = _geom("scale_y_continuous", trans="pseudo_log")
+
+
+@pytest.mark.parametrize("mapping, layers", [
+    ({"x": "y"}, (_geom("geom_histogram"),)),
+    ({"x": "y"}, (_geom("geom_freqpoly"),)),
+    ({"x": "y"}, (_geom("geom_dotplot"),)),
+    ({"x": "x", "y": "y"}, (POINT, PSEUDO)),
+], ids=["histogram", "freqpoly", "dot plot", "pseudo_log"])
+@pytest.mark.parametrize("value", [INF, -INF], ids=["infinite", "minus infinite"])
+def test_an_infinite_value_has_its_row_and_its_step_whatever_the_statistic_does(mapping, layers, value):
+    table = _refused_table(value)
+    assert not _draws(_figure_of(mapping, table, layers))
+    [line] = [line for line in plot_lines(_figure_of(mapping, table, layers)) if "cannot show" in line.text]
+    assert line.rows == (1,) and removable_columns(line, table, table.lazy()) == (("y",), ""), line.text
+    op, chosen, closed = step_condition(line, "y", table)
+    left = table.filter(keep_missing(filter_condition("y", op, chosen, table.schema["y"], closed), "y", "keep"))
+    assert left.height == table.height - 1 and _draws(_figure_of(mapping, left, layers))
+
+
+def test_a_count_that_fails_for_another_reason_still_says_that_it_could_not_count():
+    """No row is refused: the sentence about the count stays."""
+    table = pl.DataFrame({"y": [1.0, 2.0, 3.0]})
+    [line] = plot_lines(_figure_of({"x": "y"}, table, (_geom("geom_dotplot"),)))
+    assert "could not count" in line.text and line.why_not_counted
+
+
+# -- a polygon: its rows are its corners ------------------------------------------------------------------------------------
+
+CORNERS = pl.DataFrame({"x": [0.0, 4.0, 4.0, 2.0, 0.0], "y": [0.0, 0.0, 4.0, None, 4.0]})
+
+
+@pytest.mark.parametrize("layers", [(_geom("geom_polygon"),), (_geom("geom_polygon"), POINT)], ids=["alone", "with points"])
+def test_no_removal_is_offered_in_a_figure_with_a_polygon(layers):
+    lines = [line for line in plot_lines(_figure_of({"x": "x", "y": "y"}, CORNERS, layers)) if line.rows]
+    assert lines and all(removable_columns(line, CORNERS, CORNERS.lazy()) == ((), "polygon") for line in lines), lines
+    [said] = P.prepare_buttons(["r", "s"], "p", 0, (), "polygon", one=True)
+    assert "corner of a polygon, and without this row the shape can be another one" in str(said)

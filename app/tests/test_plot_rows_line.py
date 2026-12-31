@@ -88,7 +88,7 @@ def test_origins_are_not_asked_when_no_value_is_empty():
 
 @pytest.mark.parametrize("geom, text", [
     ("line", "1 row has no value in the column y: the line is broken there."),
-    ("area", "1 row has no value in the column y: the area is drawn straight across them."),
+    ("area", "1 row has no value in the column y: the area is drawn straight across it."),
     ("smooth", "1 row has no value in the column y: the curve is calculated without it."),
 ])
 def test_an_empty_value_in_a_line_an_area_or_a_curve_has_its_own_words(geom, text):
