@@ -2,7 +2,7 @@
 
 Run (qa app features): PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_audit_tier_views_browser.py -q
 
-What a person sees on the demo `1_test_data_ST22_dummy`, plot "AMR Heatmap": a filter `identity < 99` written at tier 1 of ResFinder with a reason (Try, then Add to audit pipeline), then
+What a person sees on the demo `1_test_data_ST22_dummy`, plot "AMR Heatmap": a filter `identity < 99` written at tier 1 of ResFinder with a reason (Try, then Confirm and add), then
 - in Audit mode the table shown at T1:ResFinder (chosen in Path of the data and shown, slice 3a) is the AUDITED table (fewer rows than the original) and its badge says "Viewing: T1, audited";
 - a table the step does not change keeps the original: the badge of the MLST plot's T1 view says "Viewing: T1, original" and "no audit step changes this table";
 - switching to Exploration shows the ORIGINAL table again (the original row count) and the old badge;

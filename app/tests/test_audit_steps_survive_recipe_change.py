@@ -4,7 +4,7 @@ Run (qa app features):
     PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_audit_steps_survive_recipe_change.py -q
 
 # @deps
-# consumes: app/handlers/home_theater.py (the audit steps in the state of HOME, the recipe selector), app/handlers/trial_handlers.py (Try and Add to audit pipeline), app/handlers/audit_stack.py (the cards), app/tests/browser_view.py
+# consumes: app/handlers/home_theater.py (the audit steps in the state of HOME, the recipe selector), app/handlers/trial_handlers.py (Try and Confirm and add), app/handlers/audit_stack.py (the cards), app/tests/browser_view.py
 # doc: .claude/design/spaces/HOME.md sections 8, 11, 13, .claude/knowledge/decision_ledger.md (D-0712, D-0302; D-0317 is retired)
 # @end_deps
 

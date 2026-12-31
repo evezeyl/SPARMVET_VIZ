@@ -269,7 +269,7 @@ def give_a_value(page: Page) -> None:
     wait_shiny(page)
 
 
-# -- the one way to create an audit step (FLOW-3): stage a condition or a drop, Try, (mark), reason, Add to audit pipeline ----------------------------------
+# -- the one way to create an audit step (FLOW-3): stage a condition or a drop, Try, (mark), reason, Confirm and add ----------------------------------
 ADD_NOTICE = "Step added to the audit pipeline at"
 
 

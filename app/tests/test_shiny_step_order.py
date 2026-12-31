@@ -157,7 +157,7 @@ def _press(page: Page, selector: str) -> None:
 
 
 def _confirm_and_apply(page: Page, reason: str, nodes: int) -> None:
-    """FLOW-3: the staged step is TRIED, the reason is written and "Add to audit pipeline" adds it (the scope dialog and the Apply of the old way are gone). `nodes`: how many places the notice names."""
+    """FLOW-3: the staged step is TRIED, the reason is written and "Confirm and add" adds it (the scope dialog and the Apply of the old way are gone). `nodes`: how many places the notice names."""
     from app.tests.browser_view import add_to_pipeline, try_staged
     try_staged(page)
     add_to_pipeline(page, reason, expected_places=1)

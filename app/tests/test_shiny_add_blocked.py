@@ -1,7 +1,7 @@
-"""Add to audit pipeline pressed before the button was drawn locked again: the page stays alive, the user is told, nothing is added
+"""Confirm and add pressed before the button was drawn locked again: the page stays alive, the user is told, nothing is added
 (APPLY-BLOCKED-1 of the old Apply, ported to the one way of FLOW-3; D-0050, D-0099, D-0672).
 
-"Add to audit pipeline" is disabled while the reason is empty. A click that arrives before the button is redrawn reaches `trial_handlers._add` with no
+"Confirm and add" is disabled while the reason is empty. A click that arrives before the button is redrawn reaches `trial_handlers._add` with no
 reason: it must tell the user in one plain line, add nothing, keep the trial and the page alive. The click is forced here as a too-fast user would make
 it: the page removes the `disabled` attribute and clicks. Then the reason is typed and Add adds the step.
 

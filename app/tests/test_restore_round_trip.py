@@ -2,7 +2,7 @@
 
 WHY: a session is only worth keeping when it gives back what was saved. A step that comes back changed, or does not come back, changes a result silently.
 
-What is the app's own here: HOME's `define_server`, run headless (`home_harness.Home`), and with it the handlers of the buttons Try and "Add to audit pipeline" (`trial_handlers`), the bin
+What is the app's own here: HOME's `define_server`, run headless (`home_harness.Home`), and with it the handlers of the buttons Try and "Confirm and add" (`trial_handlers`), the bin
 (`audit_stack`), Reshuffle (`home_theater`), Restore and Import (`session_handlers`) and the export download (`export_handlers`). A click is a value in the input, followed by a call of the effect.
 The clicks in the browser are in `test_restore_round_trip_browser.py`.
 

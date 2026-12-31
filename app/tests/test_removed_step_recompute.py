@@ -93,7 +93,7 @@ def world(tmp_path):
 
 
 def drop_sample(place, sample, node_id=None, reason=None):
-    """A node as "Add to audit pipeline" writes it: remove one sample at `place`."""
+    """A node as "Confirm and add" writes it: remove one sample at `place`."""
     return make_audit_step("filter_row", {"column": "sample_id", "op": "ne", "value": sample, "na": "keep"}, reason=reason or f"drop {sample} at {place}", place=place,
                            started_from="subtab_p_join", node_id=node_id)
 

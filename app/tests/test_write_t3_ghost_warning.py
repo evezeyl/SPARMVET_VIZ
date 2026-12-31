@@ -3,7 +3,7 @@
 Before this fix: a failed T3 ghost save built a full PipelineError, printed it to the
 server console, and returned nothing — the user had no way to know their T3 state
 would not survive a page refresh. Now it returns a warning string (problem + fix) that
-the callers ("Add to audit pipeline" in trial_handlers, the removal of a step in audit_stack) show via _notify. This test covers
+the callers ("Confirm and add" in trial_handlers, the removal of a step in audit_stack) show via _notify. This test covers
 the pure function in isolation; the caller wiring is exercised indirectly by the
 browser tests of the Add (`test_audit_add_browser.py`).
 """
