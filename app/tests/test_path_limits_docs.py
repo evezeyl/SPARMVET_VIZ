@@ -57,7 +57,7 @@ def test_the_check_can_fail_a_changed_constant_is_seen(monkeypatch):
 def test_the_readme_of_the_release_zip_says_how_to_avoid_a_path_too_long():
     """The limits page is not in the zip, so the tester guide itself has to give the advice."""
     text = (ROOT / "docs" / "deployment" / "_tester_guide.md").read_text(encoding="utf-8")
-    for advice in (f"{path_length.WINDOWS_MAX_PATH} characters", "Unzip it into a short folder", "Path too long"):
+    for advice in (f"{path_length.WINDOWS_MAX_PATH + 1} characters", "Unzip it into a short folder", "Path too long"):      # the limit of Windows counts the end mark
         assert advice in text, advice
 
 
