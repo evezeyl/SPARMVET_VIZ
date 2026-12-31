@@ -606,3 +606,7 @@ Sorted out of `tasks.md` on 2026-12-31. Nothing here is built before Eve has rev
 ## Archive pointers
 
 - [ ] **EXPORT-OPEN-AGAIN-LATE** `[sonnet/low]` (2026-12-31, `tmpAI/reports/list24_f1.md`): when the user leaves the Export panel before the new session arrives, "The export fields are open again." is said only by the fallback wait, 5 s of idle server late. Option: `onSession` calls `sayLock()` in that branch and clears the timer.
+
+## Added 2026-12-31, after merge 27
+
+- [ ] **SPEED-TABLE-BUILD-READS-ALL-SOURCES** `[sonnet/medium]`: measured 2026-11-20 (`tmpAI/panel/column_tracking/OPENING_BUILD_figures.md`): every table build reads all source tables of the recipe again (the demo recipe: 3.3 s for 1 MB), and the keys are recomputed for every table when a caller does not hand them over (second open 1.27 s where 0.08 s is enough). To repair with the opening build (D-0326). PART DONE 2026-12-31 (branch `task/table-reads`): counted in the app on the demo recipe; one build of a join and the report of the ids now read the ids of the other tables once (file reads: first opening 1903 to 1459, second 340 to 184). A build already reads only its own source tables. Left, not built (`tmpAI/reports/table_reads.md`): the keys are computed again before and after every table build and on every request for an audited table (most of the reads left); the plan of the places and the data check of a chosen recipe still read the ids once per table.
