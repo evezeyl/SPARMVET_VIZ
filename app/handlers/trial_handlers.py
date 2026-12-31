@@ -44,7 +44,7 @@ new trial with the same ids could read a click or text of an OLDER trial before 
 
 # @deps
 # provides: function:define_trial_server, output:trial_panel_ui, output:trial_entry_ui, output:trial_places_ui, effect:_try_step (the button Try of a condition, in the Filters panel), effect:_try_step_drop (the column drop's own Try, beside the table), effect:_discard, effect:_add, effect:_add_asked, effect:_late_initials, effect:_track_reason, effect:_watch_the_world
-# consumes: app/src/www/adding_step.js (holds "Confirm and add" from the click until `_add_asked` answers), app/modules/restore_gate.py (RestoreGate: the question before a Restore, D-1706), app/modules/recipe_open.py (RECIPE_CANNOT_OPEN), app/modules/t3_audit_engine.py (rows_built_elsewhere), app/modules/audit_try.py, app/modules/audit_add.py, app/modules/audit_trial.py (PlaceTrial through the callers' `get_trial`, TrialRefused), libs/utils/src/utils/timestamps.py (now_iso), app/modules/audit_places.py (nodes_signature), app/modules/metadata_update.py (stamp: S7, the metadata a step was measured on; effect_place), app/shared/notices.py, app/modules/log_wait.py (LogWait: a step waits for its line in the audit log, item 577), libs/utils/src/utils/key_drop.py (DropGate: the refusal of a key drop by place at Try; drop_warning), app/shared/catalogues.py (action_schemas: the label of a step in a refusal)
+# consumes: app/src/www/adding_step.js (holds "Confirm and add" from the click until `_add_asked` answers), app/modules/restore_gate.py (RestoreGate: the question before a Restore, D-1706), app/modules/recipe_open.py (RECIPE_CANNOT_OPEN), app/modules/t3_audit_engine.py (rows_built_elsewhere), app/modules/audit_try.py, app/modules/audit_add.py, app/modules/audit_trial.py (PlaceTrial through the callers' `get_trial`, TrialRefused), libs/utils/src/utils/timestamps.py (now_iso), libs/utils/src/utils/display_names.py (plot_namer), app/modules/audit_places.py (nodes_signature), app/modules/metadata_update.py (stamp: S7, the metadata a step was measured on; effect_place), app/shared/notices.py, app/modules/log_wait.py (LogWait: a step waits for its line in the audit log, item 577), libs/utils/src/utils/key_drop.py (DropGate: the refusal of a key drop by place at Try; drop_warning), app/shared/catalogues.py (action_schemas: the label of a step in a refusal)
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/design/spaces/HOME.md sections 2 to 14, .claude/rules/ui_implementation_contract.md#14, .claude/knowledge/decision_ledger.md (D-0650, D-0656, D-0662, D-0671, D-0778, D-0780, D-0782)
 # @end_deps
@@ -75,8 +75,9 @@ from app.modules.audit_place_view import step_place_refusal
 from app.modules.audit_shown import request_to_show
 from app.modules.audit_trial import TrialRefused, with_applied_at
 from app.modules.trial_guard import trial_steps_refusal
-from app.modules.recipe_open import RECIPE_CANNOT_OPEN
+from app.modules.recipe_open import RECIPE_CANNOT_OPEN, NoRecipeChosen
 from utils.timestamps import now_iso
+from utils import display_names
 from app.modules.step_bar import DROP_PLACE_PREFIXES, NEEDS_PLACE_FOR_DROP, fold_summary
 from app.modules.audit_log import NOT_ADDED
 from app.modules.audit_session_save import SaveRefused
@@ -175,7 +176,7 @@ def define_trial_server(input, output, session, *,
         if plot is None or recipe_raw is None:
             return plot, "", ""
         raw = step_reach.recipe_after(recipe_raw(), committed_nodes())
-        plan = step_reach.plan_for(raw, graph, places[0], value, lambda p: step_reach.plot_label_of(raw, p), place_name)
+        plan = step_reach.plan_for(raw, graph, places[0], value, display_names.plot_namer(raw), place_name)
         return (None, "", plan.problem) if plan.problem else (plot, plan.sentence, "")
 
     def _for_plot(nodes, plot):
@@ -526,7 +527,11 @@ def define_trial_server(input, output, session, *,
             return
         node, recipe, added_text = wish
         # the wish ends with what it was about: the mode left, another recipe, a session that no longer holds the step (a change of session replaces the steps), or the step removed
-        if not in_audit() or recipe_id() != recipe or str(node.get("id")) not in {str(n.get("id")) for n in committed_nodes()}:
+        try:
+            open_now = recipe_id()
+        except NoRecipeChosen:      # the empty choice ends the wish, as another recipe does
+            open_now = None
+        if not in_audit() or open_now != recipe or str(node.get("id")) not in {str(n.get("id")) for n in committed_nodes()}:
             with reactive.isolate():
                 _follow.set(None)
             return
@@ -548,7 +553,7 @@ def define_trial_server(input, output, session, *,
                 shown_item.set(outcome.place)
                 # one line says why the page moved; it replaces the result line of the add (same id), so the audit panel keeps ONE result per action (section 14, result lines)
                 raw = recipe_raw() if recipe_raw is not None else None
-                plot = step_reach.plot_label_of(raw, str(node.get("for_plot"))) if isinstance(raw, dict) and node.get("for_plot") else None
+                plot = display_names.plot_namer(raw)(str(node.get("for_plot"))) if isinstance(raw, dict) and node.get("for_plot") else None
                 line = jump_notice(added_text, plot, before, outcome.place)
                 if line:
                     _notify(line, type="message", duration=10)
@@ -983,7 +988,7 @@ def define_trial_server(input, output, session, *,
         body = [ui.div(counter_line(title, len(written), len(intended), [place_name(p) for p in pending]), class_="spv-trial-counter", role="status")]
         only = next((n.get("for_plot") for n in record.nodes if n.get("for_plot")), None)
         with reactive.isolate():
-            only_label = step_reach.plot_label_of(recipe_raw() if recipe_raw is not None else {}, only) if only else None
+            only_label = display_names.plot_namer(recipe_raw() if recipe_raw is not None else {})(only) if only else None
         body.append(ui.div(acts_on_words(len(intended), only_label), class_="spv-trial-note", role="note"))      # D-1995: said at the moment of adding
         body.append(ui.div(ADD_ADVICE, class_="spv-trial-note spv-trial-advice", role="note"))      # D-0094: purpose and advice, where the step is added
         body.extend(_removal_box(record))

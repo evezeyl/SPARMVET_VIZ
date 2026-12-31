@@ -25,9 +25,9 @@ THE PLACE ALONE DRIVES THE VIEW IN AUDIT MODE (owner, 2026-11-26): an open plot 
 "Path of the data" is shown (`from_open_plot` is None without an open plot; `no_plot_reads` says that no plot is built from it, from the lineage). With NO valid place: the table the open plot reads
 (the default, as built); with no open plot either, the "nothing chosen" state (`Viewed.nothing_chosen`, `table` None, `note` "Choose a place in Path of the data to see a table."), never a table picked for the
 user. PROVISIONAL: the owner allowed "the first table of the lineage" or an empty state; the empty state is the coordinator's choice because the app does not choose for the user.
-EXPLORATION WITH NO OPEN PLOT: today's code takes the first plot of the recipe (`_resolve_active_spec`, home_theater.py:311-316) and shows its table; with a recipe with no plot, the T1, T2 and T3 choices read the
-app's open anchor (`_resolve_t1_lf`, home_theater.py:341-342; `tier1_anchor`, server.py:178-191: an empty table when none is open, no table of the recipe) and the Source choice raises "The plot of this view is
-not a plot of the open data analysis recipe" (`_read_source_lf`). `viewed` returns the table the first plot reads in the first case and the nothing-chosen state in the second (the anchor is no table of the recipe).
+EXPLORATION WITH NO OPEN PLOT: the code takes the first plot of the recipe (`_resolve_active_spec`, app/handlers/home_theater.py) and shows its table; with no plot at all there is no table (`_resolve_t1_lf`
+raises `NoRecipeChosen`) and the Source choice raises "The plot of this view is not a plot of the open data analysis recipe" (`_read_source_lf`). `viewed` returns the table the first plot reads in the first case
+and the nothing-chosen state in the second.
 
 WORDS: the table a plot shows is "the table the plot reads (T1, T2 or T3)" (T3 is a named place of a table; the plot only draws); never "plot data", "the plot's table" or "Result data".
 

@@ -39,7 +39,7 @@ Consumed by: `app/modules/orchestrator.py` (every read of a source table and eve
 If deleted: no source table is read and no table is built.
 
 # @deps
-# provides: function:refuse_an_unsound_audit_form (the engine's own refusal before any build or plan: the removed two-list key, an unsound audit copy), class:SourceFile, constant:SESSION_COPY_ADVICE, function:tip_of, class:ReadMemo, constant:IDS_MEMO_LIMIT, function:read_plain, function:read_table, function:table_ids_as_read, function:id_report, function:duplicate_ids_of, function:repeated_lines_of, function:empty_cells_of, constant:TIER1_KEY_META, constant:TIER2_KEY_META, constant:TIER3_KEY_META, constant:STORED_SEPARATOR, function:stored_stem, function:tier1_path_for, function:tier2_path_for, function:tier3_path_for, function:plot_steps_path_for, function:named_place_path_for, function:store_table, function:schemas_of, function:ingredient_parts, class:JoinParts, function:join_parts, function:tier2_parts, function:tier3_parts, function:tier3_frames, function:explain_table_failure, function:explain_join_failure, function:broken_table_of_join, function:explain_tier2_failure, function:explain_tier3_failure, function:inputs_changed_during_build_notice, function:draw_plot, function:draw_plot_proof, function:rows_of
+# provides: function:refuse_an_unsound_audit_form (the engine's own refusal before any build or plan: the removed two-list key, an unsound audit copy), class:SourceFile, constant:SESSION_COPY_ADVICE, function:tip_of, class:ReadMemo, constant:IDS_MEMO_LIMIT, function:read_plain, function:read_table, function:table_ids_as_read, constant:Held, function:id_report, function:duplicate_ids_of, function:repeated_lines_of, function:empty_cells_of, constant:TIER1_KEY_META, constant:TIER2_KEY_META, constant:TIER3_KEY_META, constant:STORED_SEPARATOR, function:stored_stem, function:tier1_path_for, function:tier2_path_for, function:tier3_path_for, function:plot_steps_path_for, function:named_place_path_for, function:store_table, function:schemas_of, function:ingredient_parts, class:JoinParts, function:join_parts, function:tier2_parts, function:tier3_parts, function:tier3_frames, function:explain_table_failure, function:explain_join_failure, function:broken_table_of_join, function:explain_tier2_failure, function:explain_tier3_failure, function:inputs_changed_during_build_notice, function:draw_plot, function:draw_plot_proof, function:rows_of
 # consumes: libs/utils/src/utils/portable_names.py (nfc: the stored name is written in NFC, D-1283), libs/ingestion/src/ingestion/ingestor.py (ingest, validate_read, file_kind), libs/ingestion/src/ingestion/repeated_lines.py (of_parquet, RepeatedLines), libs/ingestion/src/ingestion/declared.py (unsaid_empty_cells, empty_cell_lists), libs/transformer/src/transformer/anchor.py (write_anchor), app/shared/engines.py (data_entry: the engine that runs a tier, D-0219), libs/utils/src/utils/build_failure.py (first_failing_step, without_step_words, with_tip, step_failure_error, table_failure_error, computed_failure, whole_column_failure, without_counts), libs/utils/src/utils/id_completion.py (participants, participant_of, candidate_tables, plan_material, read_ids, union_of, complete_table, build_report, duplicate_ids, declared_id_columns), libs/utils/src/utils/place_names.py (place_name: the name of a place, D-1766), libs/utils/src/utils/recipe_tiers.py (join_from, named_place_index, place_kind, PLOT_STEPS, plot_entries), libs/utils/src/utils/table_keys.py (canonical_hash, CACHE_VERSION_META, ENGINE_CACHE_VERSION), libs/utils/src/utils/plot_render_recipe.py (plot_render_recipe: the recipe the plot engine draws from), libs/viz_factory/src/viz_factory/checked_plot.py (draw_checked: the checked draw), libs/utils/src/utils/errors.py
 # consumed_by: app/modules/orchestrator.py, app/shared/plan_composer.py, app/shared/opening_build.py, app/modules/audit_run.py, app/modules/audit_trial.py, app/modules/steps_effect.py, app/modules/t3_audit_engine.py, app/modules/name_budget.py, app/modules/data_import_check.py, app/modules/gallery_examples.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/handlers/opening_handlers.py, app/src/bootloader.py, assets/scripts/golden_baseline.py, assets/scripts/recipe_pictures.py, assets/scripts/retest_walkthrough.py, app/tests/test_shared_read_table.py, app/tests/test_shared_build_parts.py, app/blueprint/preview_service.py, app/tests/test_blueprint_preview_service.py
 # doc: .claude/knowledge/decision_ledger.md (D-1137, D-0613, D-1190, D-1034, D-0968, D-0771, D-0219, D-0176, D-0326, D-0343), .claude/rules/rules_data_engine.md
@@ -188,14 +188,20 @@ def empty_cells_of(table_id: str, schema: dict, locate: Locate, memo: ReadMemo) 
     return _with_advice(said, file.copy_advice)
 
 
-def read_table(file: SourceFile, table_id: str, schema: dict, recipe: Optional[dict], locate: Locate, memo: ReadMemo) -> pl.LazyFrame:
+# The ids one action has already read of the OTHER tables, {table id: (the path of its file, its ids)}: see `table_ids_as_read`.
+Held = dict
+
+
+def read_table(file: SourceFile, table_id: str, schema: dict, recipe: Optional[dict], locate: Locate, memo: ReadMemo,
+               held: Optional[Held] = None) -> pl.LazyFrame:
     """THE read of a source table: `read_plain` and, when `recipe` is handed in and the table takes part in the completion of the ids
     (`utils.id_completion`), the table with a line for every entity id of the union it lacks and its marker column, before any recipe step. The union is that
-    of every table that takes part, each read from the file `locate` gives. Without `recipe` the table is as read from its file (the Source view of HOME)."""
+    of every table that takes part, each read from the file `locate` gives. Without `recipe` the table is as read from its file (the Source view of HOME).
+    `held`: as in `table_ids_as_read`."""
     lf = read_plain(file, table_id, schema, memo)
     mine = participant_of(recipe, table_id) if recipe is not None else None
     if mine is not None:
-        read = table_ids_as_read(recipe, participants(recipe), locate, memo, own=(mine.table, file, lf))
+        read = table_ids_as_read(recipe, participants(recipe), locate, memo, own=(mine.table, file, lf), held=held)
         own_ids = next(t.ids for t in read if t.table == mine.table)
         lf = complete_table(lf, mine, union_of(read), own_ids)
     return lf
@@ -235,17 +241,32 @@ def _ids_of(recipe: dict, p: Participant, schema: dict, file: SourceFile, memo: 
 
 
 def table_ids_as_read(recipe: dict, parts: list[Participant], locate: Locate, memo: ReadMemo,
-                      own: Optional[tuple[str, SourceFile, pl.LazyFrame]] = None) -> list[TableIds]:
+                      own: Optional[tuple[str, SourceFile, pl.LazyFrame]] = None, held: Optional[Held] = None) -> list[TableIds]:
     """The ids of every table of `parts`, each table as read from its file (before any completion). `own` is a table already read (its id, its file, the table),
-    so that it is not read twice. A table that cannot be read stops the completion of the others with the plain reason, which names it."""
+    so that it is not read twice. A table that cannot be read stops the completion of the others with the plain reason, which names it.
+
+    `held` is what ONE action (one build of one table, one report of the ids) has read so far; the caller makes it empty, hands it to each read of that action
+    and drops it at the end. Without it every table that is read hashes the files of all tables that take part, once more for each table of the action. A table
+    that is not `own` and was read earlier in the action from the same file, which is still there, is not read or hashed again. `own` is always hashed, so the
+    ids of the table being completed are those of its file as it is now. `held` never outlives the action: a file that changes is read again by the next one,
+    and the check that a stored table still belongs to its files (the keys) does not use it."""
     schemas = {table: schema for table, _kind, schema in candidate_tables(recipe)}
     read = []
     for p in parts:
         try:
             if own is not None and own[0] == p.table:
-                read.append(_ids_of(recipe, p, schemas[p.table], own[1], memo, own[2]))
+                file = own[1]
+                ids = _ids_of(recipe, p, schemas[p.table], file, memo, own[2])
             else:
-                read.append(_ids_of(recipe, p, schemas[p.table], locate(p.table, schemas[p.table]), memo))
+                file = locate(p.table, schemas[p.table])
+                earlier = held.get(p.table) if held is not None else None
+                if earlier is not None and earlier[0] == str(file.path) and Path(file.path).is_file():
+                    ids = earlier[1]
+                else:
+                    ids = _ids_of(recipe, p, schemas[p.table], file, memo)
+            read.append(ids)
+            if held is not None:
+                held[p.table] = (str(file.path), ids)
         except Exception as exc:
             refusal = IngestionError(
                 f"The ids of the table '{p.table}' could not be read, so the ids of the tables cannot be made equal: {exc}",
@@ -257,16 +278,18 @@ def table_ids_as_read(recipe: dict, parts: list[Participant], locate: Locate, me
 
 def id_report(recipe: dict, locate: Locate, memo: ReadMemo) -> Optional[IdReport]:
     """The three checks of the ids of a recipe (D-0581, D-0590): the tables as read, then the same tables as the build reads them (after the completion).
-    None when no table takes part. Warnings only: nothing here refuses a recipe. Reads every table that takes part, twice."""
+    None when no table takes part. Warnings only: nothing here refuses a recipe. Reads every table that takes part, twice; the ids of the others that a completion needs
+    are those the report has read already (`held`), not read again for each table."""
     parts = participants(recipe)
     if not parts:
         return None
     schemas = {table: schema for table, _kind, schema in candidate_tables(recipe)}
-    read = table_ids_as_read(recipe, parts, locate, memo)
+    held: Held = {}
+    read = table_ids_as_read(recipe, parts, locate, memo, held=held)
     completed = []
     for p in parts:
         file = locate(p.table, schemas[p.table])
-        completed.append(read_ids(read_table(file, p.table, schemas[p.table], recipe, locate, memo), p))
+        completed.append(read_ids(read_table(file, p.table, schemas[p.table], recipe, locate, memo, held), p))
     return build_report(parts, read, completed)
 
 
@@ -415,7 +438,8 @@ def refuse_an_unsound_audit_form(loaded: LoadedDataAnalysisRecipe, recipe_id: st
             tip="Add the audit steps only through the audit (add_step), never by hand.")
 
 
-def ingredient_parts(table_id: str, schema: dict, recipe: Optional[dict], locate: Locate, memo: ReadMemo) -> tuple[pl.LazyFrame, Any, list]:
+def ingredient_parts(table_id: str, schema: dict, recipe: Optional[dict], locate: Locate, memo: ReadMemo,
+                     held: Optional[Held] = None) -> tuple[pl.LazyFrame, Any, list]:
     """(the source table as read, the data engine of its tier 1, the steps of its tier 1): the tier 1 of a source table, before it runs.
 
     The one place that reads a source table and chooses what runs on it: the table is read by `read_table` from the file `locate(table_id, schema)` gives (the
@@ -423,7 +447,7 @@ def ingredient_parts(table_id: str, schema: dict, recipe: Optional[dict], locate
     engine's validated reading of the tier (its `steps` as written, an audit step of an audit copy included, D-1280). The build runs the steps on the table; the plan of
     every place (`app/shared/plan_composer.py`, D-0325) reads the columns after each step of the same lists, so the plan and the build cannot differ in what
     they read or run. Nothing is run here."""
-    lf = read_table(locate(table_id, schema), table_id, schema, recipe, locate, memo)
+    lf = read_table(locate(table_id, schema), table_id, schema, recipe, locate, memo, held)
     engine = data_entry(recipe, schema, "tier1", where=_place_shown(recipe, table_id))
     rules = engine.wrangler.tier_steps(schema, "tier1")
     return lf, engine, rules

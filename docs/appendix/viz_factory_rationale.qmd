@@ -7,7 +7,7 @@ The `VizFactory (viz_factory.py)` and its implementation in `scales/core.py` wer
 During the Phase 4 and Phase 5 implementation, several deviations from the initial task list were made for technical and architectural consistency:
 
 ### A. Explicit Categorization (`_discrete` vs `_manual`)
-The initial requirement included several `_manual` scales (e.g., `plotnine_scale_size_manual`). We prioritized the implementation of `_discrete` and `_identity` versions first.
+The initial requirement included several `_manual` scales (e.g., `plotnine_scale_size_manual`). The `_discrete` and `_identity` versions were built first; the `_manual` scales are registered now.
 
 - **Why**: `_discrete` scales provide automatic categorical mapping (e.g., selecting distinct sizes from a range based on group count), which is more robust for a declarative metadata engine than requiring the user to specify every manual value.
 - **Why Identity**: Identity scales were expanded to all aesthetics to ensure that data containing direct visual instructions (e.g., a "Shape" column with 'o' or 's') could be rendered without intermediate transformation.
@@ -27,10 +27,6 @@ The following components were part of the initial plan but have been deferred to
 | :--- | :--- | :--- |
 | plotnine's `scale_color_binned` (not registered) | Binned Scales | Advanced quantization; defer until user interaction phase. |
 | plotnine's `scale_size_binned` (not registered) | Binned Scales | High-complexity legend mapping; defer. |
-| `plotnine_scale_size_manual` | Manual Mapping | Superseded by `_discrete` and `_identity` for now. |
-| `plotnine_scale_shape_manual` | Manual Mapping | Explicit dictionary mapping required; defer. |
-| `plotnine_scale_alpha_manual` | Manual Mapping | Explicit dictionary mapping required; defer. |
-| `plotnine_scale_linetype_manual` | Manual Mapping | Explicit dictionary mapping required; defer. |
 
 ## 4. Technical Parity Verification
 Every implemented scale (Color, Fill, Axis, Size, Shape, Alpha, Identity) has been verified using the **Unified Test Runner** and individual YAML data analysis recipes, ensuring that any future implementation of the deferred tasks follows the same verified registry pattern.

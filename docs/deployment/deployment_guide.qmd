@@ -14,12 +14,12 @@ code:not(.sourceCode) {
 
 # Overview
 
-SPARMVET_VIZ is packaged as a single Docker image that can run in any of four deployment contexts:
+SPARMVET_VIZ is packaged as a single Docker image that is made for four deployment contexts. The IRIDA one is not built yet:
 
 | Context | Typical use case |
 |---|---|
 | **Galaxy** | Attached to a bioinformatics pipeline; app auto-loads pipeline results |
-| **IRIDA** | Integrated with an IRIDA project; app fetches samples and metadata via API |
+| **IRIDA** | **Not built yet:** the app does not start with it (section 3.2). Intended: the app fetches samples and metadata from an IRIDA project via API |
 | **Institutional server** | Shared server for a research group or institute; multiple pipelines available |
 | **Local machine** | Developer or admin running the app directly from the repository |
 
@@ -57,6 +57,8 @@ A path under `locations` is relative to `project_root`, or absolute (an absolute
 
 ## 1.2 IRIDA example
 
+> **Not built yet.** The app does not start with `deployment_type: irida` (see section 3.2). This is the intended form of the file.
+
 <!-- example: not a recipe -->
 ```yaml
 # AMR Pipeline - IRIDA (a comment: a deployment has no name key)
@@ -74,12 +76,12 @@ locations:
 
 irida:
   base_url: "https://irida.myinstitution.ca"
-  data_analysis_recipe_id: 42
+  project_id: 42
   auth: oauth2          # token is read from SPARMVET_IRIDA_TOKEN env var — never put it in this file
   local_cache: "/tmp/sparmvet_irida_cache/inputs/"
 ```
 
-For IRIDA, the app downloads files from the IRIDA REST API into `local_cache` before starting. After that, data handling is identical to a filesystem deployment.
+When it is built, the app is to download files from the IRIDA REST API into `local_cache` before starting. After that, data handling is identical to a filesystem deployment.
 
 ## 1.3 Optional fields
 
@@ -90,9 +92,11 @@ For IRIDA, the app downloads files from the IRIDA REST API into `local_cache` be
 | `branding.banner` | no banner | `{logo_url, ui_label, description}`: the logo, the name and a line of text shown at the top of the app and in the Deployment panel |
 | `branding.show_recipe_name` | `true` | `false` hides the banner of the open recipe in HOME (its `info.ui_label`) |
 | `branding.contact`, `branding.theme_css` | none, the default stylesheet | the contact shown when a recipe has a bug (it is then not in the list) or when a data file of the chosen recipe is missing or refused, if the recipe has no `info.contact` of its own; a stylesheet layered over the default one |
+| `irida` block | — | Required only when `deployment_type: irida` |
+
+Write full paths for `branding.theme_css`, `branding.banner.logo_url`, `branding.tab_icon` and `pipeline_data`: a short path there starts at the folder the app is started from, not at `project_root`.
 
 There is no `deployment_name` key: a deployment has no name of its own (the banner's `ui_label` is what the user sees). The old key is refused at start with a message that says so. Describe the file in a comment at the top of it.
-| `irida` block | — | Required only when `deployment_type: irida` |
 
 ---
 
@@ -107,7 +111,7 @@ The app looks for a deployment in this order — the first match wins:
 4. Developer fallback:     testing/deployments/local.yaml  (repo only)
 ```
 
-An admin configuring a server only needs to place the file at `/etc/sparmvet/deployment.yaml` — no environment variable is required. Galaxy and IRIDA set `SPARMVET_DEPLOYMENT` automatically via their wrapper mechanisms. A developer working in the repository uses the fallback without any setup.
+An admin configuring a server only needs to place the file at `/etc/sparmvet/deployment.yaml` — no environment variable is required. A Galaxy wrapper sets `SPARMVET_DEPLOYMENT` automatically. IRIDA is not built yet (section 3.2). A developer working in the repository uses the fallback without any setup.
 
 The app logs which level was resolved at startup. If no deployment is found at any level, startup fails with a clear error message.
 
@@ -170,7 +174,7 @@ An admin deploys the Docker image once (or as a Docker Compose service) and plac
 # Docker Compose — two separate services, one image
 services:
   sparmvet-amr:
-    image: sparmvet:latest
+    image: sparmvet:latest        # the name you gave the image when you built it
     environment:
       SPARMVET_DEPLOYMENT: /deployments/amr.yaml
     volumes:
@@ -186,7 +190,7 @@ services:
       - ./deployments:/deployments:ro
 ```
 
-**One deployment, multiple pipelines** (single entry point, data analysis recipe selector shown): Set `default_data_analysis_recipe` absent from the deployment, point `locations.data_analysis_recipes` at a directory containing multiple pipeline data analysis recipes, and assign an app features that allows data analysis recipe selection (≥ `standalone`). Scientists pick their pipeline from a dropdown in the UI.
+**One deployment, multiple pipelines** (single entry point, data analysis recipe selector shown): Set `default_data_analysis_recipe` absent from the deployment, point `locations.data_analysis_recipes` at a directory containing multiple pipeline data analysis recipes, and assign an app features that allows data analysis recipe selection (`pipeline-exploration-advanced`, `standalone`, `developer` and `qa` show the selector). Scientists pick their pipeline from a dropdown in the UI.
 
 ## 3.4 Local Machine
 
@@ -300,6 +304,10 @@ size_limits:
 
 A missing block or key uses the default. A value that is not a whole number above 0, or an unknown key, stops the app at start with a message that names the key. A larger number needs more memory: raise it only when the computer has it.
 
+**One user folder, one copy of the app, one user.** Two people must not share one user folder: they would share one audit log and one log of ids, and two running copies of the app empty each other's trial folders. The app cannot see that this happens. Give each person a folder of their own.
+
+**Older user folders.** The folders `anchors/`, `_sessions/`, `audit_anchors/`, `_id_logs/`, `_imports/` and `_blueprint_drafts/` of an earlier version are not read, moved or deleted. What they hold does not appear; delete them by hand when you no longer need them.
+
 **The sessions folder belongs to the app.** The `SPARMVET-VIZ_APP/sessions` folder holds one folder per session, written only by the app. A session folder that is touched, copied or renamed by hand stops working: it is shown as a refused session and its work has to be done again. Recipes may be copied by hand; sessions move between places only through the export and the import of the Session panel.
 
 # 7. What Admins Need to Set Up
@@ -309,7 +317,7 @@ For any deployment context, an admin must:
 1. **Write the deployment file** — copy the template, fill in paths, set `deployment_type`, `default_data_analysis_recipe`, and `default_app_features`.
 2. **Ensure data directories exist** — create the three location paths under `project_root` and set appropriate permissions.
 3. **Place the initial data analysis recipe** — put the pipeline YAML data analysis recipe(s) in `locations.data_analysis_recipes`.
-4. **For IRIDA**: ensure `SPARMVET_IRIDA_TOKEN` is injected at container launch by IRIDA; do not put tokens in the deployment file.
+4. **For IRIDA** (not built yet, section 3.2): when it is, ensure `SPARMVET_IRIDA_TOKEN` is injected at container launch by IRIDA; do not put tokens in the deployment file.
 5. **For Galaxy**: bundle the deployment file inside the Docker image (or mount it), and reference it in the tool XML wrapper.
 
 The app will validate the deployment at startup and log errors if required fields are missing or paths do not exist.
@@ -322,6 +330,22 @@ On a server whose connection has no `ping_timeout` setting (gunicorn and hyperco
 
 To avoid this, run the app under uvicorn, as `shiny run` does, for example `./.venv/bin/python -m shiny run app/src/main.py --port 8001`.
 
+## 7.2 Posit Connect: what is sent to the server
+
+`bash assets/scripts/bundle_connect.sh` makes the folder `dist/release/connect/sparmvet/` and lists every file of it. Nothing is sent. With `--deploy` it then uploads that folder, and only that folder. It runs in a git checkout and needs `uv`; the upload needs `rsconnect-python`, `CONNECT_SERVER` and `CONNECT_API_KEY`. No upload to a Connect server has been tested.
+
+The folder holds:
+
+- the files listed in `release/profile.toml` (the same list as a release, plus the entries with `flavour = "connect"`), taken from the files git tracks, as they are in your working folder;
+- the libraries as wheels in `pkgs/`;
+- `VERSION.txt`, with the version and the commit. When tracked files differ from that commit (staged or not), it says so, the script prints a note, and the files are sent as they are.
+
+It holds no file that git does not track, so nothing from `USER_DIRECTORY/`, `tmp/` or your other local folders. The script stops when a file is reached through a symbolic link. The script names the untracked files that lie in a listed folder, and stops if the folder holds any file that the list did not put there. It does not send the documentation.
+
+**Your own deployment file and recipes** are sent only when they are in the list. Commit them and add one `[[file]]` entry with `flavour = "connect"` each to `release/profile.toml`. Use no other kind of entry: without that line a file is also put into the public releases. Commit a filled deployment file and your own recipes only in a private copy of the repository. `SPARMVET_DEPLOYMENT_PATH` names the deployment file the server reads: a path inside the bundle, or the full path of a file that is on the server already.
+
+Do not run `rsconnect deploy shiny .` in the checkout: `rsconnect` uploads every file of the folder it is given and does not read `.gitignore`.
+
 ---
 
 # 8. Security Notes
@@ -329,7 +353,7 @@ To avoid this, run the app under uvicorn, as `shiny run` does, for example `./.v
 - **Never put API tokens or passwords in the deployment file.** Tokens (IRIDA OAuth2, future Galaxy API keys) are always passed via environment variables.
 - The deployment file may be version-controlled (it contains no secrets when correctly configured).
 - `user_data` (Location 4) contains user-generated artifacts. Ensure this directory is writable by the app process and accessible only to authorized users if running in a multi-user environment.
-- For IRIDA, the `local_cache` directory holds downloaded patient/sample data. Apply the same access controls as your IRIDA project.
+- For IRIDA (not built yet), the `local_cache` directory is to hold downloaded patient data. Apply the same access controls as your IRIDA project.
 - For what the app protects itself and what the operator must protect (who may add recipes, the folders, the options), read [Security: the two layers](security.qmd).
 
 ---

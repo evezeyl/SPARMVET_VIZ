@@ -262,7 +262,7 @@ def test_other_words_for_the_same_kinds_and_members_still_count_as_read(tmp_path
     assert lookalike_fingerprint(changed) != lookalike_fingerprint(ids)
     run = run_of(report)
     read_once(tmp_path, run)
-    assert status(tmp_path, run).read and content_fingerprint(run) == lookalike_fingerprint(ids)
+    assert status(tmp_path, run).read and content_fingerprint(run) == lookalike_fingerprint(ids) + "+ids_named"      # these data also lack ids in the metadata
 
 
 # ---- item 473: ids that differ only in their numbers
@@ -273,7 +273,7 @@ def test_an_id_with_no_match_that_differs_only_in_its_numbers_is_reported_and_no
     assert table.not_in_metadata == ("VET-2023-052",)
     assert report.lookalikes == ()
     lines = "\n".join(warning_lines(run_of(report), False))
-    assert "A: 1 id(s) are not in the metadata." in lines and "similar" not in lines.lower()
+    assert "A: 1 entity is not in the metadata: `VET-2023-052`." in lines and "similar" not in lines.lower()
     assert "VET-2023-052" in "\n".join(report_lines(report))
 
 

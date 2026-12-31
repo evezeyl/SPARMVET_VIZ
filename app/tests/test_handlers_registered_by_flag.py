@@ -71,7 +71,7 @@ def _session(monkeypatch, loader) -> set:
 def _export(monkeypatch, loader) -> set:
     names = _record(monkeypatch)
     export_handlers.define_export_server(MagicMock(), lambda fn: fn, MagicMock(), bootloader=loader, orchestrator=MagicMock(), viz_factory=MagicMock(),
-                                         current_app_features=None, active_cfg=MagicMock(), tier1_anchor=MagicMock(), home_state=reactive.Value({}),
+                                         current_app_features=None, active_cfg=MagicMock(), home_state=reactive.Value({}),
                                          chosen_recipe=lambda: "r", safe_input=lambda _i, _k, default: default)
     return names
 

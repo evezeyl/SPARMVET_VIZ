@@ -7,7 +7,7 @@
 The connector library is the **Bridge layer** (ADR-048 §5) between the Bootloader's deployment file and the rest of the app. It provides type-specific adapters that:
 
 1. **Resolve** the five named locations to absolute filesystem paths.
-2. **Fetch** remote data to a local cache when needed (IRIDA only; filesystem/Galaxy are no-ops).
+2. **Fetch** remote data to a local cache when needed (IRIDA only, not built yet: the app does not start with it; filesystem/Galaxy are no-ops).
 
 After `fetch_data()` returns, every deployment type looks identical to the rest of the app — all data is in local filesystem paths.
 
@@ -67,7 +67,7 @@ Deployment resolution order (first match wins):
 
 ## IRIDA Token
 
-For `deployment_type: irida`, the OAuth2 bearer token must be injected via `SPARMVET_IRIDA_TOKEN` environment variable at container launch. It must never appear in the deployment file. Full IRIDA fetch implementation is Phase 23-D.
+Not built yet: the app does not start with `deployment_type: irida`. Intended: the OAuth2 bearer token must be injected via `SPARMVET_IRIDA_TOKEN` environment variable at container launch. It must never appear in the deployment file. Full IRIDA fetch implementation is Phase 23-D.
 
 ## Installation
 

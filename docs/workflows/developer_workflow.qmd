@@ -33,7 +33,7 @@ resets it to empty, with no hidden state carried forward.
 
 | Stage | What it does | Standalone use |
 |---|---|---|
-| **1. Prepare data** (TEST_LAB) | Prepare and check files reads CSV/XLSX (the tabs you tick) and checks the ids across files and writes corrected TSVs; Anonymiser strips identifying columns; Dummy data makes test files from your own files. | "I just need clean TSVs" / "Do my files' IDs match?" / "Make this safe to share" / "Give me test data." |
+| **1. Prepare data** (TEST_LAB) | Prepare and check files reads CSV/XLSX (the tabs you tick) and checks the ids across files and writes corrected TSVs; Anonymiser replaces the ids in the column you name (other columns only when you tick them); Dummy data makes test files from your own files. | "I just need clean TSVs" / "Do my files' IDs match?" / "Make this safe to share" / "Give me test data." |
 | **2. Build pipeline** (BLUEPRINT) | "New recipe from data files" writes a first recipe from your TSV files (you name the id column and the kind of each table); then add joins, steps and plots through forms, preview, validate, save. GALLERY feeds this stage as *inspiration*: browse a worked example, copy its YAML, adapt it. | "I have files and a scientific goal; build me a pipeline." |
 | **3. Run** (HOME) | Load the finished data analysis recipe, explore and filter, add audit steps with a reason, export with full provenance. | The consumer end: this is what the HOME scientist does with what you built. |
 

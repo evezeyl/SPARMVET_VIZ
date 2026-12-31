@@ -450,7 +450,7 @@ def test_the_entry_of_a_step_for_one_plot_says_that_no_other_plot_changes(monkey
     _set(w, dataclasses.replace(_record(w), nodes=({"for_plot": "p_one"},)))
     with reactive.isolate():
         html = str(w.found["trial_entry_ui"]())
-    assert "This step acts on what the recipe has made for p_one. No other plot changes." in html and "everything built from" not in html
+    assert "This step acts on what the recipe has made for p one. No other plot changes." in html and "everything built from" not in html
 
 
 def test_the_reason_box_shows_the_tags_already_used_in_the_session(monkeypatch):

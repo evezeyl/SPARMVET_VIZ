@@ -7,7 +7,7 @@ What a person sees:
 - Exploration is the start: a mode switch with Exploration and Audit; the data choice Source, T1, T2, T3 starting on T3; no Compare switch;
 - Source shows a second list with the source tables that feed the open plot, the table as read from its file, and a badge that says so;
 - a filter applied in Exploration changes the table only; changing the table to view clears the filter and says so; changing nothing says nothing;
-- in Audit mode Compare appears (the original and the audited plot), and a step is added in one way (Try, then Add to audit pipeline), with one plain
+- in Audit mode Compare appears (the original and the audited plot), and a step is added in one way (Try, then Confirm and add), with one plain
   line on the other tables; switching the mode removes exploration filters, with the notice.
 """
 import pytest

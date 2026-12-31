@@ -106,11 +106,11 @@ def test_the_note_of_the_place_follows_the_reason_and_the_line_holds_every_field
 
 # ---- the real export -------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
-def _export(tmp_path, monkeypatch, nodes, logged=None, fmt=None, entity=""):
+def _export(tmp_path, monkeypatch, nodes, logged=None, fmt=None, entity="", twin=""):
     world = Wide(tmp_path)
-    if entity:
+    if entity or twin:
         recipe = world.data_analysis_recipes_dir / "tiny.yaml"
-        recipe.write_text(recipe.read_text() + entity)
+        recipe.write_text(recipe.read_text().rstrip("\n") + "\n" + twin + entity)      # `twin`: one more plot, at the end of the last group
         bump(recipe)
         clear_data_analysis_recipe_cache()
     kwargs = audit_kwargs(world, nodes, in_audit=True)
@@ -134,15 +134,26 @@ def _written(place, reason="keep group A"):
     return node
 
 
+def test_the_report_table_tells_two_plots_with_one_label_apart(tmp_path, monkeypatch):
+    """Two plots with one `ui_label` get their id in brackets, as the panel "Samples" names them (`display_names`); the steps file keeps the ids."""
+    kept = _written("T1:T")
+    twin = "      p2:\n        ui_label: P\n        from: C\n        mapping: {x: group}\n        layers:\n          - name: plotnine_geom_bar\n            params: {}\n"
+    members, _ = _export(tmp_path, monkeypatch, [kept], logged=[(kept, {"column": "sample_id", "ids": [], "distinct": 0, "why": ""})], twin=twin)
+    row = next(line for line in members["report.qmd"].decode().splitlines() if line.startswith("| 1 |"))
+    assert "| P (plot), P (p2) |" in row, row
+    [entry] = yaml.safe_load(members["audit_steps.yaml"])["steps_by_place"]
+    assert entry["plots_built_from_it"] == ["p", "p2"]
+
+
 def test_the_readme_the_report_and_the_steps_file_name_every_step_with_its_counts(tmp_path, monkeypatch):
     kept = _written("T1:T", "keep group A")
     members, _ = _export(tmp_path, monkeypatch, [kept], logged=[(kept, {"column": "sample_id", "ids": [], "distinct": 0, "why": ""})])
     readme, report = members["README.txt"].decode(), members["report.qmd"].decode()
     assert "T1: T" in readme and "why: keep group A" in readme and "rows removed: 28" in readme and "entities removed: 0 (by the column sample_id)" in readme
-    assert "plots affected: p" in readme and "date: 2026-12-14" in readme, "MUTATION S2: a README line without the counts fails here"
+    assert "plots affected: P (p)" in readme and "date: 2026-12-14" in readme, "MUTATION S2: a README line without the counts fails here"
     assert "| Step | What | Where | Why | Rows removed | Entities removed | Plots affected | Date |" in report, "MUTATION S3"
     row = next(line for line in report.splitlines() if line.startswith("| 1 |"))
-    assert "T1: T" in row and "keep group A" in row and "| 28 |" in row and "0 (by the column sample_id)" in row and "| p |" in row and "2026-12-14" in row
+    assert "T1: T" in row and "keep group A" in row and "| 28 |" in row and "0 (by the column sample_id)" in row and "| P |" in row and "2026-12-14" in row, "MUTATION S5: the report names a plot by its ui_label (D-0409)"
     [entry] = yaml.safe_load(members["audit_steps.yaml"])["steps_by_place"]
     assert entry["written_at"] == "T1:T" and entry["reason"] == "keep group A" and entry["rows_removed"] == 28 and entry["samples_removed"] == 0
     assert entry["plots_built_from_it"] == ["p"] and entry["date"] == "2026-12-14" and entry["what"]

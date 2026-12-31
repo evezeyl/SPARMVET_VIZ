@@ -26,7 +26,7 @@ from playwright.sync_api import Page, expect
 from app.tests.example_data_page import auto_continue
 
 from app.tests import gate_stage as g
-from app.tests.browser_view import PROGRESS, PROGRESS_LINES, set_mode
+from app.tests.browser_view import PROGRESS, PROGRESS_LINES, clear_notices, notices_said, set_mode, wait_notice_said
 from app.shared.build import named_place_path_for
 from utils.recipe_tiers import named_place_index, place_kind
 from app.tests.gate_stage import wait_shiny
@@ -128,12 +128,14 @@ def test_a_recipe_with_a_plot_that_cannot_be_drawn_stays_listed_and_the_page_nam
         plot = g.WORK / "recipes" / g.STAGE / "plots" / "MLST_counts_bar.yaml"
         plot.write_text(plot.read_text().replace("x: sequence_type", "x: no_such_column"))   # passes the load gate: the data check does not draw plots
         page.goto(url)
+        clear_notices(page)     # the toast goes after 30 s and the page can stay busy longer: what was said is read from a record, started before the opening ends
         page.wait_for_selector("#sidebar_nav", timeout=60_000)
         wait_shiny(page, 240_000)
-        toast = page.locator(".shiny-notification").filter(has_text="Plot 'mlst_bar'")
-        expect(toast).to_have_count(1, timeout=240_000)                   # the report names the plot ...
-        expect(toast).to_contain_text("no_such_column")                     # ... and the reason (the column)
-        expect(toast).to_contain_text("problem of the data file")           # and says it may be the data, not the recipe
+        wait_notice_said(page, "Plot 'mlst_bar'", timeout=240_000)
+        said = notices_said(page, "Plot 'mlst_bar'")
+        assert len(said) == 1, said                                         # the report names the plot ...
+        assert "no_such_column" in said[0], said                            # ... and the reason (the column)
+        assert "problem of the data file" in said[0], said                  # and says it may be the data, not the recipe
         # walk 2026-12-05, finding 1: the same notice STAYS on the page (a toast goes after 30 s), and the recipe is never said to be "ready"
         notice = page.locator("#home_opening_problems")
         expect(notice).to_be_visible()
@@ -142,7 +144,7 @@ def test_a_recipe_with_a_plot_that_cannot_be_drawn_stays_listed_and_the_page_nam
         expect(notice).to_contain_text("no_such_column")
         expect(notice).to_contain_text("problem of the data file and not of the recipe")
         assert "Resolved plan" not in notice.inner_text() and "FAILED HERE" not in notice.inner_text(), "the plan dump of the engine is not shown"
-        expect(page.locator(".shiny-notification").filter(has_text="plots are ready")).to_have_count(0)
+        assert notices_said(page, "plots are ready") == []                   # never said, not only gone from the screen
         assert g.selector_value(page) == g.STAGE, "HOME stays on the recipe: it is not a bug of the recipe"
         assert g.STAGE in g.selector_options(page) and g.OTHER in g.selector_options(page)
         notes = page.locator("#recipe_gate_notes_ui")

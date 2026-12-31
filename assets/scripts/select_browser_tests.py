@@ -74,7 +74,7 @@ SMOKE: Dict[str, str] = {
 }
 # Cannot affect a browser test: nothing is selected for them.
 IGNORED_PREFIXES = (".claude/", "docs/", "FOR_EVE/", "tmpAI/", "tmp/", ".github/")
-ROOT_IGNORED = {"LICENSE", "Makefile", ".gitignore", "SPARMVET_VIZ.code-workspace", "DEPLOYMENT_CHECKLIST.md", "ruff.toml", "manifest.json", "CLAUDE.md"}   # files of the root only
+ROOT_IGNORED = {"LICENSE", ".gitignore", "SPARMVET_VIZ.code-workspace", "DEPLOYMENT_CHECKLIST.md", "ruff.toml", "CLAUDE.md"}   # files of the root only
 IGNORED_SUFFIXES = (".qmd",)
 
 

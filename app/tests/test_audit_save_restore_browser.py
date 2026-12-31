@@ -1,6 +1,6 @@
 """A user adds an audit step through the UI, the app saves it, and after a page reload the user restores the session from its card: the step is back (D-0302, D-0312).
 
-Why an app of its own: the save on "Add to audit pipeline" is written only when `automation.ghost_save.enabled` is true (`home_theater._save_session_after_step`), and the `qa` app features
+Why an app of its own: the save on "Confirm and add" is written only when `automation.ghost_save.enabled` is true (`home_theater._save_session_after_step`), and the `qa` app features
 file sets it false (`config/app_features/qa.yaml`), so under `qa` no save is written on Add and a Restore has nothing to restore (the tests of `test_audit_add_browser.py` that need it are
 skipped under qa). This test starts its own app under the `developer` app features (ghost save on) with a deployment of its own, whose user folder is a new temporary one, so it starts with no
 stored session and runs under the same `SPARMVET_APP_FEATURES=qa` command as the rest of the suite.

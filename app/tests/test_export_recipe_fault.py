@@ -259,7 +259,7 @@ def test_a_plot_that_cannot_be_drawn_is_not_listed_among_the_plots_reached_and_t
     reached = readme.split("Plots reached by audit steps", 1)[1].split("Plots NOT drawn", 1)[0]
     assert "p_steps" in reached and "p_plain" not in reached
     assert "Plots NOT drawn, because the table they read cannot be built (the recipe is at fault there, not an audit step):" in readme
-    assert "p_plain: " in readme.split("Plots NOT drawn", 1)[1] and "not_a_column" in readme.split("Plots NOT drawn", 1)[1]
+    assert "(p_plain): " in readme.split("Plots NOT drawn", 1)[1] and "not_a_column" in readme.split("Plots NOT drawn", 1)[1]
     report = archive.read(next(n for n in archive.namelist() if n.endswith("report.qmd"))).decode()
     assert "Not drawn, because the table they read cannot be built (the recipe is at fault there, not an audit step)" in report and "p_plain" in report.split("Not drawn, because", 1)[1]
 
@@ -459,3 +459,34 @@ def test_the_notice_of_a_recipe_fault_says_the_file_and_the_line(tmp_path, monke
     number = [n for n, line in enumerate(recipe, start=1) if "not_a_column" in line][0]
     assert f"File tiny.yaml, line {number} ({faulty})" in text, text
     assert str(tmp_path) not in text
+
+
+# ------------------------------------------------------------------------------------------------------------------ two plots of one name
+TWIN_PLOT = """      %s:
+        ui_label: Twin
+        from: %s
+        mapping: {x: sample_id}
+        layers:
+          - name: plotnine_geom_bar
+            params: {}
+"""
+
+
+def test_two_plots_of_one_name_are_told_apart_by_id_wherever_the_export_lists_them(tmp_path, monkeypatch):
+    """README "Plots reached by audit steps" and "Plots NOT drawn" and the report's "Not drawn" name each plot with its id: two plots of one `ui_label` are two lines that differ."""
+    world = world_with_faulty_u2(tmp_path)
+    recipe = world.data_analysis_recipes_dir / "tiny.yaml"
+    recipe.write_text(recipe.read_text() + "".join(TWIN_PLOT % pair for pair in (("reach_a", "c_t2"), ("reach_b", "c_t2"), ("undrawn_a", "u2"), ("undrawn_b", "u2"))))
+    clear_data_analysis_recipe_cache()
+    view = world.orch.compute_data_analysis_recipe_keys("tiny")
+    nodes = [step("T1:T", op="ne", value=4, reason="a working step")]
+    archive = zipfile.ZipFile(io.BytesIO(_run(_download_function(world, view, [], monkeypatch, flags=FLAGS, **audit_kwargs(world, nodes)))[0]))
+    text = {n.split("/", 1)[-1]: archive.read(n).decode() for n in archive.namelist() if n.split("/", 1)[-1] in ("README.txt", "report.qmd")}
+    reached = text["README.txt"].split("Plots reached by audit steps", 1)[1].split("\n\n", 1)[0]
+    not_drawn = text["README.txt"].split("Plots NOT drawn", 1)[1].split("\n\n", 1)[0]
+    in_report = next(line for line in text["report.qmd"].splitlines() if line.startswith("Not drawn, because"))
+    for plot in ("reach_a", "reach_b"):
+        assert f"  Twin ({plot}): 1 step(s)" in reached, reached
+    for plot in ("undrawn_a", "undrawn_b"):
+        assert f"  Twin ({plot}): " in not_drawn, not_drawn
+        assert f"Twin ({plot}) (" in in_report.replace(chr(92), ""), in_report      # the report escapes the underscore of an id

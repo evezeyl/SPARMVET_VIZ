@@ -36,7 +36,8 @@ import yaml
 
 from utils.strict_yaml import dump_plain, load_no_shortcuts
 from utils.timestamps import now_iso
-from utils.id_completion import IdReport, added_line_words
+from utils.entity_words import EntityWords
+from utils.id_completion import IdReport, added_line_words, not_in_metadata_line
 
 FORMAT = 1
 AUTOMATIC = "automatic, no user"
@@ -74,8 +75,8 @@ def build_entry(report: Optional[IdReport], recipe_id: str, recipe_sha256: str, 
     return entry
 
 
-def entry_text(entry: Dict[str, Any]) -> str:
-    """One entry in plain words (for the console, the export and a warning). PROVISIONAL wording (the owner reads it)."""
+def entry_text(entry: Dict[str, Any], words: EntityWords = EntityWords()) -> str:
+    """One entry in plain words (for the console, the export and a warning). `words`: the recipe's word for what is counted. PROVISIONAL wording (the owner reads it)."""
     if entry["kind"] == READ:
         return f"{entry['when']}: {entry['who']} has read the log of the ids of '{entry['recipe']}' (recipe {entry['recipe_sha256'][:12]}, data {entry['data_batch_hash'][:12]})."
     ids = entry["ids"]
@@ -97,14 +98,14 @@ def entry_text(entry: Dict[str, Any]) -> str:
             parts.append(f"{t['ids_added']['count']} line(s) added, marked \"{t.get('added_line_words', added_line_words())}\" in {t['marker']}: {', '.join(t['ids_added']['ids'])}. "
                          f"What an added line means for {t['table']}, in the words of the recipe maker: {t['meaning'].strip().rstrip('.')}")
         c1, c2 = t.get("check_1_ids_not_in_the_metadata"), t.get("check_2_metadata_ids_not_in_this_table")
-        if c1 and c1["count"]:
-            parts.append(f"{c1['count']} id(s) not in the metadata")
         if c2 and c2["count"]:
             parts.append(f"{c2['count']} id(s) of the metadata not in this table")
         c3 = t.get("check_3_difference_after_the_completion")
         if c3 and c3["count"]:
             parts.append(f"BUG OF THE APP: {c3['count']} id(s) differ after the completion: {', '.join(c3['ids'])}")
         head.append("  " + "; ".join(parts) + ".")
+        if c1 and c1["count"]:
+            head.append("  " + not_in_metadata_line(t["table"], c1["ids"], words, limit=None))      # the one line of the warning, with every id
     for kind in ids.get("lookalike_ids", []):
         head.append(f"  Look-alike ids, {kind['section']}: {kind['words']}")
     if ids.get("lookalike_ids_not_looked_for"):
@@ -167,10 +168,10 @@ def _same_state(entry: Dict[str, Any], last: Optional[Dict[str, Any]]) -> bool:
             and _lookalikes(last) == _lookalikes(entry) and last.get("repeated_lines") == entry.get("repeated_lines"))
 
 
-def write_entry(folder: Path, entry: Dict[str, Any]) -> LogOutcome:
+def write_entry(folder: Path, entry: Dict[str, Any], words: EntityWords = EntityWords()) -> LogOutcome:
     """Add the entry of kind `checks` to the log of its recipe, unless the last `checks` entry says the same state (same recipe, same data): then nothing is
     added (`new` False, `written` True). When the folder cannot be written: the text is printed to the console and returned, `written` False, nothing raised."""
-    text = entry_text(entry)
+    text = entry_text(entry, words)
     try:
         path = log_path(folder, entry.get("session") or "")
     except ValueError as exc:

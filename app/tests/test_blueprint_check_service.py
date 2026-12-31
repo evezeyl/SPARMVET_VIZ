@@ -31,7 +31,8 @@ from app.blueprint.problem_form import form_node
 from app.modules.home_data_check import check_data_analysis_recipe_data
 from app.modules.name_budget import name_problem
 from app.shared import gate
-from app.tests.blueprint_recipe_fixture import CLEAN, recipe_text, write_source
+from app.tests.blueprint_recipe_fixture import CLEAN, M_DATA, T_DATA, recipe_text, write_source
+from app.tests.test_id_completion_in_the_app import world
 from utils.recipe_factory import minimal_recipe, minimal_schema, write_recipe
 from utils.recipe_loader import load_recipe
 
@@ -323,3 +324,51 @@ def test_the_draft_reader_reads_the_files_of_the_example_data_like_home(tmp_path
     assert reader.entries()[table].usable
     raw = load_recipe(path)[0]
     assert reader.prepare_ingredient(table, raw["data_schemas"][table], "d", raw).collect().height > 0
+
+
+# --- item 725: the ids of the example data that are not in the metadata, in HOME's words -----------------------------------------------------------------------
+
+EFFECT_OF_ONE = ("The entity that is not in the metadata gets no value from it, so a figure or table that uses a metadata column shows it as missing or "
+                 "leaves it out.")
+
+
+def test_an_id_that_the_metadata_lacks_is_named_in_homes_words(tmp_path, service):
+    path = write_source(tmp_path / "src", CLEAN, recipe_id="d")      # " s1" (strip: false) is in the data and not in the metadata
+    lines = service.metadata_id_lines(path)
+    assert lines[1:] == (EFFECT_OF_ONE,) and lines[0].startswith("T: 1 entity is not in the metadata: `") and "s1" in lines[0], lines
+    verdict = service.home_would_say(path)
+    assert not verdict.refused and verdict.data_problems == () and verdict.warnings == (), "they inform only"
+
+
+def test_every_table_with_such_ids_has_its_line_and_the_effect_is_said_once(tmp_path, service):
+    world(tmp_path, {"A": ["s1", "s8"], "B": ["s1", "s9"]}, metadata=["s1"])
+    lines = service.metadata_id_lines(tmp_path / "w.yaml")
+    assert lines[:2] == ("A: 1 entity is not in the metadata: `s8`.", "B: 1 entity is not in the metadata: `s9`."), lines
+    assert len(lines) == 3 and lines[2].startswith("The entities that are not in the metadata get no value from it")
+
+
+@pytest.mark.parametrize("metadata", [["s1", "s2", "s3"], None])
+def test_nothing_is_said_when_every_id_is_in_the_metadata_or_there_is_none(tmp_path, service, metadata):
+    world(tmp_path, {"A": ["s1", "s2"]}, metadata=metadata)
+    assert service.metadata_id_lines(tmp_path / "w.yaml") == ()
+
+
+def test_ids_that_cannot_be_compared_are_said_so(tmp_path, service):
+    path = write_source(tmp_path / "src", CLEAN, recipe_id="d", t_data=T_DATA, m_data=M_DATA)
+    (path.parent / "data" / "M.tsv").unlink()
+    lines = service.metadata_id_lines(path)
+    assert len(lines) == 1 and lines[0].startswith("It is not known whether every entity of the example data is in the metadata: "), lines
+
+
+
+def test_a_long_list_of_ids_does_not_point_to_a_log_that_blueprint_does_not_write(tmp_path, service):
+    world(tmp_path, {"A": ["s1", *(f"x{i:02d}" for i in range(13))]}, metadata=["s1"])
+    line = service.metadata_id_lines(tmp_path / "w.yaml")[0]
+    assert line.startswith("A: 13 entities are not in the metadata: ") and line.endswith(", and 1 more."), line
+
+
+def test_a_recipe_with_no_metadata_says_nothing_about_it_when_a_data_file_is_missing(tmp_path, service):
+    world(tmp_path, {"A": ["s1"], "B": ["s2"]})
+    (tmp_path / "data" / "B.tsv").unlink()
+    assert service.home_would_say(tmp_path / "w.yaml").data_problems, "the missing file is still told"
+    assert service.metadata_id_lines(tmp_path / "w.yaml") == ()

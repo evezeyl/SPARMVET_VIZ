@@ -1,7 +1,6 @@
-# engine: python-polars (reads the stored tier 1 table with a Polars Parquet scan)
 # @deps
 # provides: server (Shiny server function)
-# consumes: shiny, polars, pathlib, app.src.bootloader, app.modules.orchestrator, app.modules.orchestrator_helpers, app.modules.session_manager, utils.config_loader, app.shared.engines (PlotEngines: the plot engine chosen per plot), app.shared.notices (make_notifier), app.modules.test_lab_studio (gated: test_lab_enabled), app.modules.gallery_viewer, app.modules.app_features_validator, app.modules.sidebar_validator, app.modules.deployment_error, app.handlers.home_theater, app.handlers.audit_stack, app.handlers.open_recipe_handlers (the one writer of the shared value chosen_recipe), app.handlers.log_wait_handlers, app.modules.log_wait (LogWait: a change waits for its line in the audit log), app.modules.stale_outputs (send_no_stale_output: no value is sent for an output that is out of date), app.modules.audit_sections (AuditFolds), app.handlers.gallery_handlers, app.blueprint.helper_tab (HelperPanel: the Claude helper's tab of the new BLUEPRINT screen, BP-S20), app.testlab.screen and app.testlab.settings (the new TEST_LAB screen, gated: test_lab_enabled; TL9a)
+# consumes: shiny, pathlib, app.src.bootloader, app.modules.orchestrator, app.modules.orchestrator_helpers, app.modules.session_manager, utils.config_loader, app.shared.engines (PlotEngines: the plot engine chosen per plot), app.shared.notices (make_notifier), app.modules.test_lab_studio (gated: test_lab_enabled), app.modules.gallery_viewer, app.modules.app_features_validator, app.modules.sidebar_validator, app.modules.deployment_error, app.handlers.home_theater, app.handlers.audit_stack, app.handlers.open_recipe_handlers (the one writer of the shared value chosen_recipe), app.handlers.log_wait_handlers, app.modules.log_wait (LogWait: a change waits for its line in the audit log), app.modules.stale_outputs (send_no_stale_output: no value is sent for an output that is out of date), app.modules.audit_sections (AuditFolds), app.handlers.gallery_handlers, app.blueprint.helper_tab (HelperPanel: the Claude helper's tab of the new BLUEPRINT screen, BP-S20), app.testlab.screen and app.testlab.settings (the new TEST_LAB screen, gated: test_lab_enabled; TL9a)
 # consumed_by: app.src.main
 # doc: ADR-045, ADR-003, ADR-094 §6 closure (issue #38 — active_cfg() empty-state stand-in)
 # @end_deps
@@ -11,7 +10,6 @@
 # No business logic. No @render.* or @reactive.* here.
 
 from shiny import reactive
-import polars as pl
 
 # Authority: Library Sovereignty (ADR-003)
 from app.src.bootloader import bootloader
@@ -127,7 +125,6 @@ def server(input, output, session):
     dev_studio = TestLabStudio() if bootloader.is_enabled("test_lab_enabled") else None
 
     # State Management
-    anchor_path = reactive.Value(None)
     gallery_state = reactive.Value({})         # what the user left in the Gallery; survives a switch of space
     data_refresh_trigger = reactive.Value(0)   # incremented after data import to bust plot cache
     notification_log = reactive.Value([])      # UX-NOTIF-1: persistent alert log (last 20)
@@ -175,24 +172,6 @@ def server(input, output, session):
 
     print(f"DEBUG: Initializing Server with App features: {bootloader.app_features_label_with_id}")
     current_app_features = reactive.Value(bootloader.app_features_label_with_id)
-
-    # Dependency Resolution: Data Tiers
-    @reactive.Calc
-    def tier1_anchor():
-        """Scans the physical Parquet anchor (Predicate Pushdown ready)."""
-        data_analysis_recipe_id = chosen_recipe() or "default"   # no recipe chosen
-        coll_id = active_collection_id()
-        cached_lf = bootloader.get_cached_asset(
-            data_analysis_recipe_id, coll_id, "anchor", "lf")
-        if cached_lf is not None:
-            return cached_lf
-        path = anchor_path.get()
-        if not path:
-            return pl.DataFrame().lazy()
-        lf = pl.scan_parquet(path)
-        bootloader.set_cached_asset(data_analysis_recipe_id, coll_id, "anchor", "lf", lf)
-        return lf
-
 
     # Module Server Definitions
     if bootloader.is_enabled("test_lab_enabled"):
@@ -252,8 +231,6 @@ def server(input, output, session):
         gallery_viewer=gallery_viewer,
         gallery_state=gallery_state,
         current_app_features=current_app_features,
-        anchor_path=anchor_path,
-        tier1_anchor=tier1_anchor,
         active_cfg=active_cfg,
         active_collection_id=active_collection_id,
         safe_input=_safe_input,

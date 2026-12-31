@@ -355,7 +355,7 @@ is already this project's own pattern (R2/R3, §14): draw the seed via a separat
 `@reactive.Calc`, persist it via a separate, idempotency-guarded `@reactive.Effect` — the
 render reads the Calc, never writes state itself. Also: the value holding the last-drawn seed
 must be an ordinary **per-session** `reactive.Value`, not the bootloader's process-wide asset
-cache (used for `tier1_anchor`) — reusing that cache would leak one user's drawn seed into
+cache (`Bootloader.get_cached_asset`) — reusing that cache would leak one user's drawn seed into
 every other session rendering the same recipe.
 
 ### 6d. #39/#48 are missing a fourth hash leg: the T3 steps themselves — new finding

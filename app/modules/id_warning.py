@@ -10,15 +10,15 @@ is kept per recipe and data batch (the same fingerprints read before: the quiet 
 kept in the log file itself, so a new session on the same data finds it; that a click that could not be written is said in the warning, never hidden.
 
 # @deps
-# provides: function:equal_in, function:not_compared_lines, function:content_fingerprint, function:pointer, constant:POINTER_TEST_LAB, constant:POINTER_SOURCE, function:warning_lines, function:marker_lines, function:difference_lines, function:ids_differ, function:has_warning, function:read_status, function:mark_read, function:export_sentences, function:quiet_line, function:log_place_text, constant:READ_IN_APP, class:ReadStatus
-# consumes: app/modules/id_check_run.py (IdCheckRun), libs/utils/src/utils/id_completion.py (added_line_words, lookalike_lines), libs/utils/src/utils/id_log.py (read_log, record_read, log_path), app/modules/session_manager.py (deleted_in)
+# provides: class:Remedies, function:remedies_of, function:advice_line, function:warning_count, function:equal_in, function:not_compared_lines, function:content_fingerprint, function:pointer, constant:POINTER_TEST_LAB, constant:POINTER_SOURCE, function:warning_lines, function:marker_lines, function:difference_lines, function:ids_differ, function:has_warning, function:read_status, function:mark_read, function:export_sentences, function:quiet_line, function:log_place_text, constant:READ_IN_APP, class:ReadStatus
+# consumes: app/modules/id_check_run.py (IdCheckRun), libs/utils/src/utils/id_completion.py (added_line_words, lookalike_lines, not_in_metadata_effect, not_in_metadata_line), libs/utils/src/utils/id_log.py (read_log, record_read, log_path), app/modules/session_manager.py (deleted_in)
 # consumed_by: app/handlers/id_warning_handlers.py, app/handlers/export_handlers.py, app/tests/test_id_warning.py
 # doc: .claude/knowledge/decision_ledger.md (D-0582, D-0585, D-0613), .claude/design/export_specification.md
 # @end_deps
 """
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List, Optional
+from typing import Callable, List, Optional
 
 import yaml
 
@@ -26,7 +26,7 @@ from app.modules.session_manager import away_in, deleted_in
 from app.modules.app_root import APP_ROOT_NAME, FOLDERS, app_folder
 from app.modules.id_check_run import IdCheckRun, id_log_folder
 from utils import value_variants as vv
-from utils.id_completion import added_line_words, lookalike_lines, marker_line
+from utils.id_completion import added_line_words, lookalike_lines, marker_line, not_in_metadata_effect, not_in_metadata_line
 from utils.id_log import AUTOMATIC, READ, LogOutcome, log_path, lookalike_fingerprint, read_log, record_read
 
 READ_IN_APP = "read in the app"
@@ -46,20 +46,67 @@ class ReadStatus:
     who: Optional[str] = None
 
 
+@dataclass(frozen=True)
+class Remedies:
+    """Which of the two remedies for an id that is not in the metadata this setup offers (D-0568, D-0569): upload the complete metadata again; remove the id with audit
+    steps. Neither: the person who runs the app is the one who can."""
+    uploads: bool = False
+    audit: bool = False
+
+
+def remedies_of(is_enabled: Callable[[str], bool]) -> Remedies:
+    """The remedies of a setup, from its flags: the metadata upload of Data Import; Audit mode (which needs the interactive strip)."""
+    return Remedies(uploads=bool(is_enabled("metadata_ingestion_enabled")),
+                    audit=bool(is_enabled("t3_sandbox_enabled") and is_enabled("interactivity_enabled")))
+
+
+def _not_in_metadata(run: Optional[IdCheckRun]) -> list:
+    """The tables that hold ids the metadata lacks."""
+    if run is None or run.report is None:
+        return []
+    return [t for t in run.report.tables if t.not_in_metadata]
+
+
+def advice_line(run: Optional[IdCheckRun], remedies: Remedies = Remedies()) -> Optional[str]:
+    """What the ids that are not in the metadata do to the figures and what to do about them, or None when there are none. One line for all the tables; it is not a finding
+    of its own (`warning_count`). PROVISIONAL words."""
+    tables = _not_in_metadata(run)
+    if not tables:
+        return None
+    one = len({i for t in tables for i in t.not_in_metadata}) == 1
+    words = run.words
+    effect = not_in_metadata_effect(one, words)
+    these = f"this {words.noun}" if one else f"these {words.plural}"
+    it = "it" if one else "them"
+    ways = (["upload the complete metadata again in Data Import"] if remedies.uploads else []) + (
+        # every table: the completion adds a line for the entity to the other tables, and the line above names it only at the table that had it
+        [f"remove {these} with audit steps at every table that holds {it}, also where the app added a line for {it}"] if remedies.audit else [])
+    todo = f"To fix it, {', or '.join(ways)}." if ways else f"To fix it, ask the person who runs the app to add {these} to the metadata."
+    # the check compares the files as they are read: an audit step does not take the ids out of them
+    stays = " This warning is about the files, so it stays after audit steps." if remedies.audit else ""
+    return f"{effect} {todo}{stays}"
+
+
+def warning_count(run: Optional[IdCheckRun], lines: List[str], remedies: Remedies = Remedies()) -> int:
+    """How many warnings `lines` holds (the line of the Export panel): the advice belongs to the lines about the ids."""
+    return len(lines) - (advice_line(run, remedies) is not None)
+
+
 def pointer(test_lab_offered: bool) -> str:
     """The end of a look-alike line: the pointer to TEST_LAB where the deployment offers it (`test_lab_enabled`, D-1190), else "Correct them at the source"."""
     return POINTER_TEST_LAB if test_lab_offered else POINTER_SOURCE
 
 
-def warning_lines(run: Optional[IdCheckRun], test_lab_offered: bool = False) -> List[str]:
+def warning_lines(run: Optional[IdCheckRun], test_lab_offered: bool = False, remedies: Remedies = Remedies()) -> List[str]:
     """What the user must know, one plain line per finding; empty when the ids are equal everywhere (then there is no warning).
 
-    A line per table for: lines added ("missing in original table", with the sentence of the recipe maker), ids of a table that are not in the metadata, lines with
+    A line per table for: lines added ("missing in original table", with the sentence of the recipe maker), the ids of a table that are not in the metadata (named, and
+    after them one line on what that does and what to do, `advice_line`, by the `remedies` of the setup), lines with
     no usable id and a difference after the completion (a bug of the app), then one line per kind of look-alike ids (D-1287) with the pointer to TEST_LAB where it is
     offered (`test_lab_offered`). Then the lines of the data files that are there more than once (D-0747), then the faults of the checks and of the log itself."""
     if run is None:
         return []
-    lines: List[str] = difference_lines(run, test_lab_offered) + marker_lines(run) + list(run.repeated)
+    lines: List[str] = difference_lines(run, test_lab_offered, remedies) + marker_lines(run) + list(run.repeated)
     if run.error:
         lines.append(f"The checks of the ids could not be made: {run.error}")
     if run.log_warning:
@@ -74,7 +121,7 @@ def marker_lines(run: Optional[IdCheckRun]) -> List[str]:
     return [marker_line(t) for t in run.report.tables if t.marker_reason]
 
 
-def difference_lines(run: Optional[IdCheckRun], test_lab_offered: bool = False) -> List[str]:
+def difference_lines(run: Optional[IdCheckRun], test_lab_offered: bool = False, remedies: Remedies = Remedies()) -> List[str]:
     """The lines about ids that really differ (added lines, ids not in the metadata, lines with no usable id, a difference after the completion, ids that look alike);
     no line for a fault of the checks or of the log."""
     if run is None:
@@ -86,11 +133,15 @@ def difference_lines(run: Optional[IdCheckRun], test_lab_offered: bool = False) 
             if t.added:
                 lines.append(f"{t.table}: {run.words.counted(len(t.added))} {words}. The recipe says: {t.meaning.strip()}")
             if t.not_in_metadata:
-                lines.append(f"{t.table}: {len(t.not_in_metadata)} id(s) are not in the metadata.")
+                lines.append(not_in_metadata_line(t.table, t.not_in_metadata, run.words))
             if t.no_id_lines:
                 lines.append(f"{t.table}: {t.no_id_lines} line(s) have no usable id; they stay as they are and are not completed.")
             if t.after_difference:
                 lines.append(f"{t.table}: after the completion this table does not hold the same ids as the others. This is a fault of the app: report it.")
+        advice = advice_line(run, remedies)
+        if advice:      # right after the last line that names ids
+            at = max(i for i, line in enumerate(lines) if " not in the metadata: " in line)
+            lines.insert(at + 1, advice)
         lines += lookalike_lines(run.report, pointer(test_lab_offered))
         if any(g.kind == vv.SIMILAR and vv.differ_only_in_numbers(g.members[0].value, g.members[1].value) for g in run.report.lookalikes):
             lines.append(NUMBERS_LIMIT)
@@ -122,7 +173,10 @@ def content_fingerprint(run: Optional[IdCheckRun]) -> str:
         return ""
     seen = lookalike_fingerprint(run.report.as_dict()) if run.report is not None else ""
     # D-0747: a click made before repeated lines were named does not count for a warning that names them (the data and the recipe are in the click already)
-    return f"{seen}+repeated_lines" if run.repeated else seen
+    if run.repeated:
+        seen += "+repeated_lines"
+    # the same rule for the ids that are not in the metadata: a click made when the warning gave only their number does not count for the one that names them
+    return f"{seen}+ids_named" if _not_in_metadata(run) else seen
 
 
 def read_status(folder: Path, session_id: Optional[str], recipe_sha256: str, data_batch_hash: str, content: str = "") -> ReadStatus:
@@ -176,13 +230,13 @@ def not_compared_lines(run: IdCheckRun) -> List[str]:
     return ["Not compared, because they take no part in the check of the ids: " + ", ".join(f"'{t}'" for t in run.not_compared) + "."]
 
 
-def export_sentences(run: Optional[IdCheckRun], status: ReadStatus, test_lab_offered: bool = False) -> List[str]:
+def export_sentences(run: Optional[IdCheckRun], status: ReadStatus, test_lab_offered: bool = False, remedies: Remedies = Remedies()) -> List[str]:
     """The sentences of README.txt and report.qmd about the ids: what was found (the app's words and the recipe maker's sentence per table) and whether the
     warning was read in the app or the log is "automatic, no user". Empty when no table of the recipe takes part. Never refuses the export."""
     if run is None or (run.report is None and not run.error and not run.repeated):
         return []
     out: List[str] = []
-    findings = warning_lines(run, test_lab_offered)
+    findings = warning_lines(run, test_lab_offered, remedies)
     if findings:
         if run.repeated and not (ids_differ(run) or run.error):
             out.append("Some lines of the data files are there more than once, the same in every column; the log of the ids (id_log.yaml) lists them:")

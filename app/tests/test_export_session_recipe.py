@@ -72,7 +72,7 @@ class _World:
         export_handlers.define_export_server(
             SimpleNamespace(import_bundle_upload=None, export_field_change=None), lambda fn: fn, Session(),
             bootloader=bootloader, orchestrator=None, viz_factory=None, current_app_features=SimpleNamespace(get=lambda: "qa"),
-            active_cfg=lambda: None, tier1_anchor=lambda: None, home_state=self.state,
+            active_cfg=lambda: None, home_state=self.state,
             chosen_recipe=lambda: self.values.get("data_analysis_recipe_id") or None, safe_input=lambda _input, key, default: self.values.get(key, default))
 
     def tell(self):

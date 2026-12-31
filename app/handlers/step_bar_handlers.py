@@ -28,7 +28,7 @@ staged rows, the chooser and the place shown and mount the button only, never an
 
 # @deps
 # provides: function:define_step_bar_server, output:step_bar_ui, output:step_bar_condition_ui, output:step_bar_drop_ui, output:step_bar_drop_actions_ui, output:step_try_ui, output:step_try_why_ui, output:step_reach_ui, output:step_reach_line_ui, input:step_reach, button:step_try, button:step_try_drop
-# consumes: app/modules/step_reach.py (the choice and the sentence), app/modules/step_bar.py, app/modules/audit_try.py (COUNTING, COUNTING_DROP, drops_from_selection), app/handlers/trial_handlers.py (trial_panel_ui, mounted by id)
+# consumes: app/modules/step_reach.py (the choice and the sentence), libs/utils/src/utils/display_names.py (plot_namer), app/modules/step_bar.py, app/modules/audit_try.py (COUNTING, COUNTING_DROP, drops_from_selection), app/handlers/trial_handlers.py (trial_panel_ui, mounted by id)
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/design/spaces/HOME.md sections 2 to 14, .claude/rules/ui_implementation_contract.md#14, .claude/knowledge/decision_ledger.md (D-0663, D-0672)
 # @end_deps
@@ -41,6 +41,7 @@ from shiny import reactive, render, ui
 
 from app.modules.audit_try import COUNTING, COUNTING_DROP, KIND_DROP, KIND_FILTER, condition_lines
 from app.modules import step_reach
+from utils import display_names
 from app.modules.reader_fault import TOLD_BY_THE_TABLE, reader_fault_for
 from app.modules.step_bar import CONDITION_EDIT_HINT, CONDITION_HINT, STEP_BAR_LABEL, TRY_BUTTON, drop_words, try_state
 
@@ -90,7 +91,7 @@ def define_step_bar_server(input, output, session, *, rows_shown: Callable[[], b
             raw = step_reach.recipe_after(recipe_raw(), committed_nodes() if committed_nodes is not None else [])
             value = _reach_value(graph, places)
             problem = step_reach.choice_problem(graph, places, value)
-            label = lambda plot: step_reach.plot_label_of(raw, plot)       # noqa: E731
+            label = display_names.plot_namer(raw)
             name = place_name or (lambda node: node)
             if problem:
                 return step_reach.ReachPlan(problem, step_reach.plot_of_choice(value), "", problem)
@@ -225,7 +226,7 @@ def define_step_bar_server(input, output, session, *, rows_shown: Callable[[], b
             return ui.div()
         try:
             raw = recipe_raw()
-            options = step_reach.choices(graph, places[0], lambda plot: step_reach.plot_label_of(raw, plot), open_plot() if open_plot is not None else None)
+            options = step_reach.choices(graph, places[0], display_names.plot_namer(raw), open_plot() if open_plot is not None else None)
         except Exception as exc:
             _reader_fault(exc, "step_bar.step_reach_ui", "the choice of the plots the step reaches is missing")
             return ui.div()
@@ -248,7 +249,7 @@ def define_step_bar_server(input, output, session, *, rows_shown: Callable[[], b
             try:
                 reads = graph.plot_from(str(place)[2:])
                 raw = recipe_raw() if recipe_raw is not None else {}
-                words = FIGURE_LINE.format(plot=step_reach.plot_label_of(raw, str(place)[2:]), place=(place_name or (lambda n: n))(reads))
+                words = FIGURE_LINE.format(plot=display_names.plot_namer(raw)(str(place)[2:]), place=(place_name or (lambda n: n))(reads))
             except Exception as exc:
                 _reader_fault(exc, "step_bar.step_reach_line_ui", "the sentence about the figure shown is missing")
                 return ui.div()

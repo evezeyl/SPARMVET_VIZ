@@ -77,13 +77,15 @@ branding:
 
 The old banner keys `title` and `subtitle` are refused at start with the new names.
 
+The short paths above are those of the test deployments, which are started from the project folder. In your own file write full paths for `theme_css`, `logo_url`, `tab_icon` and `pipeline_data`: a short path there starts at the folder the app is started from, not at `project_root`.
+
 ## Deployment Types
 
 | `deployment_type` | Adapter class | Notes |
 |---|---|---|
 | `filesystem` (default) | `FilesystemConnector` | Local PC, server, Galaxy-mounted dirs |
 | `galaxy` | `GalaxyConnector` | Falls back to `_GALAXY_JOB_HOME_DIR` env var if `project_root` absent |
-| `irida` | `IridaConnector` | Token via `SPARMVET_IRIDA_TOKEN` env var; fetch implementation Phase 23-D |
+| `irida` | `IridaConnector` | **Not built yet:** the app does not start with it. Intended token: `SPARMVET_IRIDA_TOKEN` env var |
 
 ## Posit Connect Deployment (DEPLOY-CONNECT-1)
 
@@ -93,7 +95,7 @@ Posit Connect cannot install editable source packages (`-e ./libs/...`). The
 **Quick start:**
 
 ```bash
-# 1. Build wheels for all local libs into pkgs/
+# 1. Make the folder that will be sent, and list it (nothing is sent)
 bash assets/scripts/bundle_connect.sh
 
 # 2. Review / fill in config/deployment/connect/connect_template.yaml
@@ -112,10 +114,11 @@ bash assets/scripts/bundle_connect.sh --deploy
 | `SPARMVET_APP_FEATURES` | e.g. `pipeline-static` | Override default app features |
 
 **What `bundle_connect.sh` does:**
-1. Builds wheels for `libs/*` and `app/` into `pkgs/` using `pip wheel --no-deps`
-2. Verifies all local libs are listed in `requirements-connect.txt`
-3. Checks the app entry point imports cleanly
-4. Optionally calls `rsconnect deploy shiny` with the correct entrypoint and env vars
+1. Checks the app entry point imports cleanly
+2. Makes the folder `dist/release/connect/sparmvet/`: the files of `release/profile.toml` taken from the files git tracks, the wheels of the libraries in `pkgs/` (`uv build`) and `VERSION.txt`; lists every file
+3. With `--deploy`, calls `rsconnect deploy shiny` on that folder, never on the checkout
+
+What is sent, and how to add your own deployment file or recipes: `docs/deployment/deployment_guide.qmd` section 7.2.
 
 **`requirements-connect.txt`** is the PyPI-only pin file used on Connect.
 The `--find-links pkgs/` line at the top tells pip to use the pre-built wheels

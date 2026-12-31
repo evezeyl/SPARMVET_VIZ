@@ -2,7 +2,7 @@
 title: "Saving a File as UTF-8 on Windows"
 ---
 
-SPARMVET reads tab-separated text files (`.tsv`) only, and it reads them as **UTF-8**. A file saved in another encoding is refused in the Data Import panel with the words "is not UTF-8 text". Letters such as æ, ø and å are the usual trouble: a file saved with an old default of Windows keeps them as a different byte and the app stops there. The app never converts a file for you, so the file must be saved as UTF-8 before you upload it.
+SPARMVET reads tab-separated text files (`.tsv`), which it reads as **UTF-8**, and Parquet files for a table that the recipe reads as Parquet. A file saved in another encoding is refused in the Data Import panel with the words "is not UTF-8 text". Letters such as æ, ø and å are the usual trouble: a file saved with an old default of Windows keeps them as a different byte and the app stops there. The app never converts a file for you, so the file must be saved as UTF-8 before you upload it.
 
 **Which way?**
 
@@ -18,6 +18,8 @@ The app also refuses UTF-16 and UTF-32. Those are not UTF-8 either. It does not 
 - The first line is the header line.
 - Lines ended the usual way (Windows or Linux). A file whose lines end with a carriage return only (an old Mac form) is refused: the app would read it as one line. Save it again, for example as **CSV UTF-8 (Comma delimited)** in Excel and then as below.
 - Encoding **UTF-8**. Plain UTF-8 is the advice. UTF-8 *with* a byte-order mark (BOM) also works: the app accepts it and the first column name is not changed by it.
+
+An old Mac text file (Mac Roman) is not recognised: the app names it Windows-1252 or Latin-1. If you convert it as one of these, `æ`, `ø` and `å` become other characters with no error. After a conversion, look at a word that holds such letters.
 
 ## Excel
 

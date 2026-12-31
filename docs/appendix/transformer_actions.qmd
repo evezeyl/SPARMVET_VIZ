@@ -41,7 +41,7 @@ The tiers an action may be used in are not part of the schema: the recipe checke
 
 ### Annotated actions
 
-All 69 registered actions carry a `ui_schema` and appear in the Blueprint IDE picker (count taken from `ACTION_SCHEMAS` on 2026-12-24; it grows with the registry). The two persistence functions `sink_parquet` and `scan_parquet` are engine functions, not data analysis recipe actions (`rules_data_engine.md §1`).
+All 69 registered actions carry a `ui_schema` and appear in the Blueprint IDE picker (count taken from `ACTION_SCHEMAS` on 2026-12-24; it grows with the registry). The two persistence functions `sink_parquet` and `scan_parquet` are engine functions, not data analysis recipe actions.
 
 **The prefix says what an action is** (data analysis recipe format 1):
 
@@ -473,7 +473,7 @@ Kind: composite.
 - NaN (not a number) in a number column is a value, not an empty one: it gets lines like any other value.
 - Repeated combinations are kept; nothing is added for them.
 - Order: the lines of the table first, unchanged and in their order; then the added lines, ordered by the named columns in the order listed (numbers and dates ascending, text in the order of its characters with capitals before small letters, an Enum in its own order).
-- The table can grow up to the product of the numbers of values (500 samples and 300 genes give 150,000 lines). Nothing is refused or warned when the step runs.
+- The table can grow up to the product of the numbers of values (500 samples and 300 genes give 150,000 lines). A step that would make more than 10 million lines is refused (`size_limits.max_step_rows` of the deployment); below that nothing is warned, and a large table can be slow or fill the memory.
 - A later step that counts rows (a count, a mean of a column filled in the added lines) sees the added lines too.
 
 ### 1.12 Ordering

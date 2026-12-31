@@ -25,7 +25,8 @@ import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
-from app.tests.browser_view import give_a_value, open_left_panel, open_plot, panel_title, preview_rows, set_mode, set_view, show_the_plots_table, wait_preview_rows, wait_preview_rows_below
+from app.tests.browser_view import (clear_notices, give_a_value, open_left_panel, open_plot, panel_title, preview_rows, set_mode, set_view, show_the_plots_table, wait_notice_said,
+                                    wait_preview_rows, wait_preview_rows_below)
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
 from app.tests.page_quiet import wait_quiet
 
@@ -323,8 +324,8 @@ class TestFilterPipeline:
 
 
 # ---------------------------------------------------------------------------
-# T4-B — The reason gate at "Add to audit pipeline" (AUDIT-GATE-UI-1, FLOW-3): a tried step with no
-# reason cannot be added ("Add to audit pipeline" is disabled and one line says why); typing the reason
+# T4-B — The reason gate at "Confirm and add" (AUDIT-GATE-UI-1, FLOW-3): a tried step with no
+# reason cannot be added ("Confirm and add" is disabled and one line says why); typing the reason
 # unblocks it. Replaces the removed test_reactive_shell.py::test_reactive_audit_gate and the Apply gate
 # of the old way; the gate LOGIC is `audit_add.can_add`, this is the UI-level wiring check.
 # ---------------------------------------------------------------------------
@@ -962,8 +963,11 @@ class TestPreviewFiltersOnReferenceViews:
     def test_a_preview_filter_never_changes_the_plot(self, page: Page, shiny_app: ShinyAppProc):
         """GUARDED (Eve, 2026-11-11; slice B, D-0019, D-0311, D-0327): Apply changes the table of the view shown, never a plot.
         Exploration has one plot, the Result. What protects "an exploration filter never changes the plot" are the picture asserts
-        at one width (Exploration, every view). Switching to Audit mode removes the filters (with a notice, D-0311); the tail checks
-        that nothing of the filter is left and that no audit step exists. The picture is not compared ACROSS the mode switch in this
+        at one width (Exploration, every view). A change of the view removes the filters (D-0772), so a filter is applied on EACH
+        view before its picture is compared, and one is on when Audit mode is chosen. Switching to Audit mode removes it (with a
+        notice, D-0311); the record of the notices is started before that click, because a notice lasts 10 s and the earlier one of
+        a change of view must not count. The tail checks that nothing of the filter is left and that no audit step exists. The
+        picture is not compared ACROSS the mode switch in this
         test only (the right panel opens, the width changes, so `src` differs for the same data; D-0465, D-0466); elsewhere a test
         that goes up to the plot compares the picture."""
         _load_data_analysis_recipe(page, shiny_app.url)
@@ -974,25 +978,25 @@ class TestPreviewFiltersOnReferenceViews:
         expect(img).to_be_visible(timeout=15_000)
         src_before = img.get_attribute("src")
         page.wait_for_selector("#home_data_preview tbody tr", timeout=15_000)
-        page.locator("#fb_col").select_option(index=1)
-        _wait_shiny(page)
-        page.locator("#fb_op").select_option("ne")
-        _wait_shiny(page)
-        give_a_value(page)
-        page.locator("#filter_add_row").click()
-        expect(page.locator("#filter_remove_0")).to_be_visible(timeout=5_000)
-        page.locator("#filter_apply").click()
-        _wait_shiny(page)
         try:
-            page.wait_for_timeout(1_500)
-            assert page.locator(".shiny-plot-output img").first.get_attribute("src") == src_before
-            expect(page.locator("[id^='plot_badge_'] .spv-view-note", has_text="table only")).to_be_visible()
             for view in ("T1", "T3"):                # whatever table the plot offers is viewed (this plot offers no named T2), the plot is the Result
                 set_view(page, view)
-                page.wait_for_timeout(500)
+                page.locator("#fb_col").select_option(index=1)
+                _wait_shiny(page)
+                page.locator("#fb_op").select_option("ne")
+                _wait_shiny(page)
+                give_a_value(page)
+                page.locator("#filter_add_row").click()
+                expect(page.locator("#filter_remove_0")).to_be_visible(timeout=5_000)
+                page.locator("#filter_apply").click()
+                _wait_shiny(page)
+                expect(page.locator("#home_data_preview_badge .spv-view-note", has_text="preview filter")).to_be_visible(timeout=15_000)    # the table shown IS filtered
+                page.wait_for_timeout(1_500)
                 assert page.locator(".shiny-plot-output img").first.get_attribute("src") == src_before, view
+                expect(page.locator("[id^='plot_badge_'] .spv-view-note", has_text="table only")).to_be_visible()
+            clear_notices(page)
             set_mode(page, "audit")                  # the filters do not exist in Audit mode: they are removed, and the user is told
-            expect(page.locator("#shiny-notification-panel")).to_contain_text("The filters were removed", timeout=15_000)
+            wait_notice_said(page, "The filters were removed because you switched to Audit mode")
             # Not compared with the Exploration picture (other width; D-0465, D-0375, D-0385). After the switch: no filter row is
             # left (D-0311), no audit step exists (badge "Plot: Audited", "identical to the Result"). The picture is not compared
             # here (D-0466, this test only; an Audit baseline at the same width was tried and failed 1 run in 8, so it was dropped).

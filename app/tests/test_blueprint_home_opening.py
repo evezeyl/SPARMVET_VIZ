@@ -107,3 +107,19 @@ def test_the_same_data_keeps_what_was_checked(tmp_path, monkeypatch):
     model.check_opening()
     monkeypatch.setattr(model.check, "home_would_say", lambda path: pytest.fail("checked again although nothing changed"))
     assert "no problem" in model.opening_words()[0]
+
+
+def test_the_ids_that_are_not_in_the_metadata_are_told_and_read_once(tmp_path, monkeypatch):
+    model = _model(tmp_path)
+    lines = model.metadata_id_lines()
+    assert lines and "not in the metadata" in lines[0], lines
+    monkeypatch.setattr(model.check, "metadata_id_lines", lambda path: pytest.fail("compared again although nothing changed"))
+    assert model.metadata_id_lines() == lines
+
+
+def test_no_ids_are_told_for_a_recipe_home_would_refuse(tmp_path, monkeypatch):
+    model = _model(tmp_path, lambda raw: raw.update(data_engine="no-such-engine"))
+    assert model.home_says().refused
+    monkeypatch.setattr(model.check, "metadata_id_lines", lambda path: pytest.fail("asked for a refused recipe"))
+    assert model.metadata_id_lines() == ()
+

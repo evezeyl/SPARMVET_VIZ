@@ -22,8 +22,8 @@ import pytest
 from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 from app.modules.app_root import app_folder
 from app.modules.id_check_run import id_log_folder, run_id_checks, tables_not_compared
-from app.modules.id_warning import (READ_IN_APP, ReadStatus, export_sentences, has_warning, ids_differ, log_place_text, mark_read, quiet_line, read_status,
-                                    warning_lines)
+from app.modules.id_warning import (READ_IN_APP, ReadStatus, Remedies, advice_line, content_fingerprint, export_sentences, has_warning, ids_differ, log_place_text,
+                                    mark_read, quiet_line, read_status, remedies_of, warning_count, warning_lines)
 from app.modules.orchestrator import DataOrchestrator
 from app.tests.test_id_completion_in_the_app import DEMO, PIPELINES, ROOT, quiet, world
 from app.shared.build import schemas_of
@@ -79,9 +79,117 @@ def test_one_added_entity_is_singular_and_carries_the_sentence_the_recipe_maker_
 def test_ids_of_a_table_that_are_not_in_the_metadata_and_the_lines_with_no_usable_id_are_lines_of_their_own(tmp_path):
     run, _, _ = run_of(tmp_path, {"A": ["s1", "s9", None]}, metadata=["s1"])
     lines = warning_lines(run)
-    assert "A: 1 id(s) are not in the metadata." in lines
+    assert "A: 1 entity is not in the metadata: `s9`." in lines
     assert any(line.startswith("A: 1 line(s) have no usable id") for line in lines)
     assert any(line.startswith("metadata_schema: 1 entity missing in original table") for line in lines), "the metadata is completed too"
+
+
+# -- the ids that are not in the metadata are named, with what it does and what to do (D-0568, D-0569) ----------------
+
+BOTH = Remedies(uploads=True, audit=True)
+EFFECT_ONE = "The entity that is not in the metadata gets no value from it, so a figure or table that uses a metadata column shows it as missing or leaves it out."
+EFFECT_MANY = "The entities that are not in the metadata get no value from it, so a figure or table that uses a metadata column shows them as missing or leaves them out."
+STAYS = " This warning is about the files, so it stays after audit steps."
+
+
+@pytest.mark.parametrize("remedies, todo", [
+    (BOTH, "To fix it, upload the complete metadata again in Data Import, or remove these entities with audit steps at every table that holds them, also where the app added a line for them." + STAYS),
+    (Remedies(uploads=True, audit=False), "To fix it, upload the complete metadata again in Data Import."),
+    (Remedies(uploads=False, audit=True), "To fix it, remove these entities with audit steps at every table that holds them, also where the app added a line for them." + STAYS),
+    (Remedies(), "To fix it, ask the person who runs the app to add these entities to the metadata."),
+], ids=["both", "upload", "audit", "neither"])
+def test_the_line_names_the_ids_and_the_advice_names_only_the_remedies_this_setup_offers(tmp_path, remedies, todo):
+    run, _, _ = run_of(tmp_path, {"A": ["s1", "s9", "s8"]}, metadata=["s1"])
+    lines = warning_lines(run, remedies=remedies)
+    assert "A: 2 entities are not in the metadata: `s8`, `s9`." in lines, lines
+    assert lines[lines.index("A: 2 entities are not in the metadata: `s8`, `s9`.") + 1] == f"{EFFECT_MANY} {todo}" == advice_line(run, remedies)
+    assert warning_count(run, lines, remedies) == len(lines) - 1, "the advice is not a warning of its own"
+    assert f"- {EFFECT_MANY} {todo}" in export_sentences(run, ReadStatus(False), remedies=remedies)
+
+
+def test_the_setup_offers_the_upload_and_the_audit_by_its_flags():
+    flags = lambda *on: (lambda name: name in on)
+    assert remedies_of(flags()) == Remedies() and remedies_of(flags("metadata_ingestion_enabled")) == Remedies(uploads=True)
+    assert remedies_of(flags("t3_sandbox_enabled", "interactivity_enabled")) == Remedies(audit=True)
+    assert remedies_of(flags("t3_sandbox_enabled")) == Remedies(), "without the interactive strip there is no Audit mode"
+
+
+def test_one_id_is_singular_with_the_recipes_own_word(tmp_path):
+    orchestrator, recipe = world(tmp_path, {"A": ["s1", "s9"]}, metadata=["s1"])
+    recipe["entity"] = {"noun": "farm", "plural": "farms"}
+    keys = quiet(orchestrator.compute_data_analysis_recipe_keys, "w")
+    run = quiet(run_id_checks, orchestrator, "w", recipe, keys, tmp_path / "user", WHEN)
+    lines = warning_lines(run, remedies=BOTH)
+    assert "A: 1 farm is not in the metadata: `s9`." in lines
+    assert advice_line(run, BOTH).startswith("The farm that is not in the metadata gets no value from it") and "remove this farm with audit steps at every table that holds it, also where the app added a line for it." in advice_line(run, BOTH)
+    assert "A: 1 farm is not in the metadata: `s9`." in run.log_text and "A: 1 farm is not in the metadata: `s9`." in run.lines
+
+
+def test_more_ids_than_the_line_lists_are_counted_and_the_log_lists_every_one(tmp_path):
+    ids = [f"x{k:02d}" for k in range(30)]
+    run, _, _ = run_of(tmp_path, {"A": ["s1", *ids]}, metadata=["s1"])
+    (line,) = [l for l in warning_lines(run) if l.startswith("A: 30 entities are not in the metadata")]
+    assert "`x00`" in line and "`x11`" in line and "x12" not in line and line.endswith(", and 18 more (the log of the ids lists them all).")
+    assert all(f"`{i}`" in run.log_text for i in ids), "the text of the log lists every one"
+    (entry,) = read_log(log_path(id_log_folder(tmp_path / "user"), SID))["entries"]
+    assert entry["ids"]["tables"][1]["check_1_ids_not_in_the_metadata"]["ids"] == ids
+
+
+def test_exactly_as_many_ids_as_the_line_lists_say_nothing_about_more(tmp_path):
+    run, _, _ = run_of(tmp_path, {"A": ["s1", *[f"x{k:02d}" for k in range(12)]]}, metadata=["s1"])
+    (line,) = [l for l in warning_lines(run) if "not in the metadata:" in l]
+    assert "`x11`." in line and "more" not in line
+
+
+def test_every_id_missing_and_an_id_with_markup_or_invisible_characters_is_shown_as_written_and_does_nothing(tmp_path):
+    from app.modules.qmd_text import plain
+    long = "y" * 400
+    run, _, _ = run_of(tmp_path, {"A": ["<b>s1</b>", long, "s\u200b2"]}, metadata=["m1"])
+    (line,) = [l for l in warning_lines(run) if l.startswith("A: 3 entities are not in the metadata")]
+    assert "`<b>s1</b>`" in line and f"`{long}`" in line and "`s<U+200B>2`" in line
+    assert "<b>" not in plain(line), "the report writes it as text"
+
+
+def test_the_screen_shows_an_id_with_markup_as_text_and_the_export_panel_counts_findings_only(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from shiny import reactive, render
+    from app.handlers import id_warning_handlers as handlers
+
+    run, keys, folder = run_of(tmp_path, {"A": ["s1", "<img src=x onerror=a()>"]}, metadata=["s1"])
+    drawn = {}
+    monkeypatch.setattr(render, "ui", lambda fn: drawn.setdefault(fn.__name__, fn))
+    monkeypatch.setattr(reactive, "Effect", lambda fn: fn)
+    monkeypatch.setattr(reactive, "event", lambda *a, **k: (lambda fn: fn))
+    state = reactive.Value({"signature": "s", "recipe_id": "w", "recipe_sha256": keys.data_analysis_recipe_sha256, "data_batch_hash": keys.data_batch_hash,
+                            "folder": id_log_folder(folder), "session_id": SID, "run": run})
+    on = {"export_enabled", "metadata_ingestion_enabled"}
+    bootloader = SimpleNamespace(project_root=str(tmp_path / "project"), allowed_data_folders=(), get_location=lambda key: str(folder), is_enabled=on.__contains__,
+                                 get_default_data_analysis_recipe=lambda: "w")
+    outputs = lambda fn: fn
+    handlers.define_server(SimpleNamespace(id_warning_read=None, id_warning_show=None, id_warning_hide=None), outputs, None, bootloader=bootloader,
+                           chosen_recipe=lambda: "w", safe_input=lambda _input, key, default: default, id_run_state=state)
+    with reactive.isolate():
+        html = str(drawn["id_warning_ui"]())
+        panel = str(drawn["export_id_warning_ui"]())
+    assert "<img" not in html and "&lt;img src=x onerror=a()&gt;" in html, html
+    assert "upload the complete metadata again in Data Import." in html and "audit steps" not in html
+    assert f"{len(warning_lines(run, remedies=Remedies(uploads=True))) - 1} warning(s)" in panel, panel
+
+
+def test_without_metadata_there_is_no_line_and_no_advice(tmp_path):
+    run, _, _ = run_of(tmp_path, {"A": ["alpha"], "B": ["omega"]})
+    assert advice_line(run, BOTH) is None and not any("not in the metadata" in l for l in warning_lines(run, remedies=BOTH))
+    assert advice_line(None, BOTH) is None and content_fingerprint(run) == ""
+
+
+def test_a_click_made_before_the_ids_were_named_does_not_count_for_the_warning_that_names_them(tmp_path):
+    run, keys, folder = run_of(tmp_path, {"A": ["s1", "s9"]}, metadata=["s1"])
+    logs = id_log_folder(folder)
+    sha, batch = keys.data_analysis_recipe_sha256, keys.data_batch_hash
+    mark_read(folder, SID, "w", sha, batch, WHEN, content="")          # the click of the version that gave only the number
+    assert not read_status(logs, SID, sha, batch, content_fingerprint(run)).read
+    mark_read(folder, SID, "w", sha, batch, WHEN, content=content_fingerprint(run))
+    assert read_status(logs, SID, sha, batch, content_fingerprint(run)).read
 
 
 def test_equal_ids_everywhere_give_no_warning_at_all(tmp_path):

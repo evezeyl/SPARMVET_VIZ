@@ -74,7 +74,7 @@ def test_a_step_at_a_table_the_recipe_does_not_have_is_refused(world):
         audit_copy_for(world["loaded"].raw, [node(place="T1:no_such_table")], world["plans"])
 
 
-# ------------------------------------------------------------------ the export re-checks every step as "Add to audit pipeline" did
+# ------------------------------------------------------------------ the export re-checks every step as "Confirm and add" did
 def _bad_steps(world):
     drop_key = make_audit_step("drop_column", {"column": "sample_id"}, reason="drop the key", place="T1:ResFinder", started_from="subtab_amr_heatmap")
     return {

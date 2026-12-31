@@ -4,7 +4,7 @@ Run (qa app features: every flag on, ghost save off; about two minutes on an idl
     PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_demo_walk_audit.py -q
 
 # @deps
-# consumes: app/handlers/home_theater.py (the mode row, Compare, the data preview), app/handlers/lineage_handlers.py (the panel "Path of the data"), app/handlers/trial_handlers.py (Try, the marks, the reason, Add to audit pipeline), app/handlers/audit_stack.py (the step card, the bin), app/handlers/export_handlers.py (the bundle), app/tests/browser_view.py
+# consumes: app/handlers/home_theater.py (the mode row, Compare, the data preview), app/handlers/lineage_handlers.py (the panel "Path of the data"), app/handlers/trial_handlers.py (Try, the marks, the reason, Confirm and add), app/handlers/audit_stack.py (the step card, the bin), app/handlers/export_handlers.py (the bundle), app/tests/browser_view.py
 # doc: .claude/workflows/ (the demo build plan, tmpAI/status/DEMO_BUILD_PLAN_2026-11-26.md: the walk is run at every fall-back point)
 # @end_deps
 
@@ -17,10 +17,10 @@ The walk (each stage is a small function, so that a later slice changes one stag
   2a try          (FLOW-1) a condition on the plot shown is tried: the rows the step removes, the trial shown in words, Discard (nothing is applied)
   3 lineage       open "Path of the data" (it is open on entering Audit mode); choose the place: the first table, tier 1 (ResFinder): nothing changes on screen; Show it and see its table (slice 3a);
                   (D-1423: the plot area keeps the plot and says "Plot: AMR Heatmap. Table below: ResFinder ..."; and the Compare switch is absent while the table is shown)
-  4 add table     (FLOW-3: the one way) a condition on the table shown (ResFinder, tier 1), a value taken from the data (never a fixed count): Try, look, mark "User verified", reason, "Add to audit
-                  pipeline": the card says where it was written, the place is marked in the lineage, the plot built from it is the audited one, the rows are the independent count
+  4 add table     (FLOW-3: the one way) a condition on the table shown (ResFinder, tier 1), a value taken from the data (never a fixed count): Try, look, mark "User verified", reason, "Confirm and
+                  add": the card says where it was written, the place is marked in the lineage, the plot built from it is the audited one, the rows are the independent count
   5 add plot      (the same way) a second condition on the table the plot reads shown (already audited by the first step): Try, look at the table, mark the place "User verified", a reason,
-                  "Add to audit pipeline": the notice, the card with its mark, the rows equal an independent count of BOTH steps
+                  "Confirm and add": the notice, the card with its mark, the rows equal an independent count of BOTH steps
   5a drop         (the same way) a column drop at the table the plot reads: Try the drop, reason, Add: the column is gone from the table, no row changed
   6 compare       Compare shows the two panes with their labels (three steps now)
   7 export        an export made in Audit mode holds the audited table file, the audit recipe, the mark of the added step in audit_steps.yaml and its sentence in README.txt

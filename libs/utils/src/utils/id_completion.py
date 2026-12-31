@@ -32,8 +32,8 @@ Consumed by: `app/shared/build.py` (`read_table`, `id_report`: the read of a sou
 If deleted: the ids of the tables are never made equal.
 
 # @deps
-# provides: function:count_without_id, function:lookalike_lines, function:marker_line, function:default_marker, function:added_line_words, function:starting_meaning, function:participants, function:completion_problems, function:resolve_markers, function:read_ids, function:complete_table, function:union_of, function:build_report, function:duplicate_ids, function:duplicate_ids_refusal, class:DuplicateId, class:Participant, class:TableIds, class:IdReport, class:TableReport
-# consumes: libs/utils/src/utils/recipe_spec.yaml (completion), libs/utils/src/utils/errors.py, libs/utils/src/utils/value_variants.py (lookalike_groups)
+# provides: function:not_in_metadata_line, function:not_in_metadata_effect, function:shown_ids, constant:LISTED_IDS, function:report_lines, function:count_without_id, function:lookalike_lines, function:marker_line, function:default_marker, function:added_line_words, function:starting_meaning, function:participants, function:completion_problems, function:resolve_markers, function:read_ids, function:complete_table, function:union_of, function:build_report, function:duplicate_ids, function:duplicate_ids_refusal, class:DuplicateId, class:Participant, class:TableIds, class:IdReport, class:TableReport
+# consumes: libs/utils/src/utils/entity_words.py (EntityWords), libs/utils/src/utils/recipe_spec.yaml (completion), libs/utils/src/utils/errors.py, libs/utils/src/utils/value_variants.py (lookalike_groups)
 # consumed_by: app/modules/orchestrator.py, libs/utils/src/utils/recipe_check.py, libs/utils/src/utils/id_log.py, libs/utils/src/utils/table_keys.py
 # doc: .claude/design/recipe_format_spec.md (7.3, E04 to E07), .claude/design/studies/whole_picture_2026-11/CAUSE_AND_SOLUTIONS_ZEROS.md
 # @end_deps
@@ -46,6 +46,7 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 import polars as pl
 
 from utils import value_variants as vv
+from utils.entity_words import EntityWords
 from utils.errors import DataAnalysisRecipeError
 from utils.step_texts import without_field_texts
 
@@ -503,13 +504,34 @@ def marker_line(table: TableReport) -> str:
     return f"{reason[:1].upper()}{reason[1:]}, so the app used the column name {table.marker!r} for the added lines of {table.table}."
 
 
-def shown_ids(ids: Sequence[str], limit: int = 12) -> str:
+# How many ids a line names one by one before "and N more" (the count is always whole). PROVISIONAL.
+LISTED_IDS = 12
+
+
+def shown_ids(ids: Sequence[str], limit: int = LISTED_IDS) -> str:
     """Up to `limit` ids, then how many more."""
     head = ", ".join(ids[:limit])
     return head + (f", and {len(ids) - limit} more" if len(ids) > limit else "")
 
 
-def report_lines(report: IdReport) -> List[str]:
+def not_in_metadata_line(table: str, ids: Sequence[str], words: EntityWords, limit: Optional[int] = LISTED_IDS, *, has_log: bool = True) -> str:
+    """THE one line about the ids of a table that are not in the metadata (D-0568, D-0569), for the warning of HOME, the export and the log: the table, the count in
+    the recipe's word and the ids, each as written (invisible characters spelled out). `limit` None lists every id (the text of the log).
+    `has_log` False where no log of the ids is written (BLUEPRINT): the line does not point to one. PROVISIONAL words."""
+    number = len(ids)
+    listed = [f"`{vv.spelled(i)}`" for i in ids]
+    named = ", ".join(listed) if limit is None else shown_ids(listed, limit)
+    more = " (the log of the ids lists them all)" if has_log and limit is not None and number > limit else ""
+    return f"{table}: {words.counted(number)} {'is' if number == 1 else 'are'} not in the metadata: {named}{more}."
+
+
+def not_in_metadata_effect(one: bool, words: EntityWords) -> str:
+    """What ids that are not in the metadata do to the figures and tables: said by HOME's warning and by BLUEPRINT's "What HOME would say". `one`: one id in all. PROVISIONAL words."""
+    return (f"The {words.noun} that is not in the metadata gets no value from it, so a figure or table that uses a metadata column shows it as missing or leaves it out." if one else
+            f"The {words.plural} that are not in the metadata get no value from it, so a figure or table that uses a metadata column shows them as missing or leaves them out.")
+
+
+def report_lines(report: IdReport, words: EntityWords = EntityWords()) -> List[str]:
     """The report in plain words, one line per finding, nothing when the ids are equal everywhere. PROVISIONAL wording (the owner reads it).
 
     A finding is a warning: the recipe is never refused for it (D-0581). The meaning of a line added to a table is the one the recipe states."""
@@ -521,7 +543,7 @@ def report_lines(report: IdReport) -> List[str]:
             lines.append(f"In {t.table}: {t.no_id_lines} line(s) have no usable id (line numbers {shown_ids([str(n) for n in t.no_id_line_numbers])}); they stay as they are "
                          "and are not completed.")
         if t.not_in_metadata:
-            lines.append(f"In {t.table}: {len(t.not_in_metadata)} id(s) are not in the metadata: {shown_ids(t.not_in_metadata)}.")
+            lines.append(not_in_metadata_line(t.table, t.not_in_metadata, words))
         if t.missing_from_table:
             lines.append(f"In {t.table}: {len(t.missing_from_table)} id(s) of the metadata are not in this table: {shown_ids(t.missing_from_table)}.")
         if t.added:

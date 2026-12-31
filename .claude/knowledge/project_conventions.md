@@ -17,7 +17,7 @@
 | `scripts/audit_*.py` | Audit scripts for codebase hygiene (ADR-080) | `--output .claude/logs/audits/audit_NAME.md` | How to run and triage them: `.claude/workflows/audits.md`. |
 | `scripts/run_audits.sh` | Audit wrapper — groups scripts by day slot; enforces `dev` branch (ADR-080) | `./scripts/run_audits.sh <sunday\|wednesday\|thursday\|friday\|all\|ondemand>` | Auto-switches to `dev` branch; prints unprocessed report summary at end. Session-end quick run: pass `sunday` for the four highest-value scripts. |
 | `scripts/systemd/` | Systemd user timer units for persistent audit scheduling (ADR-080) | `./scripts/systemd/install.sh` (one-time setup) | `sparmvet-audit@.service` + 4 `.timer` files with `Persistent=true` — fires missed runs on next boot. See `.claude/workflows/audits.md`. |
-| `app/src/server.py` | **Thin Orchestrator only** (ADR-045; wiring only, no logic) | Shared state/calcs → Handler delegation | `active_cfg`, `tier1_anchor`, `define_server()` calls |
+| `app/src/server.py` | **Thin Orchestrator only** (ADR-045; wiring only, no logic) | Shared state/calcs → Handler delegation | `active_cfg`, `define_server()` calls |
 | `libs/utils/src/utils/recipe_structure.py` | **The structure of a recipe file and the plot lineage** (moved from the navigator, BP-S21a, D-1136) | Recipe path → `RecipeStructure`; plot id → lineage steps | `recipe_structure`, `recipe_structure_of_file`, `sibling_map`, `build_plot_lineage` — no domain library import |
 | `scripts/migrate_data_analysis_recipes.py` | **Action name migration scanner** (ACTION-RENAME-1, to be created) | Project-wide YAML scan → rename report + apply | Scans `config/data_analysis_recipes/`, app features files, `assets/gallery_data/` for deprecated action names; reports discrepancies; applies renames with `--apply` flag. |
 | `app/handlers/home_theater.py` | Home Theater Shiny wiring (ADR-043/045/047) | Reactive hooks → Home UI | `dynamic_tabs`, `sidebar_nav_ui`, `sidebar_tools_ui`, `sidebar_filters`, `filter_rows_ui`, `filter_form_ui`, `home_data_preview`, `home_col_selector_ui`, `system_tools_ui`, `export_bundle_download`, `plot_group_{p_id}` |
@@ -224,8 +224,7 @@ Do NOT call `reactive.invalidate()` directly or attempt to re-trigger individual
 
 **Cache bust sequence (on import):**
 1. Delete `{anchors_dir}/{ds_id}.parquet` if it exists.
-2. `bootloader.set_cached_asset(data_analysis_recipe_id, ds_id, "anchor", "lf", None)` — clears the LF cache entry.
-3. `data_refresh_trigger.set(data_refresh_trigger.get() + 1)` — triggers reactive invalidation of all plot renders.
+2. `data_refresh_trigger.set(data_refresh_trigger.get() + 1)` — triggers reactive invalidation of all plot renders.
 
 ---
 

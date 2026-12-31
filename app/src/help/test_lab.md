@@ -11,5 +11,7 @@ Anonymise a column in an uploaded file, producing an anonymised output plus a ma
 ### Prepare and check files
 Checks data files together (their ids and values) and writes corrected copies with a record of the changes; your own files are not changed. It also turns a .csv, .xlsx or .xls file into the tab-separated UTF-8 file that HOME reads; in an Excel workbook you tick the tabs to take.
 
+To combine several batch runs: first convert the files to tab-separated text, then stack the batches. The tool that stacks batches is not on the Test Lab screen yet.
+
 ### Access
 Test Lab is gated by `test_lab_enabled` — available in developer and qa app features only, not visible to scientist-facing app features files.

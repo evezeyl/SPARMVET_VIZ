@@ -1,7 +1,7 @@
 # engine: python-polars (reads uploaded files with Polars for the TEST_LAB tools)
 # @deps
 # provides: function:define_server (test_lab_handlers)
-# consumes: libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2), shiny, libs/test_lab/src/test_lab/dummy.py, libs/test_lab/src/test_lab/anonymiser.py, libs/utils/src/utils/read_note.py (SeparatorMisread)
+# consumes: libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2), shiny, libs/test_lab/src/test_lab/dummy.py, libs/test_lab/src/test_lab/anonymiser.py, libs/utils/src/utils/read_note.py (SeparatorMisread), libs/utils/src/utils/zip_write.py (ZipWriter)
 # consumed_by: app/src/server.py
 # doc: .claude/rules/rules_test_lab.md §6, .claude/design/spaces/TEST_LAB.md
 # @end_deps
@@ -32,6 +32,7 @@ from app.shared.file_check import size_refusal
 from app.testlab import choices, first_lines, outdated, words
 from utils.error_notice import notice
 from utils.read_note import SeparatorMisread
+from utils.zip_write import ZipWriter
 
 _log = logging.getLogger(__name__)
 
@@ -510,7 +511,7 @@ def define_server(
                 separate_outputs(out_dir)                       # two folders and a readme.md (item 347 (4))
                 import zipfile
                 buf = io.BytesIO()
-                with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+                with ZipWriter(buf, "w", zipfile.ZIP_DEFLATED) as zf:
                     for f in sorted(out_dir.rglob("*")):
                         if f.is_file():
                             zf.write(f, f.relative_to(out_dir).as_posix())

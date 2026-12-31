@@ -1,7 +1,7 @@
 # Preface {.unnumbered}
 
 ## Vision {.unnumbered}
-To build a "Walking Skeleton" for to be able to display different kind of data that can be tabularized. 
+To build a "Walking Skeleton" that displays different kinds of data that can be put in tables. 
 The Dashboard is aimed at being modular, scalable, resusable and easy to maintain. 
 
 ### Our first goal {.unnumbered}
@@ -11,23 +11,23 @@ Our first goal is to build a multi-species dashboard, to display results of bioi
 The first implementation starts for pipelines hosted on the following platforms:
 
 - on "Use Galaxy" based platform
-- local "IRIDA" based platform
+- local "IRIDA" based platform (not built yet)
 - Or to allow user to upload results produced by galaxy pipelines and visualize them on the dashboard. 
 
 As prototyping option we chose: 
 
 - User upload results produced from a pipeline and associated metadata
 
-- **Shiny (Express) for Python** for UI and Interactivity.
+- **Shiny for Python** for UI and Interactivity.
 - **Polars LazyFrames** for high-performance, out-of-core data handling.
 - **Plotnine** for publication-quality, grammar-of-graphics visualizations.
 - **Data analysis recipe and collection paradigm**: Decouples domain logic from software architecture using universal terminology.
 
 ### Integrity & Trust {.unnumbered}
-As of **April 2026**, the system has achieved **100% Test Integrity**:
+Automatic tests check the system:
 
 - **Transformer**: every registered action is checked by the pytest gate (`libs/transformer/tests`): a recipe/data pair, a behaviour test and a run through the real path; the count is in `docs/appendix/transformer_actions.qmd`.
-- **Viz Factory**: 172/172 components validated via the 1:1:1 evidence loop (TSV/YAML/PNG).
+- **Viz Factory**: every registered plot component has an example that the tests draw; one known exception, `plotnine_scale_size_datetime`, has an example that fails.
 - **Clean-Room Verification**: All system outputs are reproducible using library-native CLI runners.
 
 ### Filter and audit flow

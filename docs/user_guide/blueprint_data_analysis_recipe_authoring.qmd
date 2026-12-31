@@ -41,7 +41,7 @@ To open it, click **Blueprint Architect** in the top navigation. The start page 
 | Where | What it shows |
 |---|---|
 | **Top bar** | The session, **Undo** and **Redo**, **Add a table from a data file**, **New recipe**, **Import recipe**, **Sessions**, **Export for HOME**, **Export session**, and the check line ("2 errors, 3 warnings. You can keep building. HOME would refuse this recipe.") with **See why** |
-| **Left panel** | The tree of the recipe parts (info, tables, fields, tier 1, tier 2, joins, groups and plots, plot defaults), and HOME's **Alerts** panel, where the problems of the check are listed |
+| **Left panel** | The tree of the recipe parts (info, tables, fields, tier 1, tier 2, joins, groups and plots, plot defaults), and BLUEPRINT's own **Alerts** panel, where the problems of the check are listed |
 | **Centre, top** | The map of the data, a block you can fold. Click a node to choose its place; the bar under the map offers **Branch from here**, **Add a step here** and **Show in the recipe text** |
 | **Centre, tabs** | **Table** (the table after the step you pick, with the rows before and after each step), **Plot**, **Recipe text**, **Guide** (the guide of the recipe, read only) and **Claude** (the helper, when your setup allows it) |
 | **Right panel** | The form of the part you chose: its steps, **+ Add a step here**, and the fields of the step |
@@ -218,7 +218,7 @@ joins:
 `from:` lists the tables of the join; the first is the base. The steps of a join are written in its `tier1`, the same way as in a table. Steps that only some plots need are written in a named place (see "Named places" below). The last step is a `polars_select` (or `polars_drop`) that publishes the columns of the joined table, in the order of its list. `how` and `maintain_order` are required: the order of the rows is part of your data analysis recipe.
 
 ::: {.callout-warning}
-**`'on'` must be quoted.** In YAML, `on` without quotes is read as `True` (a boolean). Always write it as `'on': [sample_id]` with single quotes; `on` takes a list.
+**Quote `'on'`.** In YAML, `on` without quotes is read as `True` (a boolean). The app reads it as `'on'` and prints a warning in the terminal. Write it as `'on': [sample_id]`; `on` takes a list.
 :::
 
 ### Join types
@@ -230,6 +230,8 @@ joins:
 | `full` | all rows from either dataset |
 | `semi` | left rows that have a match in the right (no right columns added) |
 | `anti` | left rows that have **no** match in the right |
+
+The audit does not follow a `full`, `right`, `anti` or `cross` join yet: **Path of the data** shows it in red. Use `left`, `inner` or `semi` where you can. See [Joins the app cannot follow yet](good_practice_recipes.qmd).
 
 ### Asymmetric join keys
 
@@ -416,6 +418,12 @@ When a step is stored in a file that other places read too, BLUEPRINT asks befor
 
 **Column names while you write a formula.** In a step form, type `pl.col('` and a list shows the columns of the table as it is before that step. Type a part of the name to shorten the list. To take a name, click it, or choose it with an arrow key and press Enter or Tab; Escape closes the list. Without the arrow key, Enter and Tab do what they always do. Nothing is written until you choose, and Ctrl+Z takes it back. A name that begins with `^` and ends with `$` is not taken: `pl.col` reads it as a pattern.
 
+The check line at the top says whether HOME would open the recipe, but it draws no figure for that: a recipe whose figure cannot be drawn still reads "HOME would open this recipe". Press **See why**: it draws every figure and names those that fail. Then look at each plot in its tab.
+
+While BLUEPRINT is busy, a choice made in a list of a form can be lost without a line that says so, and "Undo" or "Redo" can take back one change more than the screen showed. Wait until the app is idle; "Redo" brings a step back.
+
+The list of texts that may be old (guide, names, categories) is not complete: it does not search a one-digit number in the guide, a name that stands elsewhere in the recipe, or comments, and it may miss a change under a heading. A number in a layer setting (for example a threshold line) is never listed: a figure can still draw the old limit. Read the guide again after you change a step.
+
 ## Branching — when to split a dataset
 
 A branch is made at the END of a tier: a new join, a new plot, or a copy of a plot (**New join**, **New plot**, **Copy plot**). Choose the node on the map, then **Branch from here**. A split in the middle of a tier is written as copied steps.
@@ -432,20 +440,34 @@ A branch is made at the END of a tier: a new join, a new plot, or a copy of a pl
 
 ## Validation — checking your data analysis recipe
 
-BLUEPRINT checks the recipe after each change. The check line at the top gives the count, and **See why** shows **What HOME would say**: HOME's own message for the recipe. The problems are listed in the **Alerts** panel on the left.
+BLUEPRINT checks the recipe after each change. The check line at the top gives the count, and **See why** shows **What HOME would say**: HOME's own message for the recipe. When the example data holds ids that are not in the metadata, the same sentences as HOME's warning name them there; they only inform. The problems are listed in the **Alerts** panel on the left.
+
+The Claude helper is told to ask you five questions about each step it adds or changes, on what a figure says after a line is removed. It runs no step and tests nothing, so test your recipe yourself ([Test your recipe](good_practice_recipes.qmd#test-your-recipe-before-you-write-do-and-do-not-do)).
 
 Common problems and how to fix them:
 
 | Message | Likely cause | Fix |
 |---|---|---|
-| "Table X stops at step 3: the column 'scor' does not exist. Did you mean 'score'?" | A step names a column that was never created | Fix the name, or add the step that creates it earlier |
-| "Not built: plot P reads table X, which stops at step 3" | A step above the plot fails | Fix the step named; the plot is drawn again |
-| "Join key mismatch" | Join key dtype differs between datasets | Declare the same type in `input_fields` of both tables. A `polars_cast` step before the join changes only the left table. Nothing is cast automatically |
-| "`on` is not a valid key" | Unquoted `on:` parsed as boolean (recipe text) | Change to `'on':` (quoted single tick) |
+| "... cannot be built: step 3 ('modif_filter') failed: column 'scor' is not in the table" | A step names a column that is not there | Fix the name, or add the step that creates it earlier. A plot of that table shows the same message |
+| "the join key types differ: ..." | The key columns of the two tables have different types | Declare the same type in `input_fields` of both tables. A `polars_cast` step before the join changes only the left table. Nothing is cast automatically |
 
 **Export for HOME** writes a folder with the recipe and its example data only when HOME would open the recipe. Move the folder into HOME's recipe folder yourself; BLUEPRINT does not copy into HOME. **Export session** keeps or shares your work as it is, problems included.
 
 ---
+
+## Values that can change without a message
+
+Test a recipe on values you know before you trust it. The app does not warn about these.
+
+- In a formula, `str.to_datetime(..., time_unit='ns')` turns a date before 1677 or after 2262 into another date. Declare the column as a date in `input_fields` instead, which refuses it.
+- In a formula, a cast to a whole number cuts (`1.9` cast to `Int64` gives 1) and a cast to a Decimal rounds. Write the rounding you mean as a step before the cast.
+- A calculation with whole numbers that passes the limit of the type gives a wrong number without any message: when `x` is `2**62`, `pl.col('x') * 4` gives 0. Make one side a number with decimals first (`pl.col('x').cast(pl.Float64) * 4`); very large results are then approximate.
+- A number with decimals that is too large for a `Float` column, made by a formula or a cast, becomes `inf`. A value `inf`, `Infinity` or `NaN` written in a Float column is read as that value. A number too small for a Float column (`1e-400`) is read as 0.
+- A column declared `Float32` keeps fewer digits.
+- In a Parquet file, a text listed in `null_values` empties every value equal to it as a number (`-99.90` also empties -99.9). A listed clock time that occurs twice (the end of summer time, in a column with a time zone) empties no cell and the value stays.
+- Inside `list.eval` in a formula, `%Y` reads a year written with two digits (`24`) as the year 24, without a message. Elsewhere this is refused.
+- A formula that writes another quantity under an old column name keeps the old explanation of the column, marked as changed. Give the new quantity its own name.
+- Text is sorted by code order, so Å comes before Æ and Ø, not in the order of the Norwegian alphabet. To set an order, declare the column as `Enum` with `categories`.
 
 ## Who changes a recipe must understand it
 
@@ -461,7 +483,7 @@ After a change, compare n and the numbers of each figure with what you expect.
 
 ## When to ask for developer help
 
-File a request with your developer (@dasharch) when:
+Open a GitHub issue for the people who maintain the app when:
 
 - You need a wrangling action that does not appear in the picker
 - A script or debug tool has a bug preventing your pipeline from running

@@ -6,7 +6,7 @@ Entry point:
     define_server(input, output, session, *,
                   bootloader, dev_studio,
                   orchestrator, viz_factory, gallery_viewer,
-                  current_app_features, anchor_path, tier1_anchor,
+                  current_app_features,
                   active_cfg,
                   active_collection_id, safe_input, active_home_subtab, home_mode, data_view, source_table,
                   home_state=None, session_manager=None)
@@ -260,7 +260,7 @@ def define_server(input, output, session, *,
                   chosen_recipe,
                   bootloader, dev_studio,
                   orchestrator, viz_factory, gallery_viewer,
-                  current_app_features, anchor_path, tier1_anchor,
+                  current_app_features,
                   active_cfg,
                   active_collection_id, safe_input,
                   active_home_subtab, home_mode, data_view, source_table,
@@ -286,10 +286,6 @@ def define_server(input, output, session, *,
         Gallery explorer module.
     current_app_features : reactive.Value[str]
         Active app features (ADR-030).
-    anchor_path : reactive.Value[str | None]
-        Path to active Parquet anchor.
-    tier1_anchor : reactive.Calc
-        Tier 1 LazyFrame.
     active_cfg : reactive.Calc
         Active ConfigManager.
     active_collection_id : reactive.Calc
@@ -459,8 +455,6 @@ def define_server(input, output, session, *,
         # Subscribe to data_refresh_trigger so imports invalidate this computation.
         if data_refresh_trigger is not None:
             data_refresh_trigger.get()
-        if spec is None:
-            return tier1_anchor()
         target_ds = _spec_table(spec)
         if target_ds:
             anchor_dir = bootloader.get_app_folder("tables")
@@ -475,7 +469,8 @@ def define_server(input, output, session, *,
                 keys=_data_analysis_recipe_keys(),
                 on_inputs_changed=_tell_inputs_changed,
             )
-        return tier1_anchor()
+        # no plot and no table: a recipe HOME reads has a plot (T09), so none is open. No stored table is read without its key (ADR-089)
+        raise NoRecipeChosen("No plot or table is open, so no table can be read.")
 
     def _plot_id_of(spec: dict | None) -> str | None:
         """The id of the plot entry `spec` is (the very entry of the open recipe), or None when it is no entry of it."""
@@ -1286,7 +1281,7 @@ def define_server(input, output, session, *,
             return [("?", "error")]
 
     def _resolve_active_lf(spec: dict | None, tier: str | None = None, original: bool = False, with_trial: bool = False):
-        """Return a LazyFrame for the table the data choice names, for the plot of `spec` (or tier1_anchor).
+        """Return a LazyFrame for the table the data choice names, for the plot of `spec`.
 
         In Audit mode the T3 table is the AUDITED one when an audit step is written at the plot's own tier 3 or at a place upstream of it (`_audited_t3_lf`: the table of the audit
         copy, the same for the plot, the table, the dialog and the export); `original=True` asks for the plot's own table whatever the mode (the "Original" pane of Compare).
@@ -1358,8 +1353,7 @@ def define_server(input, output, session, *,
 
     def _dialog_table_identity(spec: dict | None, tier: str):
         """Which table `_resolve_active_lf(spec, tier)` reads, for the filter form: the stored table (`stored_table_identity`), or for the
-        Source choice the source table (`source_table_identity`); None when the plot names no table (the table then comes from the app's
-        open anchor, which no key of this view describes)."""
+        Source choice the source table (`source_table_identity`); None when the plot names no table."""
         if _in_audit():
             # Audit mode (slice 3a): the table is the one SHOWN, not the open plot's; the audit steps that change it are part of what identifies it
             shown = _audit_viewed_safe()
@@ -1680,6 +1674,8 @@ def define_server(input, output, session, *,
         def _plot_facts_ui():
             """What the app says about the figure as it is now: the audit steps that change it (Audit mode, not under a trial), the rows it does not draw, the warnings of its drawing."""
             home_mode.get()      # as the figure above it
+            if not chosen_recipe():      # as the cell: there is no figure to say anything about
+                return ui.div()
             picture = _picture()
             lines = list(picture.lines)
             before = 0
@@ -2052,6 +2048,8 @@ def define_server(input, output, session, *,
         def _plot_cell_ui():
             _home_visits.get()     # drawn again when HOME returns from another user space, so that the folded plot panel is as the user left it (the browser would replay the last draw)
             home_mode.get()        # drawn again at every change of mode: the page forgot the last draw (`home_return.MODE_OUTPUTS`)
+            if not chosen_recipe():      # the empty choice: the mounted cell is drawn once more and there is no recipe to keep a fold under
+                return ui.div()
             _picked_holder = _pick_holder()
             if _picked_holder:
                 # D-1397, D-1413, D-1416: a table is picked in the Tables section: the plot area draws no plot; it lists the plots built from the table, or says there is none. The table is in the Data Preview below.
@@ -2117,6 +2115,8 @@ def define_server(input, output, session, *,
             if home_state is None or val is None:      # None: the page has not told the app yet. A folded panel is an answer ([])
                 return
             with reactive.isolate():      # only a report of the page runs this: the key and the state are read without being followed, or a change of mode or recipe would write the old fold under the new key
+                if not chosen_recipe():      # a report that arrives after the empty choice: an error here would end the session
+                    return
                 key = _collapse_key(p_id)
                 _hs = home_state.get()
             _state = dict(_hs.get("plot_collapse_state", {}))
@@ -2263,7 +2263,9 @@ def define_server(input, output, session, *,
 
     def _recipe_title_text() -> str:
         """The recipe banner text: info.ui_label (the file name when there is none), hidden by branding.show_recipe_name: false in the deployment file
-        (D-0410, D-0470, D-0474). It reads nothing from the app features file and not info.subtitle (D-0482)."""
+        (D-0410, D-0470, D-0474). It reads nothing from the app features file and not info.subtitle (D-0482). Empty when no recipe is chosen."""
+        if not chosen_recipe():      # the title can be drawn before the effect that takes the mode row away has run
+            return ""
         return recipe_banner_title(active_cfg().raw_config.get("info"), _open_recipe_id(), bootloader.show_recipe_name())
 
     # The mode row exists while HOME shows its theater (MODE-ROW-REDRAW-1). It is its own output above `dynamic_tabs`: the radio is mounted by an output that is
@@ -3069,22 +3071,6 @@ def define_server(input, output, session, *,
             class_="spv-compare-line",
         )
 
-    # ADR-045 R1: anchor_path.set() must not live inside dynamic_tabs render.
-    # This effect reacts to the same inputs and writes with an idempotent guard.
-    @reactive.Effect
-    def _sync_anchor_path():
-        opening_state.get()   # the opening stores the first table: look again when it finished
-        try:
-            coll_id = active_collection_id()
-            anchor_dir = bootloader.get_app_folder("tables")
-            out_path = tier1_path_for(anchor_dir, _open_recipe_id(), coll_id)
-            if out_path.exists():
-                new_val = str(out_path)
-                if anchor_path.get() != new_val:
-                    anchor_path.set(new_val)
-        except Exception as exc:
-            _reader_fault(exc, "_sync_anchor_path", "the first table of the recipe is not followed")
-
     # Data change detection — runs as a side-effect separate from dynamic_tabs render.
     # Reads data_analysis_recipe_id to react when the user switches data analysis recipes; computes source file
     # hashes, compares to stored data_batch_hash, warns if changed, and always writes
@@ -3556,7 +3542,7 @@ def define_server(input, output, session, *,
                     return ""
                 plot = step_reach.plot_of_choice(reach)
                 if plot:
-                    return filters_only_plot(step_reach.plot_label_of(raw, plot))
+                    return filters_only_plot(display_names.plot_namer(raw)(plot))
                 if len(places) > 1:
                     return filters_places([_place_name(p) for p in places])
                 table = shown.table
@@ -4301,7 +4287,6 @@ def define_server(input, output, session, *,
         viz_factory=viz_factory,
         current_app_features=current_app_features,
         active_cfg=active_cfg,
-        tier1_anchor=tier1_anchor,
         home_state=home_state,
         safe_input=safe_input, chosen_recipe=chosen_recipe,
         notification_log=notification_log,

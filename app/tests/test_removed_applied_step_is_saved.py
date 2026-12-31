@@ -3,7 +3,7 @@
 Before: the bin of a card only changed the state; the session file (written by Apply) still held the step, and a Restore of the latest session file put it back.
 What the design expects: removing an APPLIED step writes the session as an Add writes it (`audit_session_save.save_audit_session`: a new `t3_<time>.json` with the steps that remain) and moves the count
 of saves of the session (the session panel counts them: AUDIT-REMOVAL-SESSION-COUNT-1; nothing else of the state is touched, so a condition being built in the Filters panel stays); the removal needs
-no reason (D-0314); with ghost save off nothing is written and the count does not move; a failed write is told in one plain line and the removal stands. A step added with "Add to audit pipeline" is removed
+no reason (D-0314); with ghost save off nothing is written and the count does not move; a failed write is told in one plain line and the removal stands. A step added with "Confirm and add" is removed
 the same way, and what stays of the file is exactly the steps that remain, marks included. FLOW-3: there is no pending (staged) step any more, so the test of removing one is gone.
 
 Mutation index (seen failing): MUTATION R1 `_handle_delete` does not save; MUTATION R2 the removal does not move the count of saves.

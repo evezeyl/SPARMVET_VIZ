@@ -47,7 +47,7 @@ def test_an_export_whose_audit_step_cannot_run_hands_over_only_the_refusal_and_s
     assert archive.namelist() == ["EXPORT_NOT_CREATED.txt"], "nothing else is in the zip"
     text = archive.read("EXPORT_NOT_CREATED.txt").decode()
     assert text.startswith("EXPORT NOT CREATED") and "An audit step cannot run on its table" in text
-    assert "no_such_column" in text and "The plots it concerns: p" in text and "The place: T1: T" in text and "nothing was exported" in text
+    assert "no_such_column" in text and "The plots it concerns: P (p)" in text and "The place: T1: T" in text and "nothing was exported" in text
     blocked = [m for t, m in notes if t == "error" and m.startswith("Export blocked: an audit step cannot run (")]
     assert len(blocked) == 1 and blocked[0].count(" at T1: T") == 1 and "EXPORT_NOT_CREATED.txt" in blocked[0], notes
 

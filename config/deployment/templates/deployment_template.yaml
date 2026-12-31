@@ -58,6 +58,8 @@ users: many
 # branding.show_recipe_name: optional, true or false (true when absent). false hides the banner of the open recipe in HOME
 #   (the recipe's info.ui_label).
 # branding.theme_css: optional path to a CSS file loaded after the default stylesheet.
+# Write FULL paths for theme_css, banner.logo_url, tab_icon and the file named by pipeline_data (optional, top level: the file a
+# pipeline writes to hand its data to the app): a short path there starts at the folder the app is started from, not at project_root.
 branding:
   contact: "team@example.org"   # email, issue tracker URL, or any short contact string
 
@@ -130,10 +132,11 @@ session_import:
 #   max_step_rows: 10000000
 
 # ─── IRIDA block (required only when deployment_type: irida) ──────────────────
+# NOT BUILT YET: the app does not start with deployment_type: irida.
 # NEVER put the OAuth2 token here — inject it via SPARMVET_IRIDA_TOKEN env var.
 # irida:
 #   base_url: "https://irida.myinstitution.ca"
-#   data_analysis_recipe_id: 42
+#   project_id: 42
 #   auth: oauth2         # token read from SPARMVET_IRIDA_TOKEN at runtime
 #   local_cache: "/tmp/sparmvet_cache/inputs/"   # where API files land before app reads them
 
@@ -180,7 +183,7 @@ runtime:
 #   Reference it in the tool XML wrapper:
 #     <environment_variable name="SPARMVET_DEPLOYMENT">/deployments/amr.yaml</environment_variable>
 #
-# IRIDA:
-#   IRIDA injects SPARMVET_DEPLOYMENT and SPARMVET_IRIDA_TOKEN at container launch.
-#   The app downloads IRIDA data to local_cache before starting — subsequent
-#   behaviour is identical to a filesystem deployment.
+# IRIDA (NOT BUILT YET: the app does not start with deployment_type: irida):
+#   Intended: IRIDA gives SPARMVET_DEPLOYMENT and SPARMVET_IRIDA_TOKEN at container
+#   launch, and the app downloads IRIDA data to local_cache before starting, after
+#   which it behaves like a filesystem deployment.

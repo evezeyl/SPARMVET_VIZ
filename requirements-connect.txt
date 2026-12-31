@@ -5,15 +5,11 @@
 #          Local libs (utils, ingestion, transformer, etc.) are installed as
 #          wheels pre-built into pkgs/ via assets/scripts/bundle_connect.sh.
 #
-# Workflow:
-#   1. Run: bash assets/scripts/bundle_connect.sh
-#      Builds wheels for all local libs into pkgs/
-#   2. Run: rsconnect deploy shiny . --entrypoint app/src/main:app \
-#              --requirements requirements-connect.txt
+# Workflow: bash assets/scripts/bundle_connect.sh [--deploy]
+#   It makes a folder of its own with this file and the wheels in pkgs/, and uploads that folder.
+#   Never run `rsconnect deploy shiny .` in the checkout: rsconnect uploads every file of the folder.
 #
 # The --find-links line below tells pip to look in pkgs/ before PyPI.
-# pkgs/ is included in the Connect bundle by rsconnect automatically
-# when it is present at the project root.
 
 --find-links pkgs/
 

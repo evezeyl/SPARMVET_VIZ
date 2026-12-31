@@ -242,7 +242,6 @@ class Panel:
         monkeypatch.setattr(ui, "modal_remove", lambda *a, **k: self.removed.append(1))
         monkeypatch.setattr(handlers, "bootloader", SimpleNamespace(
             get_default_data_analysis_recipe=lambda: "tiny", get_app_folder=lambda name: world.root / "user" / "SPARMVET-VIZ_APP" / name,
-            set_cached_asset=lambda *a, **k: None,
             is_enabled=lambda flag: flag in flags))      # the upload effects exist only when an ingestion flag is on; test_lab_enabled stays off
         self.usable = True      # what `view_data_status` says before the Apply: a recipe that waits for its files is not usable
         monkeypatch.setattr(handlers, "view_data_status", lambda *a: SimpleNamespace(usable=self.usable))
@@ -562,8 +561,6 @@ def test_when_a_later_copy_fails_the_handler_keeps_the_data_the_session_read_and
     """The user replaces two files of a session that already reads an upload, and the copy of the second one cannot be made: the view reads what it read before (never one new and one old file), the one
     result line says so, nothing is refreshed, and the chosen files stay listed, so that a second Apply takes them. With other main data (`asks`) this is the yes of the dialog."""
     panel = Panel(world, monkeypatch, _earlier_session_with_a_step(world))
-    dropped = []
-    handlers.bootloader.set_cached_asset = lambda *a: dropped.append(a)
     panel.choose(world.upload("first_T.tsv", T_OTHER, "T"))
     panel.apply()
     panel.yes()
@@ -584,7 +581,6 @@ def test_when_a_later_copy_fails_the_handler_keeps_the_data_the_session_read_and
         return real_copy(src, dst)
 
     panel.notes.clear()
-    dropped.clear()
     with monkeypatch.context() as broken:
         broken.setattr(shutil, "copyfile", the_second_copy_fails)
         if asks:
@@ -597,7 +593,7 @@ def test_when_a_later_copy_fails_the_handler_keeps_the_data_the_session_read_and
     assert last_kind == "warning" and "Nothing was imported" in last_text and f"'{second[0]}'" in last_text, panel.notes
     assert not any("imported and kept" in t for t in panel.texts), panel.texts
     assert world.orch.session_files("tiny") == read_before and _tree(world.store) == stored_before and _tree(world.manager.root) == sessions
-    assert panel.triggered() == 1 and dropped == [] and _run_version(panel) == 0
+    assert panel.triggered() == 1 and _run_version(panel) == 0
     listed = str(panel.run("data_import_assignment_ui"))
     assert "second_T.tsv" in listed and second[0] in listed, "the chosen files are gone: the user would think they were taken"
 
@@ -646,8 +642,6 @@ def _apply_with_unlink(panel, monkeypatch, asks: bool, path: Path, error: OSErro
 @pytest.mark.parametrize("table, name, text, asks, new_value", [("T", "other_T.tsv", T_OTHER, True, "DK"), ("metadata_schema", "meta.tsv", M_NEW, False, "horse")])
 def test_an_old_stored_table_that_cannot_be_removed_is_told_in_one_line_and_never_shown_for_the_new_data(world, monkeypatch, table, name, text, asks, new_value):
     panel = Panel(world, monkeypatch, _earlier_session_with_a_step(world))
-    dropped = []
-    handlers.bootloader.set_cached_asset = lambda *a: dropped.append(a)
     path = _stored_old_table(world, table)
     old_bytes = path.read_bytes()
     panel.choose(world.upload(name, text, table))
@@ -658,7 +652,7 @@ def test_an_old_stored_table_that_cannot_be_removed_is_told_in_one_line_and_neve
     kind, line = panel.notes[-1]
     assert kind == "warning" and "imported and kept" in line and f"'{table}'" in line and str(path) in line and "Permission denied" in line, panel.notes
     assert "close any program that uses the file" in line and "Plots are refreshing now" not in line, line
-    assert panel.triggered() == 1 and dropped and table in world.orch.session_files("tiny")
+    assert panel.triggered() == 1 and table in world.orch.session_files("tiny")
     assert path.read_bytes() == old_bytes                         # the left-over file is there ...
     assert any(new_value in row for row in _shown(world, table, path))      # ... and the table read is that of the new data
     assert path.read_bytes() != old_bytes

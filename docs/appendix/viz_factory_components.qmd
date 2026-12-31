@@ -48,7 +48,7 @@ catalog = component_schemas()    # every annotated component: name -> its ui_sch
 ### Annotated components
 
 Every registered plot component carries a `ui_schema` dict and appears in the Blueprint IDE
-picker: 263 components are registered (196 `plotnine_*`, 46 `modif_*`, 21 `step_*`). The numbers are
+picker: 262 components are registered (196 `plotnine_*`, 46 `modif_*`, 20 `step_*`). The numbers are
 read from the registry, not counted by hand:
 
 ```python
@@ -126,8 +126,7 @@ def handle_mygeom(p, spec):
 
 ## 1. Anatomy of a Plot Data Analysis Recipe
 
-Every plot entry in the dashboard follows this exact skeleton (grammar-of-graphics format;
-canonical reference: `.claude/rules/rules_data_analysis_recipe_structure.md §8`). The content of the plot is
+Every plot entry in the dashboard follows this exact skeleton (grammar-of-graphics format). The content of the plot is
 written in the entry itself (there is no `spec:` key). Aesthetics live under `mapping:`; visual layers live in
 an ordered `layers:` list, each a `{name, params}` pair. The text of the figure (its title too) is written only in
 a `plotnine_labs` layer; `ui_label` is the name of the plot (the tab in HOME and the heading of the export report):
@@ -390,8 +389,7 @@ Dynamically size the outlines of shapes based on quantitative data.
 ## 5. Facets (Multi-Panel Splitters)
 
 Facets split a single large dataset into a grid of smaller, identical plots based on a column variable.
-(A single grouping variable can also be set directly via `mapping: {facet_by: <column>}` — see
-`rules_data_analysis_recipe_structure.md §8` — which is equivalent to a `plotnine_facet_wrap` layer.)
+(A single grouping variable can also be set directly via `mapping: {facet_by: <column>}` — which is equivalent to a `plotnine_facet_wrap` layer.)
 
 ### `plotnine_facet_wrap`
 Wraps panels sequentially like reading a book. Best for 1 variable.

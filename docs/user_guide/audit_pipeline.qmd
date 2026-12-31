@@ -29,7 +29,7 @@ The audit is for small changes that make your plots ready for publication, for e
 
 Add and check **one step at a time**. After each step, look at the tables and figures it reaches before you add the next one. Then you know which step made which change. This is advice only: the app does not make you work this way.
 
-## Original recipe and audit recipe (confirmed by Eve, 2026-11-15)
+## Original recipe and audit recipe
 
 1. HOME opens the original recipe. It is the reference. HOME never changes it.
 2. Only Blueprint can edit a recipe.
@@ -106,6 +106,13 @@ That is not always what you want. A poor sample may have to stay in the quality-
 In the box **Samples** of the right panel, under the counts line, the app says, for each condition you added, which figures still hold rows the condition removes, and where you could remove them (the earliest places first). It says it for every table you look at, and it does not disappear while a condition is there; when the box is folded its title says in how many figures the removed samples are still, and in how many other figures they may still be counted: when no checked figure holds such rows it says so in one line, with the number of figures that cannot be checked (a figure whose table does not have the column, or to which the app cannot follow it). It never changes or removes anything by itself. The note is short, in three parts: in how many figures the rows still are, the first places where to start removing them, and how many figures were not checked. Open "All places" for the condition in full, the figures with their row counts, how to remove them there, and what the note does not check. A figure that cannot be checked may still have a column with the same name: the app cannot link the two, so look at that figure yourself.
 
 A removal written at a wrong place is hard to see afterwards. Check it with the lineage: choose the place in **Path of the data** and see which tables and figures are built from it, and remember that values the recipe computed before that place (totals, scores, z-scores) still include the removed rows. The original tables are exported as they are.
+
+Some things the panels do not follow:
+
+- The later steps are measured again when you remove a step with its bin, not when you add one. A step added at an earlier place after a later one leaves the rows and names on the later card as they were, so two cards can name the same entity.
+- The counts line of the right panel counts the first id column of the table shown; a table without one gets no line.
+- A figure whose column comes only from a joined side (for example the right table of a left join) is not listed by the note about removed rows: the row stays in that figure with an empty value.
+- Adding or removing a step takes several seconds, longer with each step already added.
 
 ### Dropping columns
 
@@ -198,8 +205,6 @@ You *can* filter on a primary-key column — for example `sample_id == "S2"` to 
 The panel of the trial says that the step targets a join key, and a ⚠️ **Primary key** line is shown on the card of the step in the right panel, to remind you that this decision changes which samples flow into joined plots downstream.
 
 If your intent is *exclusion* ("remove S2 from everything"), use `ne` or `not_in` directly — the audit will then read as "rows removed where `sample_id == S2`" which is exactly the right framing for a methods section.
-
-> Earlier behaviour (pre-2026-04-30) silently converted `eq`/`in` on a PK to `ne`/`not_in` — that turned "select X" into "remove X" without a clear UI cue and was confusing. The current rule is: **the operator is the truth**; the warning is the safety rail.
 
 ### The primary-key warning stays on the card
 
@@ -330,11 +335,3 @@ A value held as text for a number, date or true/false column (for example a step
 ### Rows with no value
 
 Under each filter the box **Keep the rows with no value in this column** says what happens to rows that are empty in that column, with the number of such rows. It starts ticked for "not equal" and "none of" and unticked for the others. Check it before you add the step.
-
-### Regression test
-
-The end-to-end operator contract is locked down by `app/tests/test_filter_operators.py` (21 cases covering every op × value-shape × dtype combination). Run from the repo root:
-
-```bash
-pytest app/tests/test_filter_operators.py -v
-```

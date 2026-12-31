@@ -212,6 +212,7 @@ def test_the_notes_file_holds_every_step_kind_that_audit_steps_yaml_and_the_repo
         assert sum(reason in line for line in listed) == 1, (reason, listed)
     assert [line.split(".")[0] for line in listed] == [line.split("|")[1].strip() for line in table]      # the same numbers
     assert "random_seed seed=42" in listed[-1] and notes.startswith(SHARE_WARNING)
+    assert all("plots affected: P (p)" in line for line in listed[:-1]), listed      # as README.txt names a plot: the files are named by the id
     assert "Random arrangement: seed 42, pinned in the audit" in notes
 
 

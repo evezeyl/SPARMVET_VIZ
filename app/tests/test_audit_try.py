@@ -1,7 +1,7 @@
 """The pure rules of TRYING an audit step on screen (FLOW-1; `app/modules/audit_try.py`).
 
 What the design expects (ledger D-0650, D-0656, D-0662, D-0669, D-0671; `.claude/design/home_audit_what_is_true_now.md`): a step is tried at the place shown plus the other places chosen (when the place
-shown is among them), never at a place where the condition does not fit (named, not dropped), never at the metadata or two places on one path; the trial is the step "Add to audit pipeline" writes; the rows each place loses are the engine's own count; a trial ends, with one plain sentence, when the condition, the places, the mode, the recipe or data, the applied steps or the session change.
+shown is among them), never at a place where the condition does not fit (named, not dropped), never at the metadata or two places on one path; the trial is the step "Confirm and add" writes; the rows each place loses are the engine's own count; a trial ends, with one plain sentence, when the condition, the places, the mode, the recipe or data, the applied steps or the session change.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_audit_try.py -q
 
