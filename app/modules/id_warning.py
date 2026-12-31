@@ -11,7 +11,7 @@ kept in the log file itself, so a new session on the same data finds it; that a 
 
 # @deps
 # provides: class:Remedies, function:remedies_of, function:advice_line, function:warning_count, function:equal_in, function:not_compared_lines, function:content_fingerprint, function:pointer, constant:POINTER_TEST_LAB, constant:POINTER_SOURCE, function:warning_lines, function:marker_lines, function:difference_lines, function:ids_differ, function:has_warning, function:read_status, function:mark_read, function:export_sentences, function:quiet_line, function:log_place_text, constant:READ_IN_APP, class:ReadStatus
-# consumes: app/modules/id_check_run.py (IdCheckRun), libs/utils/src/utils/id_completion.py (added_line_words, lookalike_lines, not_in_metadata_line), libs/utils/src/utils/id_log.py (read_log, record_read, log_path), app/modules/session_manager.py (deleted_in)
+# consumes: app/modules/id_check_run.py (IdCheckRun), libs/utils/src/utils/id_completion.py (added_line_words, lookalike_lines, not_in_metadata_effect, not_in_metadata_line), libs/utils/src/utils/id_log.py (read_log, record_read, log_path), app/modules/session_manager.py (deleted_in)
 # consumed_by: app/handlers/id_warning_handlers.py, app/handlers/export_handlers.py, app/tests/test_id_warning.py
 # doc: .claude/knowledge/decision_ledger.md (D-0582, D-0585, D-0613), .claude/design/export_specification.md
 # @end_deps
@@ -26,7 +26,7 @@ from app.modules.session_manager import away_in, deleted_in
 from app.modules.app_root import APP_ROOT_NAME, FOLDERS, app_folder
 from app.modules.id_check_run import IdCheckRun, id_log_folder
 from utils import value_variants as vv
-from utils.id_completion import added_line_words, lookalike_lines, marker_line, not_in_metadata_line
+from utils.id_completion import added_line_words, lookalike_lines, marker_line, not_in_metadata_effect, not_in_metadata_line
 from utils.id_log import AUTOMATIC, READ, LogOutcome, log_path, lookalike_fingerprint, read_log, record_read
 
 READ_IN_APP = "read in the app"
@@ -75,8 +75,7 @@ def advice_line(run: Optional[IdCheckRun], remedies: Remedies = Remedies()) -> O
         return None
     one = len({i for t in tables for i in t.not_in_metadata}) == 1
     words = run.words
-    effect = (f"The {words.noun} that is not in the metadata gets no value from it, so a figure or table that uses a metadata column shows it as missing or leaves it out." if one else
-              f"The {words.plural} that are not in the metadata get no value from it, so a figure or table that uses a metadata column shows them as missing or leaves them out.")
+    effect = not_in_metadata_effect(one, words)
     these = f"this {words.noun}" if one else f"these {words.plural}"
     it = "it" if one else "them"
     ways = (["upload the complete metadata again in Data Import"] if remedies.uploads else []) + (

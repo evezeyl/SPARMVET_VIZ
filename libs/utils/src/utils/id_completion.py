@@ -32,7 +32,7 @@ Consumed by: `app/shared/build.py` (`read_table`, `id_report`: the read of a sou
 If deleted: the ids of the tables are never made equal.
 
 # @deps
-# provides: function:not_in_metadata_line, function:shown_ids, constant:LISTED_IDS, function:report_lines, function:count_without_id, function:lookalike_lines, function:marker_line, function:default_marker, function:added_line_words, function:starting_meaning, function:participants, function:completion_problems, function:resolve_markers, function:read_ids, function:complete_table, function:union_of, function:build_report, function:duplicate_ids, function:duplicate_ids_refusal, class:DuplicateId, class:Participant, class:TableIds, class:IdReport, class:TableReport
+# provides: function:not_in_metadata_line, function:not_in_metadata_effect, function:shown_ids, constant:LISTED_IDS, function:report_lines, function:count_without_id, function:lookalike_lines, function:marker_line, function:default_marker, function:added_line_words, function:starting_meaning, function:participants, function:completion_problems, function:resolve_markers, function:read_ids, function:complete_table, function:union_of, function:build_report, function:duplicate_ids, function:duplicate_ids_refusal, class:DuplicateId, class:Participant, class:TableIds, class:IdReport, class:TableReport
 # consumes: libs/utils/src/utils/entity_words.py (EntityWords), libs/utils/src/utils/recipe_spec.yaml (completion), libs/utils/src/utils/errors.py, libs/utils/src/utils/value_variants.py (lookalike_groups)
 # consumed_by: app/modules/orchestrator.py, libs/utils/src/utils/recipe_check.py, libs/utils/src/utils/id_log.py, libs/utils/src/utils/table_keys.py
 # doc: .claude/design/recipe_format_spec.md (7.3, E04 to E07), .claude/design/studies/whole_picture_2026-11/CAUSE_AND_SOLUTIONS_ZEROS.md
@@ -522,6 +522,12 @@ def not_in_metadata_line(table: str, ids: Sequence[str], words: EntityWords, lim
     named = ", ".join(listed) if limit is None else shown_ids(listed, limit)
     more = " (the log of the ids lists them all)" if limit is not None and number > limit else ""
     return f"{table}: {words.counted(number)} {'is' if number == 1 else 'are'} not in the metadata: {named}{more}."
+
+
+def not_in_metadata_effect(one: bool, words: EntityWords) -> str:
+    """What ids that are not in the metadata do to the figures and tables: said by HOME's warning and by BLUEPRINT's "What HOME would say". `one`: one id in all. PROVISIONAL words."""
+    return (f"The {words.noun} that is not in the metadata gets no value from it, so a figure or table that uses a metadata column shows it as missing or leaves it out." if one else
+            f"The {words.plural} that are not in the metadata get no value from it, so a figure or table that uses a metadata column shows them as missing or leaves them out.")
 
 
 def report_lines(report: IdReport, words: EntityWords = EntityWords()) -> List[str]:

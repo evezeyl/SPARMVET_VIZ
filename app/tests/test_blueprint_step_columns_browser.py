@@ -83,6 +83,9 @@ def test_see_why_says_what_the_figures_of_home_say(step_page: Page):
     page.click("#bp-see_why")
     _wait(page)
     expect(page.locator("#bp-home_figures")).to_contain_text("figures drawn as HOME does", timeout=60000)
+    ids = page.locator("#bp-home_says [data-part='ids not in the metadata']")      # item 725: the fixture's " s1" is not in the metadata
+    expect(ids.first).to_contain_text("is not in the metadata")
+    expect(ids).to_have_count(2)      # the line that names it, and what that does
     page.click("#bp-see_why")
     _wait(page)
     expect(page.locator("#bp-home_figures")).to_have_count(0)
