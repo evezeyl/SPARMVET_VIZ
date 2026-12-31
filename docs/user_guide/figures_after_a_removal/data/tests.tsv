@@ -1,0 +1,11 @@
+sample_id	antibiotic	result
+N1	drug_X	R
+N2	drug_X	R
+N3	drug_X	S
+N4	drug_X	S
+S1	drug_X	R
+S2	drug_X	R
+S3	drug_X	S
+S4	drug_X	S
+S5	drug_X	S
+S6	drug_X	S

@@ -1,0 +1,7 @@
+steps:
+  # Every test is repeated once for each gene of its sample.
+  - action: polars_join
+    right_ingredient: Genes
+    'on': [sample_id]
+    how: left
+    maintain_order: left_right

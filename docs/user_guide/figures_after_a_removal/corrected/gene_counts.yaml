@@ -1,0 +1,16 @@
+ui_label: "Number of samples with each gene, by region"
+from: genes_by_region
+steps:
+  - action: polars_drop_nulls
+    subset: [gene]
+  - action: polars_group_by
+    by: [region, gene]
+    maintain_order: true
+    named_aggs:
+      samples: "pl.col('sample_id').n_unique()"
+  # The zeros are written here, with the counts, before the user can remove a count.
+  - action: step_complete
+    columns: [region, gene]
+  - action: polars_fill_null
+    columns: [samples]
+    value: 0

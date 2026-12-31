@@ -1,0 +1,6 @@
+# The example data of the recipe removal_corrected (invented). Not a recipe.
+recipe_id: removal_corrected
+tables:
+  Genes: {path: data/genes.tsv}
+  Tests: {path: data/tests.tsv}
+  metadata_schema: {path: data/samples.tsv}

@@ -1,0 +1,8 @@
+ui_label: "Number of tests with each result"
+from: Tests
+steps:
+  - action: polars_group_by
+    by: [antibiotic, result]
+    maintain_order: true
+    named_aggs:
+      tests: "pl.len()"

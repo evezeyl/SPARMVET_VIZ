@@ -1,0 +1,84 @@
+# An example for recipe makers, read by the page docs/user_guide/figures_after_a_removal.qmd and tested by app/tests/test_docs_removal_examples.py.
+# The data are invented. Do not copy this recipe: each of its five figures can say something false.
+id: removal_before
+spec_version: 1
+data_engine: python-polars
+plot_engine: python-plotnine
+info:
+  ui_label: "Removal example: before the correction"
+  description: "Five figures that say something false after a removal in the audit."
+  contact: "the issue tracker of the project"
+  version: '1.0'
+
+entity: {noun: sample, plural: samples, population: metadata_schema}
+
+data_schemas:
+  Genes:
+    ui_label: "Genes"
+    description: "One line for each gene reported in a sample."
+    source: {type: local_tsv}
+    null_values: [""]
+    strip: true
+    completion:
+      marker: Genes_not_in_original_data
+      meaning: "The tool ran on this sample and reported no gene."
+    input_fields: !include shared/genes_fields.yaml
+    tier1: {steps: []}
+  Tests:
+    ui_label: "Tests"
+    description: "One line for each laboratory test of a sample."
+    source: {type: local_tsv}
+    null_values: [""]
+    strip: true
+    completion:
+      marker: Tests_not_in_original_data
+      meaning: "The sample was not tested."
+    input_fields: !include shared/tests_fields.yaml
+    tier1: {steps: []}
+
+metadata_schema:
+  ui_label: "Samples"
+  description: "One line for each sample, with its region."
+  source: {type: local_tsv}
+  null_values: [""]
+  strip: true
+  completion:
+    marker: metadata_schema_not_in_original_data
+    meaning: "The sample is in a result file and is not described."
+  input_fields: !include shared/samples_fields.yaml
+  tier1: {steps: []}
+
+joins:
+  genes_by_region:
+    ui_label: "Genes with region"
+    description: "One line for each gene reported in a sample, with the region of the sample."
+    from: [Genes, metadata_schema]
+    tier1: !include before/genes_by_region_steps.yaml
+    tier2:
+      gene_grid: !include before/gene_grid.yaml
+      gene_share: !include shared/gene_share.yaml
+      many_classes: !include before/many_classes.yaml
+      gene_counts: !include before/gene_counts.yaml
+    tier3:
+      gene_counts_with_zeros: !include before/gene_counts_with_zeros.yaml
+  tests_and_genes:
+    ui_label: "Tests with the genes of the sample"
+    description: "One line for each test and each gene of the sample (left join from the tests)."
+    from: [Tests, Genes]
+    tier1: !include before/tests_steps.yaml
+    tier2:
+      test_results: !include before/test_results.yaml
+
+plot_defaults:
+  theme: modif_theme_bw
+
+analysis_groups:
+  examples:
+    ui_label: "Five figures"
+    description: "What does each figure say after a removal?"
+    plots:
+      gene_grid: !include before/plot_gene_grid.yaml
+      gene_share: !include shared/plot_gene_share.yaml
+      many_classes: !include shared/plot_many_classes.yaml
+      gene_counts: !include before/plot_gene_counts.yaml
+      test_results: !include shared/plot_test_results.yaml

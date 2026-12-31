@@ -1,0 +1,21 @@
+ui_label: "Samples with genes of three or more classes, by region"
+from: genes_by_region
+steps:
+  # The answer of each sample is worked out here, after the table where the user removes a gene.
+  - action: polars_with_columns
+    named_exprs:
+      classes: "pl.col('gene_class').drop_nulls().n_unique().over('sample_id')"
+  - action: polars_unique
+    subset: [sample_id]
+    keep: first
+    maintain_order: true
+  - action: polars_group_by
+    by: [region]
+    maintain_order: true
+    named_aggs:
+      n: "pl.len()"
+      samples: "(pl.col('classes') >= 3).sum()"
+  - action: polars_with_columns
+    named_exprs:
+      percent: "pl.col('samples') * 100 / pl.col('n')"
+      label: "pl.format('{} of {}', pl.col('samples'), pl.col('n'))"

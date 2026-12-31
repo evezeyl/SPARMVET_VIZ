@@ -1,0 +1,12 @@
+steps:
+  # One extra line for every sample. It is not a gene: it keeps the sample in the table when its genes are removed.
+  - action: polars_with_columns
+    named_exprs:
+      line: "pl.when(pl.col('gene').is_null()).then(pl.lit('sample line')).when(pl.col('sample_id').is_first_distinct()).then(pl.lit('sample line|gene')).otherwise(pl.lit('gene')).str.split('|')"
+  - action: polars_explode
+    columns: [line]
+  - action: polars_with_columns
+    named_exprs:
+      gene: "pl.when(pl.col('line') == 'gene').then(pl.col('gene'))"
+      gene_class: "pl.when(pl.col('line') == 'gene').then(pl.col('gene_class'))"
+      identity: "pl.when(pl.col('line') == 'gene').then(pl.col('identity'))"
