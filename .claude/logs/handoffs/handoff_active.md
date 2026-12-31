@@ -1,8 +1,8 @@
-# Handoff: active state (last update 2026-12-31, merges 25 and 26 in dev and pushed; whole browser list running; merge 27 in work)
+# Handoff: active state (last update 2026-12-31, merges 25 and 26 in dev and pushed; whole browser list running; merge 27 joined, not tested in full)
 
 ## OPEN STATE 2026-12-31 (HOLD lifted in the evening of 2026-12-30)
 
-The hold of the morning is lifted: Eve asked to resume and to go on with work that needs no answer; she reviews the questions later. Work had stopped for an operating-system upgrade and a backup; the upgrade is done. A new coordinator reads `tmpAI/coordinator/progress_2026-12-30.md` first, then `tmpAI/coordinator/HANDOFF_2026-12-30.md` (main checkout, not in git), then this block, then the last blocks of `tmpAI/agent_channel.md`.
+Work stopped on 2026-12-31 in the morning because the weekly limit was almost used; no hold: the next coordinator goes on with work that needs no answer, Eve reviews the questions later. A new coordinator reads `tmpAI/coordinator/HANDOFF_2026-12-31.md` first (main checkout, not in git; it names the next steps in order), then the end of `tmpAI/coordinator/progress_2026-12-30.md`, then this block, then the last blocks of `tmpAI/agent_channel.md`. The whole browser list goes on without an agent (`tmpAI/list26/run.log`). In work, not in `dev`: merge 27 (`task/merge-27`, joined) and merge 28 (`task/epoch-anchor`, `task/table-reads`).
 
 - **`dev`** = merge 26 (a3b8017cd), pushed to origin 2026-12-31. Tests on merge 26: without a browser 35101 passed; 16 browser files passed; the one failure (the documentation test's copy) corrected and repeated: passed.
 - **Done:** merge 25 (9a8fc6bb3) is in dev and pushed.
