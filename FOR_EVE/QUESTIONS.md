@@ -1798,3 +1798,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **717 (2026-12-31) A preview of a figure as it will be exported (her own question, follows 716).** Her answer: B, study it first (what it costs, where the button goes, whether BLUEPRINT needs it too), then decide. READING, flagged: nothing is built before that decision.
 
 **718 (2026-12-31) The version of the label package in the export (coordinator question 171, part 4).** Her answer: A, its version is written in the export, as for the other plot packages.
+
+**719 (2026-12-31) A .tsv file without tabs in BLUEPRINT (coordinator question 195).** Her answer: C, BLUEPRINT refuses it, as HOME does; only tabs separate columns. READING, flagged: refused only when the read gives one column and its name holds commas or semicolons; a file with really one column is accepted. This changes, for this one case, the earlier answer that the content is not checked (284.3).
