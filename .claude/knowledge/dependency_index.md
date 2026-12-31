@@ -427,7 +427,7 @@
 ## `app/handlers/plot_rows_handlers.py`
 - **Role:** `ref`
 - **provides:** `function:define_plot_rows_server`, `function:rows_title`, `function:rows_note`, `function:offered`, `function:show_rows_button`, `function:shown_rows_now`, `class:ShownRows`, `constant:SHOW_ROWS_IN_EXPLORATION`, `function:define_prepare_removal_server`, `function:prepare_buttons`, `function:why_no_step`
-- **consumes:** `app/modules/view_badge.py (PREVIEW_ROW_LIMIT`, `row_count_note)`, `app/modules/removal_facts.py (plot_filtered)`, `app/shared/plot_rows_line.py (Line)`, `app/modules/prepare_removal.py (removable_columns)`, `app/modules/recipe_open.py (RECIPE_CANNOT_OPEN)`, `app/modules/audit_try.py (request_to_show)`, `app/modules/step_reach.py`, `app/modules/t3_audit_engine.py (staged_filter_row)`
+- **consumes:** `app/modules/view_badge.py (PREVIEW_ROW_LIMIT`, `row_count_note)`, `app/modules/removal_facts.py (plot_filtered)`, `app/shared/plot_rows_line.py (Line)`, `app/modules/prepare_removal.py (removable_columns`, `step_condition)`, `app/modules/recipe_open.py (RECIPE_CANNOT_OPEN)`, `app/modules/audit_try.py (request_to_show)`, `app/modules/step_reach.py`, `app/modules/t3_audit_engine.py (staged_filter_row`, `describe_filter)`
 - **consumed_by:** `app/handlers/home_theater.py`
 - **doc:** `.claude/design/spaces/HOME.md section 12`
 
@@ -962,7 +962,7 @@
 
 ## `app/modules/prepare_removal.py`
 - **Role:** `ref`
-- **provides:** `function:removable_columns`
+- **provides:** `function:removable_columns`, `function:step_condition`, `function:removed_by`
 - **consumes:** `libs/utils/src/utils/filter_values.py (filter_condition`, `HAS_VALUE)`, `app/shared/plot_rows_line.py (Line)`
 - **consumed_by:** `app/handlers/plot_rows_handlers.py`
 - **doc:** `.claude/design/spaces/HOME.md section 12`
@@ -2584,6 +2584,11 @@
 - **Role:** `info`
 - **consumes:** `app/modules/audit_log_use.py`, `app/modules/metadata_update.py`, `app/handlers/trial_handlers.py`, `app/shared/machine_text.py`, `app/tests/test_audit_log_first.py (the harness)`
 
+## `app/tests/test_refused_rows_every_geom.py`
+- **Role:** `info`
+- **consumes:** `app/shared/plot_rows_line.py`, `libs/viz_factory/src/viz_factory/false_plot.py`, `libs/viz_factory/src/viz_factory/rows_not_drawn.py`, `libs/viz_factory/src/viz_factory/registry.py`
+- **doc:** `.claude/design/current_limits.md`, `.claude/design/spaces/HOME.md section 12`
+
 ## `app/tests/test_removal_facts.py`
 - **Role:** `info`
 - **consumes:** `app/modules/removal_facts.py`
@@ -2670,6 +2675,10 @@
 ## `app/tests/test_session_and_help_buttons_browser.py`
 - **Role:** `info`
 - **consumes:** `app/handlers/home_theater.py (_show_workspace_help)`, `app/handlers/session_handlers.py (_finish_import`, `_answer_import)`, `app/tests/test_home_no_recipe_at_start_browser.py (_App)`
+
+## `app/tests/test_session_card_fold_browser.py`
+- **Role:** `info`
+- **consumes:** `app/tests/test_restore_round_trip_browser.py (_restore_card)`, `app/tests/test_export_ready_restore_browser.py (_restore_from_card)`, `app/tests/test_new_session_same_data_browser.py (_session_panel_restore)`, `app/tests/test_session_card_click_browser.py (_card_button)`, `app/tests/test_shiny_session_restore.py (_show_card)`
 
 ## `app/tests/test_session_card_metadata_version_browser.py`
 - **Role:** `info`
