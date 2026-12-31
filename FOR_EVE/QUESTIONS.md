@@ -1836,3 +1836,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **Note (2026-12-31) Old tasks.** She asks that the old lines of the task file are sorted by an agent and reviewed, and that no old task is built before it has been reviewed. The sorting only recommends; she reviews it.
 
 **736 (2026-12-31) Short paths written in the deployment file (coordinator questions 198 and 199).** Her answer: A, no code change; the documentation says to write full paths for the style sheet, logo, tab icon and pipeline data file. READING, flagged: question 199 is thereby closed with 'keep as it is'.
+
+**737 (2026-12-31) The script that picks browser tests (coordinator question 206).** Her answer: B, stop here until the release: the basic set before a merge and the whole list after it, as now.
