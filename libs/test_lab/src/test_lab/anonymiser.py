@@ -658,8 +658,8 @@ SHARE_FOLDER = "to_share"
 PRIVATE_FOLDER = "keep_private"
 DO_NOT_SEND = "Do not send the mapping file. Keep it safely."
 # said by the screen (`app.testlab.words`) and by the readme of the zip (PROVISIONAL words)
-REAL_IDS_ELSEWHERE = ("Only the id column you name is replaced: a real id that also stands in another column (unless you take it out as personal), "
-                      "in a text or in a column name stays, so look at the file before you share it.")
+REAL_IDS_ELSEWHERE = ("Only the id column you name is replaced. You must check the file before you share it: ids can remain in notes, comments, other columns "
+                      "or column names. Mark such a column as personal to take it out.")
 README_TEXT = (
     "# What is in this folder\n\n"
     f"- `{SHARE_FOLDER}/`: the anonymised files. These are the files you can share.\n"
