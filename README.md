@@ -115,7 +115,7 @@ Each library is independently installable and usable without the UI layer. If yo
 - [**test_lab**](./libs/test_lab/): preparing and checking files, synthetic test data and anonymisation.
 - [**utils**](./libs/utils/): Configuration loading, hashing, and shared utilities. **Base layer** — may be imported by any domain lib.
 - [**connector**](./libs/connector/): Deployment resolution and data-source adapters (ADR-048, Phase 23).
-- [**blueprint_arch**](./libs/blueprint_arch/): Blueprint Architect pure-Python logic (draft sessions, a new recipe from data files, the Claude helper). Usable without Shiny.
+- [**blueprint_arch**](./libs/blueprint_arch/): Blueprint Architect pure-Python logic (draft sessions, a new recipe from data files, the instructions of the Claude helper; the helper itself is in the app). Usable without Shiny.
 
 ## 🚀 Deployment Configuration
 
@@ -186,7 +186,7 @@ Detailed technical guides are in the [docs/](./docs/) directory:
 - [Developer Preface & Architecture](./docs/index.qmd): Vision, integrity status, and filter message flow.
 - [Wrangling Guide](./docs/reference/wrangling_guide.qmd): Tier 1/2/3 lifecycle and assembly logic.
 - [App features](./docs/workflows/ui_app_features.qmd): user functionalities, dependency rules and the available app features files.
-- [Deployment guide](./docs/deployment/deployment_guide.qmd): deployments for Galaxy, IRIDA, servers and a local machine.
+- [Deployment guide](./docs/deployment/deployment_guide.qmd): deployments for Galaxy, servers and a local machine (the IRIDA connection is not built).
 - [Connector / Deployment Schema](./docs/workflows/connector.qmd): Deployment file schema reference.
 
 ## 🔧 Developer Scripts

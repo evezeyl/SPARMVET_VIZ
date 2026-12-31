@@ -482,6 +482,8 @@ mkdir -p <reported_path>
 
 ### `connector-irida-token-missing` {#connector-irida-token-missing}
 
+The IRIDA connection is not built: the app does not start with `deployment_type: irida`, also after this fix.
+
 **Problem:** `SPARMVET_IRIDA_TOKEN` environment variable is required for IRIDA
 deployment but is not set.
 
@@ -506,8 +508,10 @@ Never add the token to `local.yaml` or any version-controlled file.
 
 ### `connector-irida-block-missing` {#connector-irida-block-missing}
 
+The IRIDA connection is not built: the app does not start with `deployment_type: irida`, also after this fix.
+
 **Problem:** Deployment is missing the required `irida:` block
-(`base_url`, `data_analysis_recipe_id`, `local_cache`).
+(`base_url`, `project_id`, `local_cache`).
 
 **Fix:** Add the `irida:` block to your deployment file:
 
@@ -515,7 +519,7 @@ Never add the token to `local.yaml` or any version-controlled file.
 ```yaml
 irida:
   base_url: https://irida.example.org/api
-  data_analysis_recipe_id: 42
+  project_id: 42
   local_cache: /tmp/irida_cache
 ```
 

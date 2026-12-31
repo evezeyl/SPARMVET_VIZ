@@ -31,18 +31,18 @@ Before you submit, your bundle must contain specific metadata to ensure you are 
 ### Submission Process
 
 Every gallery entry is a directory under `assets/gallery_data/` containing the **Scientific
-Triplet** (plus its rendered preview) — you write four files, exactly named (the scripts below add `preview_plot.picture_key.json` and `preview_thumb.png`):
+Triplet** (plus its rendered preview). You write the first three files, exactly named; the script below draws `preview_plot.png` and adds `preview_thumb.png` and `preview_plot.picture_key.json`:
 
 1. **`data_analysis_recipe.yaml`** — the executable data analysis recipe (the `info:` block, plus
    the `analysis_groups`/plot spec; the plot entry holds a `taxonomy:` mapping of five keys).
 2. **`example_data.tsv`** — a representative, tab-separated dataset.
 3. **`example_meta.md`** — the authorship, citation, and transformation-logic write-up
    (3-tier structure: `##` name, a `>` taxonomy tag-strip, then `###` content sections).
-4. **`preview_plot.png`** — the rendered evidence of the visualization.
+4. **`preview_plot.png`** — the rendered evidence of the visualization (drawn by the script, not by you).
 
 To submit:
 
-1. Create your bundle directory under `assets/gallery_data/` with the four files above.
+1. Create your bundle directory under `assets/gallery_data/` with your three files (1 to 3 above).
 2. Generate the preview image `preview_plot.png` (to replace a picture that changed, add `--changed`):
    ```bash
    PYTHONPATH=. .venv/bin/python assets/scripts/gallery_previews.py --apply --only <your_bundle_name>

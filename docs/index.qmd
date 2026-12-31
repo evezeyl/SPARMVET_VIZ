@@ -27,7 +27,7 @@ As prototyping option we chose:
 Automatic tests check the system:
 
 - **Transformer**: every registered action is checked by the pytest gate (`libs/transformer/tests`): a recipe/data pair, a behaviour test and a run through the real path; the count is in `docs/appendix/transformer_actions.qmd`.
-- **Viz Factory**: every registered plot component has an example that the tests draw.
+- **Viz Factory**: every registered plot component has an example that the tests draw; one known exception, `plotnine_scale_size_datetime`, has an example that fails.
 - **Clean-Room Verification**: All system outputs are reproducible using library-native CLI runners.
 
 ### Filter and audit flow
