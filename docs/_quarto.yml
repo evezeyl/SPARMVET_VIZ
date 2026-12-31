@@ -52,6 +52,7 @@ book:
       - workflows/blueprint_architect.qmd # BLUEPRINT — the screen, the rules, the parts, the Claude helper (ADR-109)
       - workflows/audit_scripts.qmd # Repository audit scripts (hygiene, ADR compliance)
       - reference/developer_how_to.qmd # Repo standard for Issue submission and PRs
+      - reference/add_a_theme.qmd # A look of your own: in a recipe, or a named theme in code
       - reference/ui_style_guide.qmd # CSS panel map, element selectors, style constraints
       - troubleshooting/index.qmd # Startup error catalog — one entry per DeploymentError slug (ADR-078)
       - deployment/deployment_guide.qmd # Deployment guide — deployment file, location keys, connector setup (ADR-048, ADR-074)
@@ -67,6 +68,7 @@ book:
       - user_guide/yaml_101.qmd # YAML basics and Text Editor recommendations
       - user_guide/blueprint_data_analysis_recipe_authoring.qmd # Step-by-step data analysis recipe authoring guide for bioscientists
       - user_guide/good_practice_recipes.qmd # Good practice for recipe authors: the key, the joins the app can follow, the limits of the lineage
+      - user_guide/figures_after_a_removal.qmd # Five cases of a figure that says something false after a removal in the audit, and how the recipe is corrected
       - user_guide/data_literacy.qmd # Tidy Data (1 var/col), Spelling, Case-sensitivity
       - user_guide/save_as_utf8_windows.qmd # Saving a file as UTF-8 on Windows (Excel, Notepad, LibreOffice)
       - user_guide/names_and_the_command_line.qmd # Which names become file names, which characters are allowed, quotes on the command line and in a formula

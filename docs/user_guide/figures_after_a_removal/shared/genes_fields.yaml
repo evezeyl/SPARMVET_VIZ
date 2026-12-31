@@ -1,0 +1,4 @@
+sample_id: {original_name: sample_id, type: String, is_entity_id: true}
+gene: {original_name: gene, type: String}
+gene_class: {original_name: gene_class, type: String}
+identity: {original_name: identity, type: Float64}

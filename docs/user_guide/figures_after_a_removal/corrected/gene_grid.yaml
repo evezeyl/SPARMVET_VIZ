@@ -1,0 +1,18 @@
+ui_label: "Every sample and every gene"
+from: samples_with_genes
+steps:
+  - action: polars_with_columns
+    named_exprs:
+      gene: "pl.when(pl.col('genes') != '').then(pl.col('genes')).str.split(', ')"
+  - action: polars_explode
+    columns: [gene]
+  - action: polars_with_columns
+    named_exprs:
+      finding: "pl.when(pl.col('gene').is_not_null()).then(pl.lit('reported'))"
+  - action: step_complete
+    columns: [sample_id, gene]
+  - action: polars_drop_nulls
+    subset: [gene]
+  - action: polars_with_columns
+    named_exprs:
+      finding: "pl.col('finding').fill_null('no reported result')"

@@ -7,6 +7,8 @@ The two render tests need Quarto; without it they are SKIPPED with the reason "N
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_no_outside_requests.py -q
 """
 import base64
+import os
+import re
 import shutil
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -25,6 +27,71 @@ NEEDS_QUARTO = pytest.mark.skipif(not shutil.which("quarto"), reason="NOT CHECKE
 AWAY = "https://elsewhere.example/x"
 AXE = "https://cdn.skypack.dev/pin/axe-core@v4.10.3-aVOFXWsJaCpVrtv89pCa/mode=imports,min/optimized/axe-core.js"
 SHEET = base64.b64encode(f"@import url('{AWAY}');".encode()).decode()
+INCLUDE = re.compile(r"""^[ \t]*\{\{<\s*include\s+["']?(.+?)["']?\s*>\}\}[ \t]*$""", re.MULTILINE)
+
+
+def included_files(docs: Path) -> set[Path]:
+    """Every file a page of `docs` includes, includes of includes too; a file that does not exist fails with its name.
+
+    As Quarto 1.8 does it: an include in an included file is read from the folder of the page, and "/" is `docs` itself."""
+    found: set[Path] = set()
+    pages = [p for p in sorted(docs.rglob("*")) if p.suffix in (".qmd", ".md") and not p.name.startswith("_")
+             and not {"_site", ".quarto", "_freeze"} & set(p.relative_to(docs).parts)]
+    for page in pages:
+        to_read, seen = [page], set()
+        while to_read:
+            source = to_read.pop()
+            for name in INCLUDE.findall(source.read_text(encoding="utf-8")):
+                base = docs if name.startswith("/") else page.parent
+                target = Path(os.path.normpath(base / name.lstrip("/")))
+                assert target.is_file(), f"{source} includes {name}, which does not exist ({target})"
+                if target not in seen:
+                    seen.add(target)
+                    to_read.append(target)
+        found |= seen
+    return found
+
+
+def copy_of_the_documentation(root: Path, copy: Path) -> None:
+    """Copy `docs/` of `root` into `copy`, with every file outside it that a page includes, and nothing else."""
+    docs = root / "docs"
+    shutil.copytree(docs, copy / "docs", ignore=shutil.ignore_patterns("_site", ".quarto", "_freeze"))
+    for target in included_files(docs):
+        if not target.is_relative_to(docs):
+            assert target.is_relative_to(root), f"a page includes a file outside the project: {target}"
+            (copy / target.relative_to(root)).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(target, copy / target.relative_to(root))
+
+
+def _project(tmp_path: Path, files: dict[str, str]) -> Path:
+    for name, text in files.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    return tmp_path
+
+
+def test_the_copy_holds_what_the_pages_include_and_nothing_else(tmp_path):
+    root = _project(tmp_path / "root", {
+        "docs/sub/page.qmd": "```python\n{{< include ../../libs/a/code.py >}}\n```\n  {{< include _part.md >}}\n{{< include '/top.md' >}}\n",
+        "docs/sub/_part.md": "{{< include ../../other/nested.yaml >}}\n",
+        "docs/top.md": "Write `{{< include path/to/script.py >}}` on a line of its own.\n",
+        "docs/_site/old.qmd": "{{< include gone.md >}}\n",
+        "libs/a/code.py": "x = 1\n",
+        "libs/a/not_included.py": "x = 2\n",
+        "other/nested.yaml": "a: 1\n",
+    })
+    copy_of_the_documentation(root, tmp_path / "copy")
+    outside = {str(p.relative_to(tmp_path / "copy")) for p in (tmp_path / "copy").rglob("*") if p.is_file() and p.relative_to(tmp_path / "copy").parts[0] != "docs"}
+    assert outside == {"libs/a/code.py", "other/nested.yaml"}
+
+
+@pytest.mark.parametrize("files", [
+    {"docs/page.qmd": "{{< include ../libs/missing.py >}}\n"},
+    {"docs/page.qmd": "{{< include _part.md >}}\n", "docs/_part.md": "{{< include ../libs/missing.py >}}\n"},
+])
+def test_an_include_of_a_file_that_does_not_exist_is_named(tmp_path, files):
+    with pytest.raises(AssertionError, match=r"includes \.\./libs/missing\.py, which does not exist"):
+        copy_of_the_documentation(_project(tmp_path / "root", files), tmp_path / "copy")
 
 
 @pytest.mark.parametrize("page", [
@@ -144,10 +211,9 @@ def test_the_rendered_report_asks_no_other_computer(tmp_path, monkeypatch, reque
 
 @NEEDS_QUARTO
 def test_no_page_of_the_documentation_asks_another_computer(tmp_path):
-    # a copy, so that nothing is written into the checkout; the pages include files of testing/recipes
+    # a copy, so that nothing is written into the checkout
     copy = tmp_path / "project"
-    shutil.copytree(ROOT / "docs", copy / "docs", ignore=shutil.ignore_patterns("_site", ".quarto", "_freeze"))
-    shutil.copytree(ROOT / "testing" / "recipes", copy / "testing" / "recipes")
+    copy_of_the_documentation(ROOT, copy)
     result = run_group(["quarto", "render", "docs", "--no-execute"], cwd=copy, encoding="utf-8", timeout=900)
     site = copy / "docs" / "_site"
     pages = sorted(site.rglob("*.html"))

@@ -1,0 +1,160 @@
+---
+title: "How to add a theme"
+---
+
+A theme is the look of a figure: background, grid lines, fonts, legend position.
+It does not change the data or what is drawn.
+
+There are two ways to get your own look.
+
+| You are | What you do | Who gets it |
+|---|---|---|
+| A recipe maker | Copy the block in [Your own look, inside a recipe](#sec-theme-in-recipe) and change it | Readers of your recipe |
+| A developer or an institution | Write a theme in code: [A named theme, in code](#sec-theme-in-code) | Every recipe of an app that ships it |
+
+A named theme is code. There is no folder of themes, no theme file and no setting for one.
+
+## Your own look, inside a recipe {#sec-theme-in-recipe}
+
+Start from a shipped theme, then change single settings with the layer `step_theme_custom`.
+
+Put these keys in a plot entry. Keep your own drawing layer: the bar layer below stands for it.
+
+```yaml
+theme: modif_theme_minimal          # the theme you start from
+layers:
+  - name: plotnine_geom_bar         # your drawing layer
+  - name: step_theme_custom
+    params:
+      plot_title: {name: element_text, params: {size: 16, weight: bold}}
+      axis_text_x: {name: element_text, params: {angle: 45, hjust: 1}}
+      panel_grid_major_x: {name: element_blank}     # no vertical grid lines
+      panel_grid_minor: {name: element_blank}
+      panel_background: {name: element_rect, params: {fill: "#fafafa"}}
+      axis_line: {name: element_line, params: {color: "#333333"}}
+      legend_position: bottom
+```
+
+- Each line under `params` is one setting of plotnine's [`theme()`](https://plotnine.org/reference/theme.html).
+- A setting is a plain value (`legend_position: bottom`), or an element: `element_text`, `element_line`, `element_rect` or `element_blank`.
+- Delete the lines you do not need.
+- A misspelled setting or element is refused when the plot is drawn. It is not ignored.
+
+For the same look on every plot of the recipe, write it once in `plot_defaults`:
+
+```yaml
+plot_defaults:
+  theme: modif_theme_minimal
+  layers:
+    - name: step_theme_custom
+      params:
+        legend_position: bottom
+```
+
+A plot that writes its own `theme` starts from that theme instead. The settings under `layers` in `plot_defaults` still apply to it.
+
+## A named theme, in code {#sec-theme-in-code}
+
+Write a named theme when several recipes need the same look.
+It is added by a commit and ships with a release.
+
+### Read a real one
+
+The themes are in `libs/viz_factory/src/viz_factory/themes/core.py`.
+Find `step_theme_dashboard` in the file below. It is a whole theme: a registration and a short function.
+
+::: {.callout-note collapse="true" title="The theme file of the app (core.py)"}
+
+```{.python}
+{{< include ../../libs/viz_factory/src/viz_factory/themes/core.py >}}
+```
+
+:::
+
+### Steps
+
+1. Copy the block of `step_theme_dashboard` in that file, from `@register_plot_component` to the end of its function. Paste it at the end of the same file.
+2. Give it a new name, in both the decorator and the function. The start of the name says what the component is to plotnine. The field `plotnine` must agree, or the app refuses to start.
+
+    | Name starts with | `plotnine` field | Meaning |
+    |---|---|---|
+    | `step_theme_` | `own` | A look of your own, not a theme of plotnine |
+    | `modif_theme_` | `modified` | A theme of plotnine with a documented change |
+    | `plotnine_theme_` | `exact` | Exactly plotnine's theme (these are generated, you do not add one) |
+
+3. Remove `renamed_from`. It is only for a component that had an older name.
+4. Fill in the registration:
+
+    | Field | What to write |
+    |---|---|
+    | `label` | The name shown in the forms |
+    | `category` | `theme` |
+    | `context` | `["plot"]` |
+    | `tags` | Words that help a search |
+    | `wraps` | The plotnine theme you build on, for example `theme_bw`. Write `theme` only if your component changes some settings of another theme: it is then added to the theme instead of replacing it |
+    | `plotnine` | See the table above |
+    | `allow_extra_params` | `False` |
+    | `params` | The arguments a recipe may write |
+    | `description` | What it looks like and when to use it. Then what it is in plotnine terms, after fixed words: `Not in plotnine:` for a `step_` name, `Differs from plotnine:` for a `modif_` name. A test looks for these words |
+    | `yaml_example` | A working layer that uses your theme. A test draws it |
+
+5. Write the function. It gets the plot and the arguments, and returns the plot.
+6. Add the lists and records in the next section.
+
+If you write the theme in a new file, two more things are needed.
+
+- Import the file in `themes/__init__.py`. Without this the theme does not exist in the app.
+- Add the file to the list in `libs/utils/src/utils/engine_boundary.py`, with its `# engine:` line. A test fails if you forget.
+
+### Lists and records to update
+
+The app keeps lists of all components. A test fails until your theme is in them.
+
+| File | What to do |
+|---|---|
+| `libs/viz_factory/src/viz_factory/summaries.py` | Add one plain sentence for your theme, for a reader who does not program |
+| `libs/viz_factory/tests/test_registry_audit_vs_plotnine.py` | For a `step_` name: add one line in `OWN`, in the form `"step_theme_yourname": ("project preset", "theme_bw(base_size=14)"),` (your own name and call), and raise the number in `len(OWN) == ...` by one |
+| `config/ui/agents/recipe_agent.generated.md` | Run the first command below |
+| `app/tests/golden/help_registry_rows.json` | Copy the entry of `step_theme_dashboard` in this file and put your name, `description` and `yaml_example` in it. The entries are in the order of the code: place yours after the entry of the component that stands just before your block |
+| `app/tests/golden/from_s0b_pictures.json` | Run the second command below. Then raise by one the two component numbers in `app/tests/test_golden_s0b_pictures.py` |
+
+```bash
+PYTHONPATH=. ./.venv/bin/python assets/scripts/build_recipe_agent_instructions.py
+PYTHONPATH=. ./.venv/bin/python assets/scripts/golden_baseline.py --pictures --out app/tests/golden/from_s0b_pictures.json
+```
+
+The second command draws every picture again and takes several minutes.
+Read the change it makes: only your theme should be new.
+
+### Test it
+
+First draw only the example of your theme. It takes seconds:
+
+```bash
+./.venv/bin/python -m pytest libs/viz_factory/tests/test_every_yaml_example_renders.py -k your_theme_name
+```
+
+Then run all the tests that need no browser. This takes long:
+
+```bash
+PYTHONPATH=. ./.venv/bin/python -m pytest libs app/tests \
+  $(./.venv/bin/python assets/scripts/list_browser_tests.py --headless-ignores)
+```
+
+### See it
+
+Write the name in a plot of a recipe, then open the recipe in the app:
+
+```yaml
+theme: step_theme_dashboard     # write your own name here
+layers:
+  - name: plotnine_geom_bar
+```
+
+### Share it
+
+- Keep it in your own fork, or
+- offer it to everybody with a pull request.
+
+Either way, people get it with the version of the app that contains it.
+A recipe that names your theme is refused by an app that does not have it.

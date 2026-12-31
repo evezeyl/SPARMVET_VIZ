@@ -1,0 +1,8 @@
+ui_label: "Number of samples with each gene, with the zeros"
+from: gene_counts
+steps:
+  - action: step_complete
+    columns: [region, gene]
+  - action: polars_fill_null
+    columns: [samples]
+    value: 0

@@ -1,0 +1,18 @@
+ui_label: "Share of each test result"
+from: samples_with_tests
+steps:
+  # n is the number of samples on the list. It does not change when test results are removed.
+  - action: polars_with_columns
+    named_exprs:
+      n: "pl.col('sample_id').n_unique()"
+  - action: polars_drop_nulls
+    subset: [result]
+  - action: polars_group_by
+    by: [antibiotic, result, n]
+    maintain_order: true
+    named_aggs:
+      count: "pl.col('sample_id').n_unique()"
+  - action: polars_with_columns
+    named_exprs:
+      percent: "pl.col('count') * 100 / pl.col('n')"
+      label: "pl.format('{} of {}', pl.col('count'), pl.col('n'))"

@@ -1,0 +1,5 @@
+steps:
+  # The answer of each sample is worked out here, in the table where the user removes a gene.
+  - action: polars_with_columns
+    named_exprs:
+      classes: "pl.col('gene_class').drop_nulls().n_unique().over('sample_id')"

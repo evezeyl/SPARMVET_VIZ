@@ -1,0 +1,13 @@
+ui_label: "Samples with genes of three or more classes, by region"
+from: samples_with_genes
+steps:
+  - action: polars_group_by
+    by: [region]
+    maintain_order: true
+    named_aggs:
+      n: "pl.len()"
+      samples: "(pl.col('classes') >= 3).sum()"
+  - action: polars_with_columns
+    named_exprs:
+      percent: "pl.col('samples') * 100 / pl.col('n')"
+      label: "pl.format('{} of {}', pl.col('samples'), pl.col('n'))"

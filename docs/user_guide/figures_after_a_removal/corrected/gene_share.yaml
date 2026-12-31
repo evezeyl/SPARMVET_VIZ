@@ -1,0 +1,22 @@
+ui_label: "Share of the samples of a region with each gene"
+from: samples_with_genes
+steps:
+  - action: polars_with_columns
+    named_exprs:
+      n: "pl.col('sample_id').n_unique().over('region')"
+  - action: polars_with_columns
+    named_exprs:
+      gene: "pl.when(pl.col('genes') != '').then(pl.col('genes')).str.split(', ')"
+  - action: polars_explode
+    columns: [gene]
+  - action: polars_drop_nulls
+    subset: [gene]
+  - action: polars_group_by
+    by: [region, n, gene]
+    maintain_order: true
+    named_aggs:
+      samples: "pl.col('sample_id').n_unique()"
+  - action: polars_with_columns
+    named_exprs:
+      percent: "pl.col('samples') * 100 / pl.col('n')"
+      label: "pl.format('{} of {}', pl.col('samples'), pl.col('n'))"

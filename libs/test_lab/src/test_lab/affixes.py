@@ -19,11 +19,12 @@ Consumed by: `assistant.Run.remove_affix` and `app/testlab/model.py`. If deleted
 # @deps
 # provides: class:AffixProposal, function:find, function:strip
 # consumes: -
-# consumed_by: libs/test_lab/src/test_lab/assistant.py, app/testlab/model.py, libs/test_lab/tests/test_affixes.py
+# consumed_by: libs/test_lab/src/test_lab/assistant.py, app/testlab/model.py, libs/test_lab/tests/test_affixes.py, libs/test_lab/tests/test_undo_reuse.py
 # doc: .claude/design/spaces/TEST_LAB.md#165
 # @end_deps
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass
 from math import ceil
 from typing import Mapping, Optional, Sequence
@@ -86,6 +87,17 @@ def _candidates(ids: Sequence[str], side: str) -> set[str]:
     return out
 
 
+def _holders(ids: Sequence[str], side: str) -> Counter:
+    """How many of the (distinct) ids end (suffix) or start (prefix) with each text that ends or starts at a character that is not a letter or a digit: one pass over the ids,
+    instead of one look at every id for every text."""
+    out: Counter = Counter()
+    for v in ids:
+        for i, ch in enumerate(v):
+            if not ch.isalnum():
+                out[v[i:] if side == SUFFIX else v[: i + 1]] += 1
+    return out
+
+
 def _has(v: str, side: str, text: str) -> bool:
     return v.endswith(text) if side == SUFFIX else v.startswith(text)
 
@@ -105,10 +117,11 @@ def find(ids_by_table: Mapping[str, Sequence[str]]) -> tuple[AffixProposal, ...]
         for side in (SUFFIX, PREFIX):
             best: Optional[AffixProposal] = None
             refused: Optional[AffixProposal] = None
+            held_by = _holders(ids, side)
             for text in sorted(_candidates(ids, side)):
-                having = [v for v in ids if _has(v, side, text)]
-                if len(having) < max(MIN_IDS, ceil(HALF * len(ids))):
+                if held_by[text] < max(MIN_IDS, ceil(HALF * len(ids))):
                     continue
+                having = [v for v in ids if _has(v, side, text)]
                 if any(sum(1 for v in o if _has(v, side, text)) > OTHER_TABLES_AT_MOST * len(o) for o in others if o):
                     continue
                 after = [strip(v, side, text) for v in ids]

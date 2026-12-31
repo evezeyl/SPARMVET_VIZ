@@ -1,0 +1,15 @@
+ui_label: "Number of samples with each gene"
+description: "The number in a tile is the number of samples of the region in which the gene is reported."
+figure_remarks:
+  - "Empty place: no reported result, or a step removed it."
+from: gene_counts
+mapping: {x: gene, y: region, fill: samples, label: samples}
+layers:
+  - name: plotnine_geom_tile
+    params: {}
+  - name: plotnine_geom_text
+    params: {}
+  - name: plotnine_scale_fill_gradient
+    params: {low: "#ffffff", high: "#56B4E9"}
+  - name: plotnine_labs
+    params: {title: "Number of samples with each gene", x: "Gene", y: "Region", fill: "Samples"}

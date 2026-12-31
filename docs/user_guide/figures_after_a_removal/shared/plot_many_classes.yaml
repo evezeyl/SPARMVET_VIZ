@@ -1,0 +1,15 @@
+ui_label: "Samples with genes of three or more classes"
+description: "Percentage of the samples of a region with reported genes of three or more classes. The text in a bar: these samples, of the samples of the region."
+figure_remarks:
+  - "Counted from the genes that are left after the steps."
+from: many_classes
+mapping: {x: region, y: percent, label: label}
+layers:
+  - name: plotnine_geom_col
+    params: {fill: "#0072B2"}
+  - name: plotnine_geom_text
+    params: {va: bottom, size: 8}
+  - name: plotnine_scale_y_continuous
+    params: {limits: [0, 100]}
+  - name: plotnine_labs
+    params: {title: "Samples with genes of three or more classes", x: "Region", y: "Samples of the region (%)"}
