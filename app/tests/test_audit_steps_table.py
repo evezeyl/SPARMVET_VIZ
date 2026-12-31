@@ -150,7 +150,7 @@ def test_the_readme_the_report_and_the_steps_file_name_every_step_with_its_count
     members, _ = _export(tmp_path, monkeypatch, [kept], logged=[(kept, {"column": "sample_id", "ids": [], "distinct": 0, "why": ""})])
     readme, report = members["README.txt"].decode(), members["report.qmd"].decode()
     assert "T1: T" in readme and "why: keep group A" in readme and "rows removed: 28" in readme and "entities removed: 0 (by the column sample_id)" in readme
-    assert "plots affected: p" in readme and "date: 2026-12-14" in readme, "MUTATION S2: a README line without the counts fails here"
+    assert "plots affected: P (p)" in readme and "date: 2026-12-14" in readme, "MUTATION S2: a README line without the counts fails here"
     assert "| Step | What | Where | Why | Rows removed | Entities removed | Plots affected | Date |" in report, "MUTATION S3"
     row = next(line for line in report.splitlines() if line.startswith("| 1 |"))
     assert "T1: T" in row and "keep group A" in row and "| 28 |" in row and "0 (by the column sample_id)" in row and "| P |" in row and "2026-12-14" in row, "MUTATION S5: the report names a plot by its ui_label (D-0409)"

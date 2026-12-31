@@ -22,7 +22,7 @@ import unicodedata
 from dataclasses import dataclass
 
 from shiny import ui
-from typing import Any, Iterable, Mapping, Optional, Sequence
+from typing import Any, Callable, Iterable, Mapping, Optional, Sequence
 
 from app.modules.audit_steps_table import readme_line
 from app.modules.incomplete_removal import ROW_STEP_TYPES
@@ -102,10 +102,11 @@ def _hang(text: str, indent: str) -> str:
     return _clean(text).replace("\n", "\n" + indent)
 
 
-def step_lines(plot_id: str, label: str, steps: Sequence[Mapping[str, Any]], seed_steps: Mapping[str, Sequence[Mapping[str, Any]]], entity: EntityWords) -> list:
+def step_lines(plot_id: str, label: str, steps: Sequence[Mapping[str, Any]], seed_steps: Mapping[str, Sequence[Mapping[str, Any]]], entity: EntityWords,
+               plot_name: Callable[[str], str] = str) -> list:
     """Every audit step that changes the figure (D-1964), from the two lists the export writes in `audit_steps.yaml` and the report: the step facts (`steps_by_place`) and the seed pins of the
     plots (`plot_seeds`, the Reshuffle step), with the numbers the report's table of audit steps gives them."""
-    lines = [readme_line(number, fact, entity).strip() for number, fact in enumerate(steps, 1) if plot_id in fact.get("plots", ())]
+    lines = [readme_line(number, fact, entity, plot_name).strip() for number, fact in enumerate(steps, 1) if plot_id in fact.get("plots", ())]
     pins = [(p_id, node) for p_id, nodes in seed_steps.items() for node in nodes]
     for number, (p_id, node) in enumerate(pins, len(steps) + 1):
         if p_id != plot_id:
@@ -119,11 +120,12 @@ def step_lines(plot_id: str, label: str, steps: Sequence[Mapping[str, Any]], see
 
 def notes_file_text(*, plot_id: str, label: str, recipe_id: str, version: Any, picture: Optional[str], refused: Optional[str], notes: FigureNotes,
                     steps: Sequence[Mapping[str, Any]], entity: EntityWords, seed_steps: Mapping[str, Sequence[Mapping[str, Any]]] | None = None,
-                    warnings: Sequence[str] = (), warnings_unreadable: bool = False, seed_line: Optional[str] = None) -> str:
+                    warnings: Sequence[str] = (), warnings_unreadable: bool = False, seed_line: Optional[str] = None,
+                    plot_name: Callable[[str], str] = str) -> str:
     """The text of `<plot>_notes.txt`. `steps` and `seed_steps`: the step facts and the seed pins of the export (`step_lines`). `seed_line`: the seed and where it comes from, as HOME says it
     (`plot_seeds.seed_caption`). `picture`: the file name of
     the picture, or None with `refused`, the reason why it was not drawn (the remarks stand with that reason, D-2027). Plain UTF-8, `\\n`, no markup (PROVISIONAL words)."""
-    own = step_lines(plot_id, label, steps, seed_steps or {}, entity)
+    own = step_lines(plot_id, label, steps, seed_steps or {}, entity, plot_name)
     lines: list = [SHARE_WARNING, ""] if own else []
     lines.append(f"Figure: {_hang(label, '  ')}")
     lines.append(f"Recipe: {_hang(str(recipe_id), '  ')}" + (f", version {_hang(str(version), '  ')}" if version not in (None, "") else ""))

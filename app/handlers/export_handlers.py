@@ -1343,6 +1343,7 @@ def define_export_server(input, output, session, *,
         # D-0457: it also reads the tables no plot reads (their Tier 1 file is in the bundle), so their keys are checked too.
         _graph0 = build_graph(cfg.raw_config)       # the places and plots of the recipe as written
         _place_name = place_namer(cfg.raw_config, _graph0)      # the report names a place as HOME does (D-1704)
+        _readme_plot = lambda _p: display_names.plot_name_with_id(cfg.raw_config, _p)      # the text files of the bundle: the files are named by the id
         _all_tables = _ep.tables_of_recipe(_graph0)
         _scope_tables_now = sorted(_all_tables)
         _changes = changed_since_view(_view, export_keys, _scope_tables_now)
@@ -1508,7 +1509,7 @@ def define_export_server(input, output, session, *,
                         + "). See EXPORT_NOT_CREATED.txt in the zip.", type="error", duration=None)
             _blocked = io.BytesIO()
             with zipfile.ZipFile(_blocked, mode="w") as _bz:
-                _bz.writestr("EXPORT_NOT_CREATED.txt", blocked_audit_notice(_failing, _named, copy_advice=orchestrator.copy_advice))
+                _bz.writestr("EXPORT_NOT_CREATED.txt", blocked_audit_notice(_failing, _named, copy_advice=orchestrator.copy_advice, plot_name=_readme_plot))
             yield _blocked.getvalue()
             return
 
@@ -1840,7 +1841,7 @@ def define_export_server(input, output, session, *,
                         picture=None if p_id in failed_plots else plot_picture_member(p_id, plot_fmt), refused=failed_plots.get(p_id),
                         notes=figure_notes(spec, _app_remarks(p_id)), steps=_step_facts, seed_steps=_plot_seed_steps, entity=entity_words(cfg.raw_config),
                         warnings=[figure_sentence(row["problem"]) for row in _plot_warning_rows.get(p_id, [])], warnings_unreadable=p_id in _warnings_unreadable,
-                        seed_line=seed_caption(_plot_seeds.get(p_id, ()))))
+                        seed_line=seed_caption(_plot_seeds.get(p_id, ())), plot_name=_readme_plot))
 
                 # ── audit_steps.yaml (when T3 has committed changes) — Mode 1 content: the
                 # human-readable audit record backing the Methods prose, not the recipe. ──
@@ -2543,12 +2544,12 @@ def define_export_server(input, output, session, *,
                 *mapping_block,
                 "",
                 "Plots reached by audit steps (the steps are always applied to the plot and its data):",
-                *([f"  {_p}: {sum(1 for _r in _place_records if _p in _r['plots'])} step(s), see audit_steps.yaml (steps_by_place) and the report"
+                *([f"  {_readme_plot(_p)}: {sum(1 for _r in _place_records if _p in _r['plots'])} step(s), see audit_steps.yaml (steps_by_place) and the report"
                    for _p in sorted(audited_plots)] or ["  none"]),
                 *(["", "Plots NOT drawn, because the table they read cannot be built (the recipe is at fault there, not an audit step):",
-                   *[f"  {_p}: {_why}" for _p, _why in sorted(_undrawn.items())]] if _undrawn else []),
+                   *[f"  {_readme_plot(_p)}: {_why}" for _p, _why in sorted(_undrawn.items())]] if _undrawn else []),
                 *(["", "Audit steps, each at the place it is written (every table and plot built from that place is built again from it; always applied):",
-                   *[readme_line(_i, _f, entity_words(cfg.raw_config)) for _i, _f in enumerate(_step_facts, 1)],
+                   *[readme_line(_i, _f, entity_words(cfg.raw_config), _readme_plot) for _i, _f in enumerate(_step_facts, 1)],
                    *[f"  {_v}" for _v in coverage_sentences(_place_records + _set_aside_records, _place_name, _set_aside_pairs)],
                    "  The table of every plot built from a place holds the audited table, and the figures are drawn from it. (see audit_steps.yaml, steps_by_place, and the report)",
                    *(["  The audited table of every place an audit step reaches is written BESIDE its original (a place no step reaches has only its original):",

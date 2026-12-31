@@ -9,6 +9,7 @@ import pytest
 
 from app.modules import step_reach as sr
 from app.tests.from_s5_recipes import raw
+from utils.display_names import plot_name_with_id, plot_namer
 from utils.recipe_graph import build_graph
 from utils.step_for_one_plot import with_place_for_one_plot
 
@@ -152,9 +153,33 @@ def test_the_plan_sees_the_places_the_audit_already_made(recipe):
     assert sr.recipe_after(recipe, [{"place": "T3:t3a", "for_plot": "no_such_plot"}]) == recipe
 
 
-def test_a_plot_is_named_by_its_label_else_its_id(recipe):
-    assert sr.plot_label_of(recipe, "no_such_plot") == "no_such_plot"
-    assert sr.plot_label_of(recipe, "p_3")
+def test_two_plots_of_one_name_are_told_apart_in_the_choices_and_the_sentences(recipe, graph):
+    plots = recipe["analysis_groups"]["g"]["plots"]
+    plots["p_3"]["ui_label"] = plots["p_3b"]["ui_label"] = "Counts"
+    names = plot_namer(recipe)
+    options = sr.choices(graph, "T3:t3a", names)
+    assert options["plot:p_3"] == "Only Counts (p_3)" and options["plot:p_3b"] == "Only Counts (p_3b)"
+    assert "(2): Counts (p_3), Counts (p_3b)." in sr.plan_for(recipe, graph, "T3:t3a", sr.ALL, names, name).sentence
+    one = sr.plan_for(recipe, graph, "T3:t3a", "plot:p_3", names, name).sentence
+    assert one.startswith("Only Counts (p_3): ") and "Counts (p_3b) keep their table" in one
+
+
+def test_a_plot_name_no_other_plot_has_is_its_label_as_written_even_when_a_table_has_it_too(recipe):
+    plots = recipe["analysis_groups"]["g"]["plots"]
+    plots["p_3"]["ui_label"] = recipe["data_schemas"]["T"]["ui_label"]
+    assert plot_namer(recipe)("p_3") == recipe["data_schemas"]["T"]["ui_label"]
+
+
+def test_a_plot_without_a_label_or_not_in_the_recipe_reads_as_its_id_in_words(recipe):
+    recipe["analysis_groups"]["g"]["plots"]["p_3"].pop("ui_label", None)
+    assert plot_namer(recipe)("p_3") == "p 3" and plot_namer(recipe)("no_such_plot") == "no such plot"
+    assert plot_namer({})("p_3") == "p 3" and plot_namer(None)("p_3") == "p 3"
+
+
+def test_the_text_files_of_an_export_give_the_name_with_the_id(recipe):
+    plots = recipe["analysis_groups"]["g"]["plots"]
+    plots["p_3"]["ui_label"] = plots["p_3b"]["ui_label"] = "Counts"
+    assert [plot_name_with_id(recipe, p) for p in ("p_3", "p_3b", "gone")] == ["Counts (p_3)", "Counts (p_3b)", "gone (gone)"]
 
 
 @pytest.mark.parametrize("plot", ["p_t", "p_a", "p_3", "p_3b", "p_b", "p_j"])

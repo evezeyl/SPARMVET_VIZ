@@ -36,6 +36,12 @@ PLOT_A, PLOT_B = "predicted_mdr_by_country", "predicted_mdr_by_source"
 LINE = ".spv-stepbar-reach-line"
 
 
+def _label(plot):
+    from utils.config_loader import ConfigManager
+    from utils.recipe_tiers import plot_entry
+    return plot_entry(ConfigManager(str(ROOT / "testing" / "recipes" / f"{RECIPE}.yaml")).raw_config, plot)["ui_label"]
+
+
 @pytest.fixture(scope="module")
 def a_country(tmp_path_factory):
     """A real country of the data (computed here from the engine's own read, not typed in)."""
@@ -66,6 +72,7 @@ def test_a_table_read_by_two_plots_offers_the_choice_and_says_which_plots_and_wh
     expect(control).to_be_visible(timeout=30_000)
     options = control.locator("option").all_inner_texts()
     assert options[0].startswith("Every plot that reads this table (2)") and len(options) == 3 and all(o.startswith("Only ") for o in options[1:]), options
+    assert sorted(options[1:]) == sorted(f"Only {_label(p)}" for p in (PLOT_A, PLOT_B)), options      # the labels of the recipe, nothing added
     expect(page.locator(LINE)).to_contain_text("reaches every plot", timeout=15_000)
     show_place(page, "T3:predicted_mdr_per_country", keep_chosen=False)            # read by one plot only: nothing to choose, no control
     expect(page.locator("#step_reach")).to_have_count(0, timeout=15_000)

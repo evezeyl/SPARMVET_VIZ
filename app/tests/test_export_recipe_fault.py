@@ -259,7 +259,7 @@ def test_a_plot_that_cannot_be_drawn_is_not_listed_among_the_plots_reached_and_t
     reached = readme.split("Plots reached by audit steps", 1)[1].split("Plots NOT drawn", 1)[0]
     assert "p_steps" in reached and "p_plain" not in reached
     assert "Plots NOT drawn, because the table they read cannot be built (the recipe is at fault there, not an audit step):" in readme
-    assert "p_plain: " in readme.split("Plots NOT drawn", 1)[1] and "not_a_column" in readme.split("Plots NOT drawn", 1)[1]
+    assert "(p_plain): " in readme.split("Plots NOT drawn", 1)[1] and "not_a_column" in readme.split("Plots NOT drawn", 1)[1]
     report = archive.read(next(n for n in archive.namelist() if n.endswith("report.qmd"))).decode()
     assert "Not drawn, because the table they read cannot be built (the recipe is at fault there, not an audit step)" in report and "p_plain" in report.split("Not drawn, because", 1)[1]
 

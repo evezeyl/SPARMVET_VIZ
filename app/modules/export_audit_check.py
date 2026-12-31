@@ -105,7 +105,7 @@ def check_reads(reads: Iterable[Tuple[str, Optional[str], Optional[str], Callabl
     return failures
 
 
-def blocked_audit_notice(failures: List[StepFailure], name_of: Callable[[str], str] = str, copy_advice: str = "") -> str:
+def blocked_audit_notice(failures: List[StepFailure], name_of: Callable[[str], str] = str, copy_advice: str = "", plot_name: Callable[[str], str] = str) -> str:
     """Text of `EXPORT_NOT_CREATED.txt` when an audit step cannot run or cannot be judged: for each audit step the step in words, its reason, its place, the plots it concerns and the
     engine's words; for a fault of the recipe the place, the audit steps that cannot be judged because of it and where to correct it; then what to do (PROVISIONAL words)."""
     steps = [f for f in failures if not f.recipe_fault]
@@ -122,7 +122,7 @@ def blocked_audit_notice(failures: List[StepFailure], name_of: Callable[[str], s
         if item.reason:
             lines.append(f"  The reason given for it: {item.reason}")
         lines.append(f"  The place: {name_of(item.place) if item.place else 'not known'}")
-        lines.append(f"  The plots it concerns: {', '.join(item.plots) if item.plots else 'none found'}")
+        lines.append(f"  The plots it concerns: {', '.join(map(plot_name, item.plots)) if item.plots else 'none found'}")
         lines.append(f"  The engine says: {item.message}")
         lines.append("")
     if any(item.found_after for item in steps):
