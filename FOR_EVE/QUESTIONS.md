@@ -2031,3 +2031,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 824. Coordinator question 250 (an unquoted NO for Norway is read as false): A, the recipe is also refused in the four places that were silent, when the column holds text, with the message to put 'NO' in quotes; the user must fix the recipe.
 
 825. Coordinator question 254 (0 or 1 written for yes/no in a figure setting): A, refused with the message to write true or false, with her condition: only true/false settings refuse 0 and 1, never a place where a number is a real value (data, filter values, axis limits).
+
+826. Coordinator question 255 (the same question about ids without metadata at every upload): A, ask again only when the list of those ids changes, even by one id, and show which ids are new; the first answer holds for the same ids and the log keeps it.
