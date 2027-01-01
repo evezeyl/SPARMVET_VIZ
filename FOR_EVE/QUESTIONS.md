@@ -1987,3 +1987,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 808. Coordinator question 220 (a "Check before you add" list in the trial box): B, no extra list; the box stays simple.
 
 809. Coordinator question 221 (order of the documentation book): A, by reader: use the app, write a recipe, install and run, develop, with a "start here" page first.
+
+810. Coordinator question 222 (developer pages in the documentation shipped with the app): A, they are kept, as the last part of the book.
