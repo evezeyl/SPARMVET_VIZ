@@ -2015,3 +2015,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 816. Coordinator question 231 (the talk with the Claude helper cannot be saved): A, the question is not sent and the app says why.
 
 817. Coordinator question 232 (the Claude helper is off but the draft holds an earlier talk): B, the talk is shown, only asking is off.
+
+818. Coordinator question 233 (folder paths taken out of the saved helper talk): B, everything from the path to the end of that line is removed, with a hint to write a path on a line of its own.
