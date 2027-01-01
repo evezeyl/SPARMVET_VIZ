@@ -1977,3 +1977,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 803. Coordinator question 216 (what the box says while an audit step is tried): A, it says in words whether the rows are kept or removed, with the same words as on the card of an added step.
 
 804. Coordinator question 217 (what is said while a step is tried about places it does not change): neither option, simpler. The trial names everything built from the place of the change, following the lineage: the tables and the figures that are affected. With it one neutral reminder (that other lineages are not changed); no computed list or warning about what still counts the removed rows at that moment.
+
+805. Coordinator question 218 (values counted before the place of an audit step are not calculated again): B, no new line in the app. It is a limit of the recipe and belongs under "Do not do" in its guide; the app cannot plan for those.
