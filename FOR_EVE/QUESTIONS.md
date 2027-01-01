@@ -1939,3 +1939,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 784. Coordinator question 230 (a Claude helper talk that came with an imported draft): A, it is shown, marked as from the imported file, and not sent to Claude. Her reason: a draft is probably handed over to get a second opinion, so a helper that starts fresh is good.
 
 785. Coordinator question 236 (a line break inside a cell, in TEST_LAB): B, TEST_LAB no longer offers to keep it. A line break in the middle of a cell, with any spaces around it, becomes exactly one space. Line breaks and spaces at the ends of a cell are already removed automatically.
+
+786. Coordinator question 237 (ids that do not match when results and metadata are uploaded together): B, the question gives the three numbers and also names the first few ids of each side.
