@@ -1979,3 +1979,7 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 804. Coordinator question 217 (what is said while a step is tried about places it does not change): neither option, simpler. The trial names everything built from the place of the change, following the lineage: the tables and the figures that are affected. With it one neutral reminder (that other lineages are not changed); no computed list or warning about what still counts the removed rows at that moment.
 
 805. Coordinator question 218 (values counted before the place of an audit step are not calculated again): B, no new line in the app. It is a limit of the recipe and belongs under "Do not do" in its guide; the app cannot plan for those.
+
+806. Coordinator question 219 (seeing the rows a tried step removes): A, a switch in the data preview shows them, view only.
+
+807. Her direction for the guidelines on recipe guides (important): the guide explains the problems of the recipe and what the user is allowed to change in an audit. "Do not do" can be very simple, for example: do nothing other than removing a sample at the original T1, if you need to. The recipe maker must test, while making the recipe, where a change by a user could lead to a wrong result, because the app cannot prevent these errors. This must be stated absolutely clearly.
