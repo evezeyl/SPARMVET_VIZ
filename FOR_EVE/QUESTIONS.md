@@ -1933,3 +1933,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **781 (2027-01-01) Exact words in the figshare recipe (coordinator question 228).** Her answer: A, the guide says that the words must be written as in the example; no list of allowed words and no look-up table of spellings. Her reason: the results are expected from a pipeline, so the way they are reported should be standard.
 
 782. Coordinator question 242 (an audit step is removed but the session cannot be saved): A. The step stays, a message says why, and the log says "not removed", the same rule as for adding a step (answer 745).
+
+783. Coordinator question 229 (a polygon with a corner that has no value, when the recipe says to leave out missing values without a message): A, the figure is refused all the same.
