@@ -1969,3 +1969,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 799. Coordinator question 251.5 (using the new steps in the demo recipe): A, the demo's conditions are rewritten with the new steps once these are built, only where every table stays exactly the same. The recipe gets a new version and its guide's first line with it.
 
 800. Her request, not a coordinator question: at the end there is again a test in the browser in which the demo recipes, 1_test_data_ST22_dummy and the cgMLST recipe, are built through BLUEPRINT.
+
+801. Coordinator question 258 (where BLUEPRINT shows possible connections inside a recipe): C, after something is changed, a reminder to check lists the other places that held the same value, instead of a list beside "Used in".
