@@ -1870,3 +1870,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **750 (2027-01-01) Colours close to the grey of a missing value (coordinator question 180).** Her answer: B. The colour close to the grey is changed in the app's own two palettes and in the demo figure of plasmid counts by country; for the other palettes the user documentation says it. No warning beside figures is built.
 
 **751 (2027-01-01) Cells that mean no value (coordinator question 173.1).** Her answer: the recipe chooses per source file what such cells mean, and the guide must record how missing values are handled. READING, flagged: every delivered recipe's guide says, for each file, which texts count as no value (blank cells, two quote marks, cells of only spaces included); no warning and no new code.
+
+**752 (2027-01-01) Blank group names and the exported report (coordinator question 173.2).** Her answer: B. The report gets no new warning; a recipe that keeps empty cells as empty text says in its guide that a blank group means an empty cell. Her reason: it is a matter of the recipe, not of the app.
