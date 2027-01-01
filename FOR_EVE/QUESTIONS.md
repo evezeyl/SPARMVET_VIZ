@@ -1876,3 +1876,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **753 (2027-01-01) Error lines after a change of recipe (coordinator question 161).** Her answer: D, her own proposal: the error lines and alerts are cleared when the recipe is changed. READING, flagged (the condition she accepted with it): a fault that still applies is raised again when the user returns to that recipe, and a test checks it; the export report holds only the open recipe's lines.
 
 **754 (2027-01-01) Advice on lost decimals when a column may be a year (coordinator question 168.1).** Her answer: B, the advice in BLUEPRINT also appears for the pair whole number then text, and says that it is fine for years.
+
+**755 (2027-01-01) Counting the values changed by such a step (coordinator question 168.2).** Her answer: A, no count; the advice in BLUEPRINT is enough.
