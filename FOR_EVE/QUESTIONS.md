@@ -1874,3 +1874,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **752 (2027-01-01) Blank group names and the exported report (coordinator question 173.2).** Her answer: B. The report gets no new warning; a recipe that keeps empty cells as empty text says in its guide that a blank group means an empty cell. Her reason: it is a matter of the recipe, not of the app.
 
 **753 (2027-01-01) Error lines after a change of recipe (coordinator question 161).** Her answer: D, her own proposal: the error lines and alerts are cleared when the recipe is changed. READING, flagged (the condition she accepted with it): a fault that still applies is raised again when the user returns to that recipe, and a test checks it; the export report holds only the open recipe's lines.
+
+**754 (2027-01-01) Advice on lost decimals when a column may be a year (coordinator question 168.1).** Her answer: B, the advice in BLUEPRINT also appears for the pair whole number then text, and says that it is fine for years.
