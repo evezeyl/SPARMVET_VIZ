@@ -2007,3 +2007,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 812. Coordinator question 224 (the old studies and design pages): A, an agent does it group by group and shows her the list keep, move, remove before each removal.
 
 813. Coordinator question 225 (building the package for a server when files are not committed): A, the script stops and asks to commit first.
+
+814. Coordinator question 226 (the Gallery step chart, where lines hide each other): B, one panel for each antibiotic class. Her reason: a breakpoint is specific to the antibiotic anyway.
