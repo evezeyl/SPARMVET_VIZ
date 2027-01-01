@@ -1935,3 +1935,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 782. Coordinator question 242 (an audit step is removed but the session cannot be saved): A. The step stays, a message says why, and the log says "not removed", the same rule as for adding a step (answer 745).
 
 783. Coordinator question 229 (a polygon with a corner that has no value, when the recipe says to leave out missing values without a message): A, the figure is refused all the same.
+
+784. Coordinator question 230 (a Claude helper talk that came with an imported draft): A, it is shown, marked as from the imported file, and not sent to Claude. Her reason: a draft is probably handed over to get a second opinion, so a helper that starts fresh is good.
