@@ -2027,3 +2027,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 822. Follow-up to item 821 (may a saved settings file be loaded into a new TEST_LAB session): A, yes, but only when the user loads it by hand; the screen says which choices do not fit the new files. Nothing is carried over on its own.
 
 823. Coordinator question 246 (TEST_LAB Dummy data, the id column): A, Run asks for each file either an id column or an explicit choice of no id column, the same as Anonymise.
+
+824. Coordinator question 250 (an unquoted NO for Norway is read as false): A, the recipe is also refused in the four places that were silent, when the column holds text, with the message to put 'NO' in quotes; the user must fix the recipe.
