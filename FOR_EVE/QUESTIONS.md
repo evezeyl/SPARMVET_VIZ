@@ -1892,3 +1892,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **761 (2027-01-01) A figure with many rows at a fixed height (coordinator question 163.1).** Her answer: A, the app makes a figure taller when it has many rows, up to a limit. The size of an exported figure stays the one chosen at export.
 
 **762 (2027-01-01) The demo figure of predicted MDR by country in a narrow window (coordinator question 163.2).** Her answer: A, the legend goes under the figure and the text under the bars is a little smaller. Only the demo recipe changes.
+
+**763 (2027-01-01) The legend that repeats the axis in the cgMLST demo (coordinator question 160).** Her answer: B, the legend is removed, and everything a reader needs is given in the caption, or in a remark when necessary. READING, flagged: figure "isolates per category of missing alleles" only; the other two legends stay; the caption and remarks are checked to say what the colours and the empty "missing" place mean.
