@@ -1963,3 +1963,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 796. Coordinator question 251.1 and 251.2 (ready forms for new columns in BLUEPRINT): yes, built on the structure of the actions: one new modif_ step for "one of two values by a condition", with its form, and a better form for the existing group step. The recipe stays Polars. The description of a modif_ or step_ action says what is fixed and cannot be changed from the recipe.
 
 797. Coordinator question 251.3 (an empty cell in the new condition form): A, the user must choose between the two, nothing is chosen before.
+
+798. Coordinator question 251.4 (a failed calculation, NaN, in the condition form): B, it stays a number, as in the filter today, with its count shown and a step to make it empty. The recipe must state what "no value" means, so that the same result can be reproduced.
