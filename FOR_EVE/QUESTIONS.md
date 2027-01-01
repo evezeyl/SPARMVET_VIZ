@@ -1973,3 +1973,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 801. Coordinator question 258 (where BLUEPRINT shows possible connections inside a recipe): C, after something is changed, a reminder to check lists the other places that held the same value, instead of a list beside "Used in".
 
 802. Coordinator question 253 (old view name in a code example of .claude/rules/rules_app_features_flags.md): yes, "My adjustments" becomes "T3".
+
+803. Coordinator question 216 (what the box says while an audit step is tried): A, it says in words whether the rows are kept or removed, with the same words as on the card of an added step.
