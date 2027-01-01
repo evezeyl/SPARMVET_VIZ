@@ -2025,3 +2025,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 821. Coordinator question 240 (do the TEST_LAB sessions still come): yes, TEST_LAB gets sessions, in this release, so that a large piece of work can be continued. New files mean a new session; the settings are kept inside their session and are not carried over to another session. This corrects the reading of item 746 that TEST_LAB has no session. Still open: whether a user may load a saved settings file by hand into a new session.
 
 822. Follow-up to item 821 (may a saved settings file be loaded into a new TEST_LAB session): A, yes, but only when the user loads it by hand; the screen says which choices do not fit the new files. Nothing is carried over on its own.
+
+823. Coordinator question 246 (TEST_LAB Dummy data, the id column): A, Run asks for each file either an id column or an explicit choice of no id column, the same as Anonymise.
