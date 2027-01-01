@@ -1907,3 +1907,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **768 (2027-01-01) Guard for the deletion of old sessions (refines 767).** Her answer: yes. A setup without the Session panel deletes only sessions that hold no audit steps.
 
 **769 (2027-01-01) A join of every line with every line (coordinator question 166).** Her answer: B, it is allowed, with a warning and no size limit, because systems differ in memory. READING, flagged: BLUEPRINT shows how many lines became how many; the known limits say that a very large cross join can use all the memory.
+
+**770 (2027-01-01) The page when the connection to the app is lost (coordinator question 175).** Her answer: A, the grey page says that the connection is lost, to load the page again and check whether the last action was done.
