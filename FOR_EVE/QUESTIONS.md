@@ -1894,3 +1894,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **762 (2027-01-01) The demo figure of predicted MDR by country in a narrow window (coordinator question 163.2).** Her answer: A, the legend goes under the figure and the text under the bars is a little smaller. Only the demo recipe changes.
 
 **763 (2027-01-01) The legend that repeats the axis in the cgMLST demo (coordinator question 160).** Her answer: B, the legend is removed, and everything a reader needs is given in the caption, or in a remark when necessary. READING, flagged: figure "isolates per category of missing alleles" only; the other two legends stay; the caption and remarks are checked to say what the colours and the empty "missing" place mean.
+
+**764 (2027-01-01) The message when the app cannot write (coordinator question 162).** Her answer: B, the full address of the folder, as now. Her reason: a user can free space or pass it to the administrator. With it: every such message states the cause (no space, no permission), which is checked.
