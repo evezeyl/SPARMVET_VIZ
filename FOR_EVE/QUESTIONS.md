@@ -2029,3 +2029,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 823. Coordinator question 246 (TEST_LAB Dummy data, the id column): A, Run asks for each file either an id column or an explicit choice of no id column, the same as Anonymise.
 
 824. Coordinator question 250 (an unquoted NO for Norway is read as false): A, the recipe is also refused in the four places that were silent, when the column holds text, with the message to put 'NO' in quotes; the user must fix the recipe.
+
+825. Coordinator question 254 (0 or 1 written for yes/no in a figure setting): A, refused with the message to write true or false, with her condition: only true/false settings refuse 0 and 1, never a place where a number is a real value (data, filter values, axis limits).
