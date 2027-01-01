@@ -1949,3 +1949,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 789. Study of how audit steps are created from the map in HOME (her request; it also covers coordinator questions 181.1 and 181.2, which were held for it). Her answer: build solution 1 for the next release, steadying the present panel: tick or untick single original tables and a "Clear all"; the map never moves or redraws on a click; focus as in BLUEPRINT, saying what is hidden; one list of all audit steps with a jump to each; the places named as still holding removed rows can be clicked. No separate "remove everywhere" screen is added. Solution 3 (an overview of the whole map beside the part worked on) is a study for the refactoring.
 
 790. The four redrawn Gallery pictures: yes, with one change to the bubble picture. Its size legend must not show a dot for 0.0, which is not a value of the data (the smallest is 0.26).
+
+791. The pictures of the audit panel table: B, the warning under a figure becomes one short line, and a click opens the full sentence (no hover). With that change the pictures are accepted for merging.
