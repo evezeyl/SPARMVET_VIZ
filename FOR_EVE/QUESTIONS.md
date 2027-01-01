@@ -1965,3 +1965,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 797. Coordinator question 251.3 (an empty cell in the new condition form): A, the user must choose between the two, nothing is chosen before.
 
 798. Coordinator question 251.4 (a failed calculation, NaN, in the condition form): B, it stays a number, as in the filter today, with its count shown and a step to make it empty. The recipe must state what "no value" means, so that the same result can be reproduced.
+
+799. Coordinator question 251.5 (using the new steps in the demo recipe): A, the demo's conditions are rewritten with the new steps once these are built, only where every table stays exactly the same. The recipe gets a new version and its guide's first line with it.
