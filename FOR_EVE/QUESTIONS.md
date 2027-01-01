@@ -1898,3 +1898,8 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **764 (2027-01-01) The message when the app cannot write (coordinator question 162).** Her answer: B, the full address of the folder, as now. Her reason: a user can free space or pass it to the administrator. With it: every such message states the cause (no space, no permission), which is checked.
 
 **765 (2027-01-01) The original figure in an export (coordinator question 164).** Her answer: discard it; the old decision is no longer current. This replaces D-0147 as far as the export is concerned: the export does not show the original figure beside the changed one. READING, flagged: Compare in the app stays, and the export keeps what it holds today.
+
+**766 (2027-01-01) Original tables and figures in an export (changes 765).** Her own proposal: the export always holds the audited tables and figures; the original ones are optional, off by default, and built in this release. They go into separate original and audited folders, so that there is no confusion about which is which. This replaces 765. READING, flagged: with no audit step the result is written as today; the session folder of the export (input data, recipe, steps) is always there.
+
+
+**767 (2027-01-01) Setups without the Session panel after a change of recipe (coordinator question 165).** Her answer: B. In those setups a new session starts by itself and the old one is deleted. The known limits say clearly that such a setup must not share its folders with a setup that can audit, because audit steps there would be deleted. The delivered examples use separate folders, so that both can be worked with; if that is not possible, a solution is to be found.
