@@ -1951,3 +1951,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 790. The four redrawn Gallery pictures: yes, with one change to the bubble picture. Its size legend must not show a dot for 0.0, which is not a value of the data (the smallest is 0.26).
 
 791. The pictures of the audit panel table: B, the warning under a figure becomes one short line, and a click opens the full sentence (no hover). With that change the pictures are accepted for merging.
+
+792. Moved labels on a figure: yes to the new Gallery picture, and yes to installing the package adjustText 1.4.0 in the project's Python environment. It is declared in the toml files. A dense figure where labels cannot be placed well is a known limit of this kind of figure (the same in R): it is noted, for example in the guide.
