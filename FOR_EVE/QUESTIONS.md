@@ -1909,3 +1909,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **769 (2027-01-01) A join of every line with every line (coordinator question 166).** Her answer: B, it is allowed, with a warning and no size limit, because systems differ in memory. READING, flagged: BLUEPRINT shows how many lines became how many; the known limits say that a very large cross join can use all the memory.
 
 **770 (2027-01-01) The page when the connection to the app is lost (coordinator question 175).** Her answer: A, the grey page says that the connection is lost, to load the page again and check whether the last action was done.
+
+**771 (2027-01-01) Copying something that changed in another window (coordinator question 189).** Her answer: B, BLUEPRINT refuses, as a Save does, and the user presses again when the page shows the new state.
