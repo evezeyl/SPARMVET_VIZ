@@ -1953,3 +1953,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 791. The pictures of the audit panel table: B, the warning under a figure becomes one short line, and a click opens the full sentence (no hover). With that change the pictures are accepted for merging.
 
 792. Moved labels on a figure: yes to the new Gallery picture, and yes to installing the package adjustText 1.4.0 in the project's Python environment. It is declared in the toml files. A dense figure where labels cannot be placed well is a known limit of this kind of figure (the same in R): it is noted, for example in the guide.
+
+793. Coordinator question 239 (the Claude helper: an earlier answer, which may repeat values of rows you agreed to send once, is sent again with later questions): A, it stays, and one line beside the Yes says so.
