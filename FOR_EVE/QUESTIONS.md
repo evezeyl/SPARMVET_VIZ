@@ -1989,3 +1989,17 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 809. Coordinator question 221 (order of the documentation book): A, by reader: use the app, write a recipe, install and run, develop, with a "start here" page first.
 
 810. Coordinator question 222 (developer pages in the documentation shipped with the app): A, they are kept, as the last part of the book.
+
+811. Coordinator question 223 (where users read the limits of the app): A, one page, placed early, before the four parts, in clearly marked sections; developers read it and the user part too. The opening of the documentation, which she approved:
+
+> **Before you start**
+>
+> **What the app can do.** It turns your tables into figures and reports by following a recipe, the same way every time. You can explore the data, change results through audit steps with a reason, and export what you saw.
+>
+> **What the app cannot do.** It cannot know whether a recipe suits your question, or whether a change you make is scientifically right. Its known limits are listed below.
+>
+> **Why the recipe matters.** A recipe is an analysis made for one purpose and one kind of data. The order of its steps matters.
+> - Do not use a recipe for a different purpose.
+> - Read its guide, and follow **Do not do**.
+>
+> **The app does what the recipe and your audit steps say.** An audit step at the wrong place can give wrong results **without any error message**. Check where your step applies and what it affects before you add it.
