@@ -1890,3 +1890,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **760 (2027-01-01) A long list of removed names in the right panel (coordinator question 172.2).** Her answer: A, every name is shown, in a list that can be folded (it already opens on a click). She does not expect long lists in her use. With it, an important point for the refactoring: the purpose of the guide, of the app and of each recipe has to be made clear, and the "Do not do" entries adjusted to it (noted in the renewal goals).
 
 **761 (2027-01-01) A figure with many rows at a fixed height (coordinator question 163.1).** Her answer: A, the app makes a figure taller when it has many rows, up to a limit. The size of an exported figure stays the one chosen at export.
+
+**762 (2027-01-01) The demo figure of predicted MDR by country in a narrow window (coordinator question 163.2).** Her answer: A, the legend goes under the figure and the text under the bars is a little smaller. Only the demo recipe changes.
