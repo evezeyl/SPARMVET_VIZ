@@ -1911,3 +1911,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **770 (2027-01-01) The page when the connection to the app is lost (coordinator question 175).** Her answer: A, the grey page says that the connection is lost, to load the page again and check whether the last action was done.
 
 **771 (2027-01-01) Copying something that changed in another window (coordinator question 189).** Her answer: B, BLUEPRINT refuses, as a Save does, and the user presses again when the page shows the new state.
+
+**772 (2027-01-01) When the full test of the reused plan runs (coordinator question 184).** Her answer: A, and with it her yes to the sentence in the rule file rules_verification_testing.md section 8, as written in question 184: the full reuse proof runs with every full browser run and before a merge that changes the files which keep or use the plan.
