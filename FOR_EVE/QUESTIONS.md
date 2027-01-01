@@ -1866,3 +1866,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **748 (2027-01-01) Data uploaded after metadata with no matching id (coordinator question 170.1).** Her answer: B, the data are refused, with a line saying that no id agrees: the same rule as for metadata alone and for a joint upload (707). When only some ids match, the warning stands.
 
 **749 (2027-01-01) NaN in a ResFinder hit (coordinator question 169).** Her answer: a NaN means there is no hit. READING, flagged: the recipe stays as built (such a value does not count as a hit and the sample stays visible); the demo guide says in one sentence that NaN means no hit. This agrees with item 420.
+
+**750 (2027-01-01) Colours close to the grey of a missing value (coordinator question 180).** Her answer: B. The colour close to the grey is changed in the app's own two palettes and in the demo figure of plasmid counts by country; for the other palettes the user documentation says it. No warning beside figures is built.
