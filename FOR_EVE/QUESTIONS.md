@@ -1983,3 +1983,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 806. Coordinator question 219 (seeing the rows a tried step removes): A, a switch in the data preview shows them, view only.
 
 807. Her direction for the guidelines on recipe guides (important): the guide explains the problems of the recipe and what the user is allowed to change in an audit. "Do not do" can be very simple, for example: do nothing other than removing a sample at the original T1, if you need to. The recipe maker must test, while making the recipe, where a change by a user could lead to a wrong result, because the app cannot prevent these errors. This must be stated absolutely clearly.
+
+808. Coordinator question 220 (a "Check before you add" list in the trial box): B, no extra list; the box stays simple.
