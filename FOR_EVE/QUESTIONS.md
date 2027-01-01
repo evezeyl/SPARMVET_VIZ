@@ -1884,3 +1884,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **757 (2027-01-01) The name of the log of repeated lines (coordinator question 168.4).** Her answer: B, a clearer name. READING, flagged: for example data_warnings.yaml; older exports keep the old name.
 
 **758 (2027-01-01) Removing one isolate in the cgMLST recipe (coordinator question 176).** Her answer: D. The demo recipe keeps the two steps and its guide explains them, as an example of such a case. Her remark: real data would come with the allele typing results, from which a list of isolates can be made, so a real recipe would not have the problem. READING, flagged: nothing is built now; that a real recipe with an isolate table still needs the app to follow a table joined twice was told to her.
+
+**759 (2027-01-01) Names of removed samples per figure in the report (coordinator question 172.1).** Her answer: A, the report keeps the names for each step only; removals that make a sample leave a figure in a way that can mislead belong in the guide of the recipe as Do not do.
