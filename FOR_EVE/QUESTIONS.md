@@ -1903,3 +1903,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 
 
 **767 (2027-01-01) Setups without the Session panel after a change of recipe (coordinator question 165).** Her answer: B. In those setups a new session starts by itself and the old one is deleted. The known limits say clearly that such a setup must not share its folders with a setup that can audit, because audit steps there would be deleted. The delivered examples use separate folders, so that both can be worked with; if that is not possible, a solution is to be found.
+
+**768 (2027-01-01) Guard for the deletion of old sessions (refines 767).** Her answer: yes. A setup without the Session panel deletes only sessions that hold no audit steps.
