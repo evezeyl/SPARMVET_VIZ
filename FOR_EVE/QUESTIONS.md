@@ -2011,3 +2011,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 814. Coordinator question 226 (the Gallery step chart, where lines hide each other): B, one panel for each antibiotic class. Her reason: a breakpoint is specific to the antibiotic anyway.
 
 815. Coordinator question 227 (four Gallery examples with rounded MIC values): B, the exact values 0.125 and 0.0625. READING, flagged (proposed with it): the guide says that real laboratory files often hold the rounded values, which have to be corrected in the recipe before a calculation on the log2 scale.
+
+816. Coordinator question 231 (the talk with the Claude helper cannot be saved): A, the question is not sent and the app says why.
