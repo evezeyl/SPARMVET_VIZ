@@ -1975,3 +1975,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 802. Coordinator question 253 (old view name in a code example of .claude/rules/rules_app_features_flags.md): yes, "My adjustments" becomes "T3".
 
 803. Coordinator question 216 (what the box says while an audit step is tried): A, it says in words whether the rows are kept or removed, with the same words as on the card of an added step.
+
+804. Coordinator question 217 (what is said while a step is tried about places it does not change): neither option, simpler. The trial names everything built from the place of the change, following the lineage: the tables and the figures that are affected. With it one neutral reminder (that other lineages are not changed); no computed list or warning about what still counts the removed rows at that moment.
