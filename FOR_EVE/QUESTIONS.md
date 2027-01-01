@@ -1971,3 +1971,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 800. Her request, not a coordinator question: at the end there is again a test in the browser in which the demo recipes, 1_test_data_ST22_dummy and the cgMLST recipe, are built through BLUEPRINT.
 
 801. Coordinator question 258 (where BLUEPRINT shows possible connections inside a recipe): C, after something is changed, a reminder to check lists the other places that held the same value, instead of a list beside "Used in".
+
+802. Coordinator question 253 (old view name in a code example of .claude/rules/rules_app_features_flags.md): yes, "My adjustments" becomes "T3".
