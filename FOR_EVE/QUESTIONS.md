@@ -1943,3 +1943,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 786. Coordinator question 237 (ids that do not match when results and metadata are uploaded together): B, the question gives the three numbers and also names the first few ids of each side.
 
 787. Coordinator question 234 (seeing a figure as it will be exported): A, a button "Preview export" beside each figure. She also wants more: to adjust the shape of the figure in the preview and, when it looks right, choose that format for the export of that figure, so that the exported figure is as seen. She knows it is more to build. How the size is chosen is still to be settled.
+
+788. Follow-up to 787 (how the size of one figure is chosen in the export preview): A, she types the width and height (with ready choices), not dragging. READING, flagged (proposed with it, not contradicted): the size is saved with the session and listed in the export, figures not changed keep the common size, and a Reset returns a figure to the common size.
