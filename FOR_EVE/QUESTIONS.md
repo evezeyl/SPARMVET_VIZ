@@ -2013,3 +2013,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 815. Coordinator question 227 (four Gallery examples with rounded MIC values): B, the exact values 0.125 and 0.0625. READING, flagged (proposed with it): the guide says that real laboratory files often hold the rounded values, which have to be corrected in the recipe before a calculation on the log2 scale.
 
 816. Coordinator question 231 (the talk with the Claude helper cannot be saved): A, the question is not sent and the app says why.
+
+817. Coordinator question 232 (the Claude helper is off but the draft holds an earlier talk): B, the talk is shown, only asking is off.
