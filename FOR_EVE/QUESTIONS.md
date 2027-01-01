@@ -2021,3 +2021,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 819. Coordinator question 235 (a preview of the exported figure in BLUEPRINT): B, BLUEPRINT gets the preview too, after HOME, and the size chosen there is saved in the recipe as that figure's starting size for export; the user can still change it.
 
 820. Coordinator question 238 (two exports of the same figure give files that differ): B, the files stay as they are and the export guide says that two exports differ even when the pictures match; in addition, each figure file also carries the session id, so that a figure taken out of its bundle can be traced to its session.
+
+821. Coordinator question 240 (do the TEST_LAB sessions still come): yes, TEST_LAB gets sessions, in this release, so that a large piece of work can be continued. New files mean a new session; the settings are kept inside their session and are not carried over to another session. This corrects the reading of item 746 that TEST_LAB has no session. Still open: whether a user may load a saved settings file by hand into a new session.
