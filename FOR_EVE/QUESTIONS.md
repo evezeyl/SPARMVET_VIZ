@@ -1967,3 +1967,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 798. Coordinator question 251.4 (a failed calculation, NaN, in the condition form): B, it stays a number, as in the filter today, with its count shown and a step to make it empty. The recipe must state what "no value" means, so that the same result can be reproduced.
 
 799. Coordinator question 251.5 (using the new steps in the demo recipe): A, the demo's conditions are rewritten with the new steps once these are built, only where every table stays exactly the same. The recipe gets a new version and its guide's first line with it.
+
+800. Her request, not a coordinator question: at the end there is again a test in the browser in which the demo recipes, 1_test_data_ST22_dummy and the cgMLST recipe, are built through BLUEPRINT.
