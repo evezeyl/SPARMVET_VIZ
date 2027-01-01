@@ -2009,3 +2009,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 813. Coordinator question 225 (building the package for a server when files are not committed): A, the script stops and asks to commit first.
 
 814. Coordinator question 226 (the Gallery step chart, where lines hide each other): B, one panel for each antibiotic class. Her reason: a breakpoint is specific to the antibiotic anyway.
+
+815. Coordinator question 227 (four Gallery examples with rounded MIC values): B, the exact values 0.125 and 0.0625. READING, flagged (proposed with it): the guide says that real laboratory files often hold the rounded values, which have to be corrected in the recipe before a calculation on the log2 scale.
