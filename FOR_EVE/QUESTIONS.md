@@ -1862,3 +1862,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **746 (2026-12-31) Settings in TEST_LAB when a new file is uploaded (coordinator question 182.1).** Her answer: D, now. Every new upload in Dummy data and Anonymise starts with empty settings; to reuse settings the user uploads the settings file saved from an earlier run (dummy_data.yaml, or the Anonymise file). No TEST_LAB session. READING, flagged: in this release; the screen says which choices of the file do not fit the new data; the id map is not part of the settings file and is added by the user each time.
 
 **747 (2027-01-01) Run while a new file is uploading (coordinator question 182.2).** Her answer: B. In TEST_LAB, Dummy data and Anonymise, Run cannot be pressed during an upload, and a line says why.
+
+**748 (2027-01-01) Data uploaded after metadata with no matching id (coordinator question 170.1).** Her answer: B, the data are refused, with a line saying that no id agrees: the same rule as for metadata alone and for a joint upload (707). When only some ids match, the warning stands.
