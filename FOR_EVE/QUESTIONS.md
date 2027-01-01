@@ -1896,3 +1896,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **763 (2027-01-01) The legend that repeats the axis in the cgMLST demo (coordinator question 160).** Her answer: B, the legend is removed, and everything a reader needs is given in the caption, or in a remark when necessary. READING, flagged: figure "isolates per category of missing alleles" only; the other two legends stay; the caption and remarks are checked to say what the colours and the empty "missing" place mean.
 
 **764 (2027-01-01) The message when the app cannot write (coordinator question 162).** Her answer: B, the full address of the folder, as now. Her reason: a user can free space or pass it to the administrator. With it: every such message states the cause (no space, no permission), which is checked.
+
+**765 (2027-01-01) The original figure in an export (coordinator question 164).** Her answer: discard it; the old decision is no longer current. This replaces D-0147 as far as the export is concerned: the export does not show the original figure beside the changed one. READING, flagged: Compare in the app stays, and the export keeps what it holds today.
