@@ -2017,3 +2017,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 817. Coordinator question 232 (the Claude helper is off but the draft holds an earlier talk): B, the talk is shown, only asking is off.
 
 818. Coordinator question 233 (folder paths taken out of the saved helper talk): B, everything from the path to the end of that line is removed, with a hint to write a path on a line of its own.
+
+819. Coordinator question 235 (a preview of the exported figure in BLUEPRINT): B, BLUEPRINT gets the preview too, after HOME, and the size chosen there is saved in the recipe as that figure's starting size for export; the user can still change it.
