@@ -2023,3 +2023,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 820. Coordinator question 238 (two exports of the same figure give files that differ): B, the files stay as they are and the export guide says that two exports differ even when the pictures match; in addition, each figure file also carries the session id, so that a figure taken out of its bundle can be traced to its session.
 
 821. Coordinator question 240 (do the TEST_LAB sessions still come): yes, TEST_LAB gets sessions, in this release, so that a large piece of work can be continued. New files mean a new session; the settings are kept inside their session and are not carried over to another session. This corrects the reading of item 746 that TEST_LAB has no session. Still open: whether a user may load a saved settings file by hand into a new session.
+
+822. Follow-up to item 821 (may a saved settings file be loaded into a new TEST_LAB session): A, yes, but only when the user loads it by hand; the screen says which choices do not fit the new files. Nothing is carried over on its own.
