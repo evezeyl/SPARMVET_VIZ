@@ -1941,3 +1941,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 785. Coordinator question 236 (a line break inside a cell, in TEST_LAB): B, TEST_LAB no longer offers to keep it. A line break in the middle of a cell, with any spaces around it, becomes exactly one space. Line breaks and spaces at the ends of a cell are already removed automatically.
 
 786. Coordinator question 237 (ids that do not match when results and metadata are uploaded together): B, the question gives the three numbers and also names the first few ids of each side.
+
+787. Coordinator question 234 (seeing a figure as it will be exported): A, a button "Preview export" beside each figure. She also wants more: to adjust the shape of the figure in the preview and, when it looks right, choose that format for the export of that figure, so that the exported figure is as seen. She knows it is more to build. How the size is chosen is still to be settled.
