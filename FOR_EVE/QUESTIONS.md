@@ -1957,3 +1957,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 793. Coordinator question 239 (the Claude helper: an earlier answer, which may repeat values of rows you agreed to send once, is sent again with later questions): A, it stays, and one line beside the Yes says so.
 
 794. Coordinator question 260.1 (choosing columns in BLUEPRINT): A, one "Columns" table for each data table, with a tick for each column to keep. A column without a tick is never read from the file, as recipes work today; there is no point in reading data that is not used.
+
+795. Coordinator question 260.2 (renaming a column that steps or figures already use): B, renaming is always allowed; before saving, the app shows where the column is used, also the places it cannot follow. With it: the errors of the engine must be caught and shown to the user.
