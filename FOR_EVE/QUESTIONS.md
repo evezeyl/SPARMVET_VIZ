@@ -2019,3 +2019,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 818. Coordinator question 233 (folder paths taken out of the saved helper talk): B, everything from the path to the end of that line is removed, with a hint to write a path on a line of its own.
 
 819. Coordinator question 235 (a preview of the exported figure in BLUEPRINT): B, BLUEPRINT gets the preview too, after HOME, and the size chosen there is saved in the recipe as that figure's starting size for export; the user can still change it.
+
+820. Coordinator question 238 (two exports of the same figure give files that differ): B, the files stay as they are and the export guide says that two exports differ even when the pictures match; in addition, each figure file also carries the session id, so that a figure taken out of its bundle can be traced to its session.
