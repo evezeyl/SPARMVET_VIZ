@@ -2005,3 +2005,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 > **The app does what the recipe and your audit steps say.** An audit step at the wrong place can give wrong results **without any error message**. Check where your step applies and what it affects before you add it.
 
 812. Coordinator question 224 (the old studies and design pages): A, an agent does it group by group and shows her the list keep, move, remove before each removal.
+
+813. Coordinator question 225 (building the package for a server when files are not committed): A, the script stops and asks to commit first.
