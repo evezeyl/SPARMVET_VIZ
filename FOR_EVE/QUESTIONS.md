@@ -1878,3 +1878,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **754 (2027-01-01) Advice on lost decimals when a column may be a year (coordinator question 168.1).** Her answer: B, the advice in BLUEPRINT also appears for the pair whole number then text, and says that it is fine for years.
 
 **755 (2027-01-01) Counting the values changed by such a step (coordinator question 168.2).** Her answer: A, no count; the advice in BLUEPRINT is enough.
+
+**756 (2027-01-01) A recipe that loses a fixed row order (coordinator question 168.3).** Her answer: C. The guide for recipe makers says to sort again before any step that picks by position; no advice in BLUEPRINT and no other code.
